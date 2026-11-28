@@ -92,6 +92,24 @@ Deploy without restarting `greetd`:
 ./scripts/arch-linux-arm64/deploy.sh --ip 172.16.42.1 --user kupfer --no-restart
 ```
 
+#### Fast Single-App Deploy & Restart (Without Full `deploy.sh`)
+
+When iterating on a single app binary (for example `penumbra-messaging`) after building it with the single-app `cargo build` command above, stage it to `/tmp/`, install to `/usr/local/bin/<app>`, and relaunch it on the active Wayland socket (`wayland-penumbra-0`):
+
+```bash
+APP=penumbra-messaging
+scp "target/cross/aarch64-unknown-linux-gnu/release/$APP" "kupfer@172.16.42.1:/tmp/$APP.new"
+ssh -t kupfer@172.16.42.1 "sudo install -m 0755 /tmp/$APP.new /usr/local/bin/$APP && rm -f /tmp/$APP.new"
+ssh kupfer@172.16.42.1 "pkill -f '/usr/local/bin/$APP' || true; sleep 0.3; \
+  WDISP=\$(ls /run/user/\$(id -u)/wayland-* 2>/dev/null | grep -v '\.lock$' | head -n 1 | xargs -r basename); \
+  WAYLAND_DISPLAY=\${WDISP:-wayland-penumbra-0} XDG_RUNTIME_DIR=/run/user/\$(id -u) \
+  nohup /usr/local/bin/$APP >/tmp/$APP.log 2>&1 </dev/null & sleep 1; \
+  ps -eo pid,comm | grep \"\${APP:0:15}\" || true"
+```
+
+- Always inspect `/tmp/$APP.log` if the app fails to start (do not hardcode `WAYLAND_DISPLAY=wayland-1`; Penumbra uses `wayland-penumbra-0`).
+- To capture a compositor screenshot on the phone (since `grim` / `wlr-screencopy` is not enabled), trigger `touch /tmp/take_screenshot` on the device and pull `/tmp/penumbra_screenshot.png`.
+
 #### Handling the `sudo` Prompt
 
 `deploy.sh` stages files over SSH and runs `ssh -t kupfer@172.16.42.1 "sudo ... install.sh"`, which **prompts for the `sudo` password on the TTY** (passwords are never stored in scripts).
