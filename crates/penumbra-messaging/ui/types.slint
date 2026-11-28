@@ -1,0 +1,136 @@
+export struct AccountItem {
+    id: string,
+    protocol: string,
+    display-name: string,
+    address: string,
+    server: string,
+    enabled: bool,
+    connected: bool,
+    status-note: string,
+    matrix-notification-mode: string,
+    matrix-at-room: bool,
+    matrix-e2ee-auto-verify: bool,
+    matrix-device-id: string,
+    xmpp-resource: string,
+    xmpp-mam-sync: bool,
+    xmpp-omemo-enabled: bool,
+    sms-delivery-reports: bool,
+    sms-auto-mms: bool,
+    sms-country-code: string,
+}
+
+export struct ThreadRow {
+    thread-id: string,
+    protocol: string,
+    account-id: string,
+    peer-id: string,
+    display-name: string,
+    initials: string,
+    has-avatar: bool,
+    avatar-image: image,
+    last-message: string,
+    time-label: string,
+    unread-count: int,
+    encryption: string,
+    is-group: bool,
+    is-invite: bool,
+    can-send: bool,
+    topic: string,
+    typing-label: string,
+    can-load-older: bool,
+}
+
+export struct ChatBubble {
+    id: string,
+    sender-id: string,
+    sender-name: string,
+    sender-initials: string,
+    has-sender-avatar: bool,
+    sender-avatar: image,
+    show-sender-header: bool,
+    date-separator: string,
+    text: string,
+    outgoing: bool,
+    time-label: string,
+    edited: bool,
+    reply-preview: string,
+    quote-text: string,
+    is-code: bool,
+    attachment-name: string,
+    attachment-url: string,
+    has-image: bool,
+    image: image,
+    is-encrypted: bool,
+    reactions-text: string,
+    delivery-status: string,
+    error-detail: string,
+}
+
+export struct PublicRoomItem {
+    room-id: string,
+    name: string,
+    topic: string,
+    alias: string,
+    members: int,
+}
+
+export struct DeviceRow {
+    device-id: string,
+    label: string,
+    fingerprint: string,
+    verified: bool,
+}
+
+export struct ContactPickRow {
+    name: string,
+    phone: string,
+    initials: string,
+}
+
+export struct RoomMemberItem {
+    user-id: string,
+    display-name: string,
+    initials: string,
+    role-label: string,
+}
+
+export struct UserProfileData {
+    user-id: string,
+    display-name: string,
+    initials: string,
+    protocol: string,
+    account-id: string,
+    has-avatar: bool,
+    avatar-image: image,
+    server: string,
+    status-text: string,
+    encryption-label: string,
+    is-blocked: bool,
+}
+
+export struct CallSessionData {
+    active: bool,
+    is-video: bool,
+    protocol: string,
+    peer-id: string,
+    peer-name: string,
+    peer-initials: string,
+    has-avatar: bool,
+    avatar-image: image,
+    status-text: string,
+    muted: bool,
+    speaker: bool,
+    camera-enabled: bool,
+}
+
+export struct SasEmojiItem {
+    index: int,
+    name: string,
+}
+
+export struct FilePickRow {
+    name: string,
+    path: string,
+    has-thumb: bool,
+    thumb: image,
+}

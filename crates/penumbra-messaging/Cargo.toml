@@ -4,20 +4,33 @@ version.workspace = true
 edition.workspace = true
 authors.workspace = true
 license.workspace = true
-description = "Material 3 Expressive SMS Messaging App for Penumbra Mobile OS"
+description = "Shell-agnostic Unified Messaging App (SMS/MMS, XMPP, Matrix) for Linux Desktop & Mobile"
 
 [[bin]]
 name = "penumbra-messaging"
 path = "src/main.rs"
 
 [dependencies]
-penumbra-services = { path = "../penumbra-services" }
 slint = { version = "1.18", default-features = false, features = ["backend-winit", "compat-1-2", "image-default-formats", "renderer-software", "std"] }
 i-slint-common = { version = "1.18", features = ["fontconfig-dlopen"] }
 clap = { version = "4.5", features = ["derive"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+zbus = { version = "5.5", default-features = false, features = ["async-io", "blocking-api"] }
+ureq = { version = "3.4", default-features = false, features = ["rustls", "json"] }
+rustls = "0.23"
+rustls-native-certs = "0.8"
+quick-xml = "0.41"
+base64 = "0.23"
+uuid = { version = "1", features = ["v4"] }
+vodozemac = { version = "0.11", features = ["insecure-pk-encryption"] }
+aes = "0.9"
+hkdf = "0.13"
+hmac = "0.13"
+sha2 = "0.11"
+hex = "0.4"
 tracing = "0.1"
 tracing-subscriber = "0.3"
 
 [build-dependencies]
 slint-build = "1.18"
-

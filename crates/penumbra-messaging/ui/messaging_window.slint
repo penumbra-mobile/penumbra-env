@@ -1,107 +1,28 @@
-export struct ThreadRow {
-    peer-number: string,
-    display-name: string,
-    initials: string,
-    last-message: string,
-    time-label: string,
-    unread-count: int,
-}
-
-export struct ChatBubble {
-    id: string,
-    text: string,
-    outgoing: bool,
-    time-label: string,
-}
-
-export struct ContactPickRow {
-    name: string,
-    phone: string,
-    initials: string,
-}
-
-component MsgIcon inherits Rectangle {
-    in property <string> name: "message";
-    in property <length> icon-size: 20px;
-    in property <color> icon-color: #ffffff;
-
-    width: root.icon-size;
-    height: root.icon-size;
-    background: transparent;
-
-    if root.name == "message": Path {
-        width: 100%; height: 100%;
-        viewbox-width: 24; viewbox-height: 24;
-        fill: root.icon-color;
-        commands: "M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H5.17L4 17.17V4h16v12z";
-    }
-    if root.name == "contacts": Path {
-        width: 100%; height: 100%;
-        viewbox-width: 24; viewbox-height: 24;
-        fill: root.icon-color;
-        commands: "M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z";
-    }
-    if root.name == "person": Path {
-        width: 100%; height: 100%;
-        viewbox-width: 24; viewbox-height: 24;
-        fill: root.icon-color;
-        commands: "M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z";
-    }
-    if root.name == "person-add": Path {
-        width: 100%; height: 100%;
-        viewbox-width: 24; viewbox-height: 24;
-        fill: root.icon-color;
-        commands: "M15 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm-9-2V7H4v3H1v2h3v3h2v-3h3v-2H6zm9 4c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z";
-    }
-    if root.name == "add": Path {
-        width: 100%; height: 100%;
-        viewbox-width: 24; viewbox-height: 24;
-        fill: root.icon-color;
-        commands: "M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z";
-    }
-    if root.name == "back": Path {
-        width: 100%; height: 100%;
-        viewbox-width: 24; viewbox-height: 24;
-        fill: root.icon-color;
-        commands: "M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z";
-    }
-    if root.name == "phone": Path {
-        width: 100%; height: 100%;
-        viewbox-width: 24; viewbox-height: 24;
-        fill: root.icon-color;
-        commands: "M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z";
-    }
-    if root.name == "send": Path {
-        width: 100%; height: 100%;
-        viewbox-width: 24; viewbox-height: 24;
-        fill: root.icon-color;
-        commands: "M2.01 21L23 12 2.01 3 2 10l15 2-15 2z";
-    }
-    if root.name == "search": Path {
-        width: 100%; height: 100%;
-        viewbox-width: 24; viewbox-height: 24;
-        fill: root.icon-color;
-        commands: "M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z";
-    }
-    if root.name == "close": Path {
-        width: 100%; height: 100%;
-        viewbox-width: 24; viewbox-height: 24;
-        fill: root.icon-color;
-        commands: "M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z";
-    }
-    if root.name == "delete": Path {
-        width: 100%; height: 100%;
-        viewbox-width: 24; viewbox-height: 24;
-        fill: root.icon-color;
-        commands: "M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z";
-    }
-    if root.name == "copy": Path {
-        width: 100%; height: 100%;
-        viewbox-width: 24; viewbox-height: 24;
-        fill: root.icon-color;
-        commands: "M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z";
-    }
-}
+import {
+    AccountItem,
+    ThreadRow,
+    ChatBubble,
+    PublicRoomItem,
+    DeviceRow,
+    ContactPickRow,
+    RoomMemberItem,
+    UserProfileData,
+    CallSessionData,
+    SasEmojiItem,
+    FilePickRow,
+} from "types.slint";
+import { EmojiAssets } from "emoji_assets.slint";
+import { MsgIcon } from "icons.slint";
+import { UserQuickDrawer } from "user_drawer.slint";
+import { UserProfilePage } from "profile_page.slint";
+import { CallOverlay } from "call_overlay.slint";
+import { MatrixChatView } from "protocols/matrix/matrix_chat_view.slint";
+import { MatrixAccountSettings } from "protocols/matrix/matrix_account_settings.slint";
+import { MatrixRoomDetailsSheet } from "protocols/matrix/matrix_room_details.slint";
+import { XmppChatView } from "protocols/xmpp/xmpp_chat_view.slint";
+import { XmppAccountSettings } from "protocols/xmpp/xmpp_account_settings.slint";
+import { SmsChatView } from "protocols/sms/sms_chat_view.slint";
+import { SmsAccountSettings } from "protocols/sms/sms_account_settings.slint";
 
 export component MessagingWindow inherits Window {
     title: @tr("Messages");
@@ -119,154 +40,354 @@ export component MessagingWindow inherits Window {
     in-out property <color> on-surface: #e6e1e5;
     in-out property <color> on-surface-variant: #cac4d0;
 
+    in property <[AccountItem]> accounts: [];
+    in property <[AccountItem]> filtered-accounts: [];
     in property <[ThreadRow]> threads: [];
     in property <[ChatBubble]> messages: [];
+    in property <[DeviceRow]> devices: [];
     in property <[ContactPickRow]> contact-suggestions: [];
+    in property <[PublicRoomItem]> public-rooms: [];
+    in property <[RoomMemberItem]> room-members: [];
+
+    in-out property <string> protocol-filter: "All";
+    in-out property <string> account-filter: "all";
+    in-out property <string> thread-search: "";
+
+    in-out property <string> active-thread-id: "";
+    in-out property <string> active-protocol: "";
+    in-out property <string> active-account-id: "";
     in-out property <string> active-peer: "";
     in-out property <string> active-peer-name: "";
+    in-out property <string> active-peer-initials: "";
+    in-out property <bool> active-has-avatar: false;
+    in-out property <image> active-peer-avatar;
+    in-out property <string> active-encryption: "none";
+    in-out property <string> active-topic: "";
+    in-out property <string> active-typing-label: "";
+    in-out property <bool> active-is-invite: false;
+    in-out property <bool> active-can-load-older: false;
+    in-out property <bool> active-can-send: true;
+
+    in-out property <bool> show-menu-drawer: false;
+    in-out property <bool> show-directory-sheet: false;
+    in-out property <string> directory-query: "";
+
     in-out property <bool> composing-new: false;
-    in-out property <string> thread-search: "";
+    in-out property <string> new-protocol: "SMS";
     in-out property <string> new-recipient: "";
+    in-out property <string> new-room-name: "";
+    in-out property <bool> new-room-encrypted: true;
     in-out property <string> draft-text: "";
     in-out property <string> status-banner: "";
     in-out property <bool> sending: false;
 
+    in-out property <bool> show-accounts-sheet: false;
+    in-out property <bool> show-settings-sheet: false;
+    in-out property <bool> show-account-detail-sheet: false;
+    in-out property <bool> pref-send-typing: true;
+    in-out property <bool> pref-send-read-receipts: true;
+    in-out property <bool> pref-notifications: true;
+    in-out property <bool> pref-auto-download-media: true;
+    in-out property <bool> pref-convert-emojis: false;
+    in-out property <string> pref-text-scale: "default";
+    in-out property <string> media-cache-label: "0 B";
+    in-out property <string> edit-acc-id: "";
+    in-out property <string> edit-acc-protocol: "";
+    in-out property <string> edit-acc-display-name: "";
+    in-out property <string> edit-acc-address: "";
+    in-out property <string> edit-acc-server: "";
+    in-out property <string> edit-acc-password: "";
+    in-out property <bool> edit-acc-enabled: true;
+    in-out property <string> edit-acc-matrix-notif-mode: "all";
+    in-out property <bool> edit-acc-matrix-at-room: true;
+    in-out property <bool> edit-acc-matrix-auto-verify: false;
+    in-out property <string> edit-acc-matrix-device-id: "";
+    in-out property <string> edit-acc-xmpp-resource: "penumbra";
+    in-out property <bool> edit-acc-xmpp-mam-sync: true;
+    in-out property <bool> edit-acc-xmpp-omemo: true;
+    in-out property <bool> edit-acc-sms-delivery-reports: true;
+    in-out property <bool> edit-acc-sms-auto-mms: true;
+    in-out property <string> edit-acc-sms-country-code: "";
+    in-out property <bool> show-room-info-sheet: false;
+    in-out property <bool> show-user-drawer: false;
+    in-out property <bool> show-profile-page: false;
+    in-out property <UserProfileData> selected-profile;
+    in-out property <CallSessionData> active-call;
+    in-out property <string> invite-user-id: "";
+    in-out property <string> add-acc-protocol: "XMPP";
+    in-out property <string> add-acc-address: "";
+    in-out property <string> add-acc-server: "";
+    in-out property <string> add-acc-password: "";
+    in-out property <bool> show-verify-sheet: false;
+    in-out property <string> sas-txn-id: "";
+    in-out property <string> sas-peer-label: "";
+    in-out property <string> sas-stage: "";
+    in-out property <string> sas-emojis: "";
+    in-out property <[SasEmojiItem]> sas-emoji-items: [];
+    in-out property <bool> show-file-picker: false;
+    in-out property <[FilePickRow]> file-pick-rows: [];
+    in-out property <bool> show-image-viewer: false;
+    in-out property <bool> viewer-show-header: true;
+    in-out property <image> viewer-image;
+    in-out property <string> viewer-title: "";
+    in-out property <string> viewer-subtitle: "";
+    in-out property <string> viewer-mxc-url: "";
+    in-out property <string> recovery-key-input: "";
+    in-out property <string> verify-account-id: "";
     in-out property <bool> confirm-delete-thread: false;
     in-out property <string> action-msg-id: "";
     in-out property <string> action-msg-text: "";
+    in-out property <bool> action-msg-outgoing: false;
+    in-out property <string> reply-to-id: "";
+    in-out property <string> reply-preview: "";
+    in-out property <string> edit-msg-id: "";
+    in-out property <string> pending-attachment-path: "";
+    in-out property <string> pending-attachment-name: "";
+    in-out property <bool> show-chat-search: false;
+    in-out property <bool> show-composer-emoji: false;
+    in-out property <bool> show-action-more-emojis: false;
+    in-out property <string> chat-search: "";
+    in-out property <int> focus-search-seq: 0;
 
+    callback filter-changed();
     callback open-thread(string);
+    callback start-new-chat(string, string);
     callback back-to-threads();
-    callback send-message(string, string);
+    callback send-message(string);
+    callback react-message(string, string, string);
+    callback pick-attachment();
+    callback download-attachment(string, string);
+    callback create-matrix-room(string, string, bool);
+    callback accept-invite(string);
+    callback invite-user(string, string);
+    callback load-older-messages(string);
+    callback send-typing(bool);
+    callback search-public-rooms(string);
+    callback start-sas-verification(string, string);
+    callback confirm-sas-match(string);
+    callback cancel-sas(string);
+    callback restore-backup(string, string);
+    callback load-account-devices(string);
     callback delete-message(string, string);
     callback delete-thread(string);
     callback copy-message(string);
-    callback thread-search-changed(string);
     callback recipient-filter-changed(string);
+    callback save-account(string, string, string, string);
+    callback remove-account(string);
+    callback toggle-device-verified(string, string, bool);
     callback call-number(string);
     callback add-contact-number(string);
     callback open-contacts();
+    callback save-app-settings();
+    callback clear-media-cache();
+    callback save-account-settings();
+    callback inspect-user-profile(string, string, string, string);
+    callback start-voice-call(string, string);
+    callback start-video-call(string, string);
+    callback end-active-call();
+    callback toggle-block-user(string, string);
+    callback load-room-members(string);
 
     property <bool> wide-layout: root.width >= 680px;
-    property <length> sidebar-width: Math.min(360px, Math.max(280px, root.width * 0.35));
+    property <length> sidebar-width: Math.min(370px, Math.max(290px, root.width * 0.36));
 
-    // Threads list
-    if root.wide-layout || (root.active-peer == "" && !root.composing-new): VerticalLayout {
+    FocusScope {
+        width: 100%;
+        height: 100%;
+        key-pressed(event) => {
+            if (event.modifiers.control && event.text == "k") {
+                root.focus-search-seq += 1;
+                return accept;
+            }
+            if (event.modifiers.control && event.text == "f" && root.active-thread-id != "") {
+                root.show-chat-search = !root.show-chat-search;
+                if (!root.show-chat-search && root.chat-search != "") {
+                    root.chat-search = "";
+                    root.filter-changed();
+                }
+                return accept;
+            }
+            if (event.text == Key.Escape) {
+                if (root.action-msg-id != "") {
+                    root.action-msg-id = "";
+                    return accept;
+                }
+                if (root.show-verify-sheet) {
+                    root.show-verify-sheet = false;
+                    return accept;
+                }
+                if (root.show-account-detail-sheet) {
+                    root.show-account-detail-sheet = false;
+                    return accept;
+                }
+                if (root.show-settings-sheet) {
+                    root.show-settings-sheet = false;
+                    return accept;
+                }
+                if (root.show-directory-sheet) {
+                    root.show-directory-sheet = false;
+                    return accept;
+                }
+                if (root.show-menu-drawer) {
+                    root.show-menu-drawer = false;
+                    return accept;
+                }
+                if (root.show-accounts-sheet) {
+                    root.show-accounts-sheet = false;
+                    return accept;
+                }
+                if (root.show-room-info-sheet) {
+                    root.show-room-info-sheet = false;
+                    return accept;
+                }
+                if (root.confirm-delete-thread) {
+                    root.confirm-delete-thread = false;
+                    return accept;
+                }
+                if (root.active-thread-id != "" || root.composing-new) {
+                    root.back-to-threads();
+                    return accept;
+                }
+            }
+            if (event.modifiers.alt && event.text == "1") {
+                root.protocol-filter = "All";
+                root.filter-changed();
+                return accept;
+            }
+            if (event.modifiers.alt && event.text == "2") {
+                root.protocol-filter = "SMS";
+                root.filter-changed();
+                return accept;
+            }
+            if (event.modifiers.alt && event.text == "3") {
+                root.protocol-filter = "XMPP";
+                root.filter-changed();
+                return accept;
+            }
+            if (event.modifiers.alt && event.text == "4") {
+                root.protocol-filter = "Matrix";
+                root.filter-changed();
+                return accept;
+            }
+            reject
+        }
+
+    // Unified Inbox pane
+    if root.wide-layout || (root.active-thread-id == "" && !root.composing-new): VerticalLayout {
         x: 0px;
         y: 0px;
         width: root.wide-layout ? root.sidebar-width : root.width;
         height: root.height;
-        padding-left: 16px;
-        padding-right: 16px;
+        padding-left: 14px;
+        padding-right: 14px;
         padding-top: 12px;
-        padding-bottom: 14px;
-        spacing: 12px;
+        padding-bottom: 12px;
+        spacing: 10px;
 
         HorizontalLayout {
             alignment: space-between;
             height: 44px;
-            Text {
-                text: @tr("Messages");
-                font-size: 26px;
-                font-weight: 700;
-                color: root.on-surface;
-                vertical-alignment: center;
-            }
             HorizontalLayout {
-                spacing: 8px;
+                spacing: 10px;
                 Rectangle {
+                    width: 44px;
                     height: 44px;
                     border-radius: 16px;
-                    background: contacts-btn-ta.pressed ? root.primary-container : root.surface-high;
+                    background: menu-btn-ta.pressed ? root.primary-container : root.surface-high;
                     border-width: 1px;
                     border-color: #ffffff14;
-                    animate background { duration: 100ms; }
-                    HorizontalLayout {
-                        padding-left: 12px;
-                        padding-right: 12px;
-                        spacing: 6px;
-                        VerticalLayout {
-                            alignment: center;
-                            MsgIcon { name: "contacts"; icon-size: 16px; icon-color: root.primary; }
-                        }
-                        Text {
-                            text: @tr("Contacts");
-                            font-size: 13px;
-                            font-weight: 600;
-                            color: root.primary;
-                            vertical-alignment: center;
-                        }
+                    MsgIcon {
+                        name: "menu";
+                        icon-size: 20px;
+                        icon-color: root.on-surface;
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
                     }
-                    contacts-btn-ta := TouchArea { clicked => { root.open-contacts(); } }
+                    menu-btn-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.show-menu-drawer = true; }
+                    }
                 }
-                Rectangle {
-                    height: 44px;
-                    border-radius: 16px;
-                    background: new-btn-ta.pressed ? root.primary : root.primary-container;
-                    border-width: 1px;
-                    border-color: #ffffff1f;
-                    animate background { duration: 100ms; }
-                    HorizontalLayout {
-                        padding-left: 14px;
-                        padding-right: 14px;
-                        spacing: 6px;
-                        VerticalLayout {
-                            alignment: center;
-                            MsgIcon { name: "add"; icon-size: 16px; icon-color: root.on-primary-container; }
-                        }
-                        Text {
-                            text: @tr("New");
-                            font-size: 13px;
-                            font-weight: 700;
-                            color: root.on-primary-container;
-                            vertical-alignment: center;
-                        }
+                Text {
+                    text: @tr("Messages");
+                    font-size: 24px;
+                    font-weight: 700;
+                    color: root.on-surface;
+                    vertical-alignment: center;
+                }
+            }
+            Rectangle {
+                width: new-hl.preferred-width;
+                height: 44px;
+                border-radius: 16px;
+                background: new-btn-ta.pressed ? root.primary : root.primary-container;
+                border-width: 1px;
+                border-color: #ffffff1f;
+                new-hl := HorizontalLayout {
+                    padding-left: 14px;
+                    padding-right: 14px;
+                    spacing: 6px;
+                    VerticalLayout {
+                        alignment: center;
+                        MsgIcon { name: "add"; icon-size: 16px; icon-color: root.on-primary-container; }
                     }
-                    new-btn-ta := TouchArea {
-                        clicked => {
-                            root.new-recipient = "";
-                            root.recipient-filter-changed("");
-                            root.composing-new = true;
-                        }
+                    Text {
+                        text: @tr("New");
+                        font-size: 13px;
+                        font-weight: 700;
+                        color: root.on-primary-container;
+                        vertical-alignment: center;
+                    }
+                }
+                new-btn-ta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        root.new-recipient = "";
+                        root.recipient-filter-changed("");
+                        root.active-thread-id = "";
+                        root.active-peer = "";
+                        root.composing-new = true;
                     }
                 }
             }
         }
 
-        // Conversation search bar
+        // Search input
         Rectangle {
-            height: 46px;
-            border-radius: 23px;
+            property <int> focus-seq: root.focus-search-seq;
+            changed focus-seq => { search-input.focus(); }
+            height: 44px;
+            border-radius: 22px;
             background: root.surface-low;
             border-width: 1px;
-            border-color: #ffffff14;
-
+            border-color: search-input.has-focus ? root.primary : #ffffff14;
             HorizontalLayout {
                 padding-left: 14px;
-                padding-right: 6px;
-                spacing: 10px;
+                padding-right: 8px;
+                spacing: 8px;
                 VerticalLayout {
                     alignment: center;
-                    MsgIcon { name: "search"; icon-size: 18px; icon-color: root.on-surface-variant; }
+                    MsgIcon { name: "search"; icon-size: 17px; icon-color: root.on-surface-variant; }
                 }
                 Rectangle {
                     horizontal-stretch: 1;
                     background: transparent;
                     if root.thread-search == "": Text {
-                        text: @tr("Search conversations");
-                        font-size: 14px;
-                        color: root.on-surface-variant.with-alpha(0.65);
+                        text: @tr("Search conversations (Ctrl+K)");
+                        font-size: 13px;
+                        color: root.on-surface-variant.with-alpha(0.55);
                         vertical-alignment: center;
+                        overflow: elide;
                     }
-                    TextInput {
+                    search-input := TextInput {
                         width: 100%;
                         height: 100%;
                         text <=> root.thread-search;
-                        font-size: 14px;
+                        font-size: 13px;
                         color: root.on-surface;
                         vertical-alignment: center;
                         single-line: true;
-                        edited => { root.thread-search-changed(self.text); }
+                        edited => { root.filter-changed(); }
                     }
                 }
                 if root.thread-search != "": Rectangle {
@@ -274,30 +395,148 @@ export component MessagingWindow inherits Window {
                     height: 44px;
                     background: transparent;
                     Rectangle {
-                        width: 30px;
-                        height: 30px;
+                        width: 28px;
+                        height: 28px;
                         x: (parent.width - self.width) / 2;
                         y: (parent.height - self.height) / 2;
-                        border-radius: 15px;
-                        background: root.surface-high;
+                        border-radius: 14px;
+                        background: clear-search-ta.pressed ? root.primary-container : root.surface-high;
                         MsgIcon {
                             name: "close";
-                            icon-size: 14px;
+                            icon-size: 13px;
                             icon-color: root.on-surface-variant;
                             x: (parent.width - self.width) / 2;
                             y: (parent.height - self.height) / 2;
                         }
                     }
-                    TouchArea {
+                    clear-search-ta := TouchArea {
+                        mouse-cursor: pointer;
                         clicked => {
                             root.thread-search = "";
-                            root.thread-search-changed("");
+                            root.filter-changed();
                         }
                     }
                 }
             }
         }
 
+        // Protocol filter pills (All / SMS / XMPP / Matrix)
+        HorizontalLayout {
+            height: 44px;
+            spacing: 6px;
+            for pf in ["All", "SMS", "XMPP", "Matrix"]: Rectangle {
+                horizontal-stretch: 1;
+                height: 44px;
+                background: transparent;
+                Rectangle {
+                    width: 100%;
+                    height: 34px;
+                    y: (parent.height - self.height) / 2;
+                    border-radius: 17px;
+                    background: root.protocol-filter == pf
+                        ? root.primary-container
+                        : (pf-ta.has-hover ? root.surface-high : root.surface-low);
+                    border-width: 1px;
+                    border-color: root.protocol-filter == pf ? root.primary : #ffffff14;
+                    animate background { duration: 100ms; }
+                    Text {
+                        text: pf;
+                        font-size: 12px;
+                        font-weight: root.protocol-filter == pf ? 700 : 600;
+                        color: root.protocol-filter == pf ? root.on-primary-container : root.on-surface-variant;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+                pf-ta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        if (root.protocol-filter != pf) {
+                            root.protocol-filter = pf;
+                            root.account-filter = "all";
+                            root.filter-changed();
+                        }
+                    }
+                }
+            }
+        }
+
+        // Second-line account filter: shown only when the selected protocol (or All) has >1 account
+        if root.filtered-accounts.length > 1: Flickable {
+            height: 44px;
+            content-width: acc-row.preferred-width;
+            acc-row := HorizontalLayout {
+                height: 44px;
+                spacing: 6px;
+                Rectangle {
+                    width: all-acc-hl.preferred-width;
+                    height: 44px;
+                    background: transparent;
+                    Rectangle {
+                        width: 100%;
+                        height: 32px;
+                        y: (parent.height - self.height) / 2;
+                        border-radius: 16px;
+                        background: root.account-filter == "all" ? root.surface-high : root.surface-low;
+                        border-width: 1px;
+                        border-color: root.account-filter == "all" ? root.primary.with-alpha(0.6) : #ffffff14;
+                        all-acc-hl := HorizontalLayout {
+                            padding-left: 12px;
+                            padding-right: 12px;
+                            Text {
+                                text: @tr("All accounts");
+                                font-size: 11px;
+                                font-weight: 600;
+                                color: root.on-surface;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                    TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.account-filter = "all";
+                            root.filter-changed();
+                        }
+                    }
+                }
+                for acc in root.filtered-accounts: Rectangle {
+                    width: acc-pill-hl.preferred-width;
+                    height: 44px;
+                    background: transparent;
+                    Rectangle {
+                        width: 100%;
+                        height: 32px;
+                        y: (parent.height - self.height) / 2;
+                        border-radius: 16px;
+                        background: root.account-filter == acc.id ? root.primary-container : root.surface-low;
+                        border-width: 1px;
+                        border-color: root.account-filter == acc.id ? root.primary : #ffffff14;
+                        acc-pill-hl := HorizontalLayout {
+                            padding-left: 10px;
+                            padding-right: 10px;
+                            spacing: 5px;
+                            Text {
+                                text: root.protocol-filter == "All" ? (acc.protocol + ": " + acc.display-name) : acc.display-name;
+                                font-size: 11px;
+                                font-weight: 600;
+                                color: root.account-filter == acc.id ? root.on-primary-container : root.on-surface-variant;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                    TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.account-filter = acc.id;
+                            root.filter-changed();
+                        }
+                    }
+                }
+            }
+        }
+
+        // Unified conversation list (unread always sorted first)
         Flickable {
             vertical-stretch: 1;
             content-height: threads-col.min-height + 24px;
@@ -307,7 +546,7 @@ export component MessagingWindow inherits Window {
 
                 if root.threads.length == 0: Rectangle {
                     height: 140px;
-                    border-radius: 18px;
+                    border-radius: 24px;
                     background: root.surface-low;
                     border-width: 1px;
                     border-color: #ffffff14;
@@ -317,14 +556,14 @@ export component MessagingWindow inherits Window {
                         HorizontalLayout {
                             alignment: center;
                             MsgIcon {
-                                name: root.thread-search == "" ? "message" : "search";
+                                name: root.thread-search != "" ? "search" : "message";
                                 icon-size: 28px;
                                 icon-color: root.on-surface-variant;
                             }
                         }
                         Text {
-                            text: root.thread-search == "" ? @tr("No conversations yet") : @tr("No matching conversations");
-                            font-size: 15px;
+                            text: root.thread-search != "" ? @tr("No matching conversations") : @tr("No conversations yet");
+                            font-size: 14px;
                             font-weight: 500;
                             color: root.on-surface-variant;
                             horizontal-alignment: center;
@@ -333,16 +572,22 @@ export component MessagingWindow inherits Window {
                 }
 
                 for th in root.threads: Rectangle {
-                    height: 76px;
-                    border-radius: 18px;
-                    background: th-ta.pressed ? root.surface-high : root.surface-low;
-                    border-width: 1px;
-                    border-color: th.unread-count > 0 ? root.primary.with-alpha(0.45) : (th-ta.pressed ? #ffffff26 : #ffffff14);
+                    height: 78px;
+                    border-radius: 22px;
+                    background: (root.wide-layout && th.thread-id == root.active-thread-id)
+                        ? root.primary-container.with-alpha(0.45)
+                        : (th.unread-count > 0
+                            ? root.primary-container.with-alpha(0.26)
+                            : (th-ta.pressed ? root.surface-high : root.surface-low));
+                    border-width: th.unread-count > 0 ? 1.5px : 1px;
+                    border-color: (root.wide-layout && th.thread-id == root.active-thread-id)
+                        ? root.primary
+                        : (th.unread-count > 0 ? root.primary.with-alpha(0.65) : #ffffff14);
                     animate background { duration: 100ms; }
 
                     HorizontalLayout {
-                        padding-left: 14px;
-                        padding-right: 16px;
+                        padding-left: 12px;
+                        padding-right: 12px;
                         spacing: 12px;
 
                         VerticalLayout {
@@ -351,18 +596,25 @@ export component MessagingWindow inherits Window {
                                 width: 44px;
                                 height: 44px;
                                 border-radius: 22px;
+                                clip: true;
                                 background: root.primary-container;
                                 border-width: 1px;
-                                border-color: #ffffff1a;
-                                if th.initials != "": Text {
+                                border-color: th.unread-count > 0 ? root.primary : #ffffff1a;
+                                if th.has-avatar: Image {
+                                    width: 100%;
+                                    height: 100%;
+                                    source: th.avatar-image;
+                                    image-fit: cover;
+                                }
+                                if !th.has-avatar && th.initials != "": Text {
                                     text: th.initials;
-                                    font-size: 16px;
+                                    font-size: 15px;
                                     font-weight: 700;
                                     color: root.on-primary-container;
                                     horizontal-alignment: center;
                                     vertical-alignment: center;
                                 }
-                                if th.initials == "": HorizontalLayout {
+                                if !th.has-avatar && th.initials == "": HorizontalLayout {
                                     alignment: center;
                                     VerticalLayout {
                                         alignment: center;
@@ -378,14 +630,47 @@ export component MessagingWindow inherits Window {
                             spacing: 4px;
                             HorizontalLayout {
                                 alignment: space-between;
-                                spacing: 8px;
-                                Text {
+                                spacing: 6px;
+                                HorizontalLayout {
                                     horizontal-stretch: 1;
-                                    text: th.display-name != "" ? th.display-name : th.peer-number;
-                                    font-size: 16px;
-                                    font-weight: th.unread-count > 0 ? 700 : 600;
-                                    color: root.on-surface;
-                                    overflow: elide;
+                                    spacing: 6px;
+                                    Text {
+                                        horizontal-stretch: 1;
+                                        text: th.display-name;
+                                        font-size: 15px;
+                                        font-weight: th.unread-count > 0 ? 700 : 600;
+                                        color: root.on-surface;
+                                        overflow: elide;
+                                        vertical-alignment: center;
+                                    }
+                                    VerticalLayout {
+                                        alignment: center;
+                                        Rectangle {
+                                            width: proto-badge-hl.preferred-width;
+                                            height: 18px;
+                                            border-radius: 6px;
+                                            background: root.surface-high;
+                                            proto-badge-hl := HorizontalLayout {
+                                                padding-left: 5px;
+                                                padding-right: 5px;
+                                                Text {
+                                                    text: th.is-group ? (th.protocol + "·Room") : th.protocol;
+                                                    font-size: 9px;
+                                                    font-weight: 700;
+                                                    color: root.on-surface-variant;
+                                                    vertical-alignment: center;
+                                                }
+                                            }
+                                        }
+                                    }
+                                    if th.encryption != "none": VerticalLayout {
+                                        alignment: center;
+                                        MsgIcon {
+                                            name: th.encryption == "verified" ? "shield" : "lock-warn";
+                                            icon-size: 13px;
+                                            icon-color: th.encryption == "verified" ? root.primary : #ffb74d;
+                                        }
+                                    }
                                 }
                                 Text {
                                     text: th.time-label;
@@ -428,7 +713,8 @@ export component MessagingWindow inherits Window {
                         }
                     }
                     th-ta := TouchArea {
-                        clicked => { root.open-thread(th.peer-number); }
+                        mouse-cursor: pointer;
+                        clicked => { root.open-thread(th.thread-id); }
                     }
                 }
             }
@@ -443,14 +729,15 @@ export component MessagingWindow inherits Window {
         background: #ffffff14;
     }
 
-    if root.wide-layout || root.active-peer != "" || root.composing-new: Rectangle {
+    // Right detail pane (empty state, new conversation, or active chat)
+    if root.wide-layout || root.active-thread-id != "" || root.composing-new: Rectangle {
         x: root.wide-layout ? (root.sidebar-width + 1px) : 0px;
         y: 0px;
         width: root.wide-layout ? (root.width - root.sidebar-width - 1px) : root.width;
         height: root.height;
         background: transparent;
 
-    if root.wide-layout && root.active-peer == "" && !root.composing-new: VerticalLayout {
+    if root.wide-layout && root.active-thread-id == "" && !root.composing-new: VerticalLayout {
         width: 100%;
         height: 100%;
         alignment: center;
@@ -483,20 +770,22 @@ export component MessagingWindow inherits Window {
             horizontal-alignment: center;
         }
         Text {
-            text: @tr("Choose a thread from the left or start a new SMS");
+            text: @tr("Unread conversations stay pinned at the top across SMS, XMPP, and Matrix");
             font-size: 13px;
             color: root.on-surface-variant;
             horizontal-alignment: center;
+            wrap: word-wrap;
         }
         HorizontalLayout {
             alignment: center;
             Rectangle {
+                width: empty-new-hl.preferred-width;
                 height: 44px;
                 border-radius: 22px;
                 background: empty-new-ta.pressed ? root.primary : root.primary-container;
                 border-width: 1px;
                 border-color: #ffffff1f;
-                HorizontalLayout {
+                empty-new-hl := HorizontalLayout {
                     padding-left: 18px;
                     padding-right: 18px;
                     spacing: 8px;
@@ -505,7 +794,7 @@ export component MessagingWindow inherits Window {
                         MsgIcon { name: "add"; icon-size: 16px; icon-color: root.on-primary-container; }
                     }
                     Text {
-                        text: @tr("New message");
+                        text: @tr("New conversation");
                         font-size: 13px;
                         font-weight: 700;
                         color: root.on-primary-container;
@@ -513,6 +802,7 @@ export component MessagingWindow inherits Window {
                     }
                 }
                 empty-new-ta := TouchArea {
+                    mouse-cursor: pointer;
                     clicked => {
                         root.new-recipient = "";
                         root.recipient-filter-changed("");
@@ -523,15 +813,15 @@ export component MessagingWindow inherits Window {
         }
     }
 
-    // New conversation recipient entry and contact picker
-    if root.composing-new && root.active-peer == "": VerticalLayout {
+    // New conversation view
+    if root.composing-new && root.active-thread-id == "": VerticalLayout {
         width: 100%;
         height: 100%;
         padding-left: 16px;
         padding-right: 16px;
         padding-top: 12px;
         padding-bottom: 14px;
-        spacing: 14px;
+        spacing: 12px;
 
         HorizontalLayout {
             spacing: 12px;
@@ -550,7 +840,10 @@ export component MessagingWindow inherits Window {
                     x: (parent.width - self.width) / 2;
                     y: (parent.height - self.height) / 2;
                 }
-                comp-back-ta := TouchArea { clicked => { root.composing-new = false; } }
+                comp-back-ta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.composing-new = false; }
+                }
             }
             Text {
                 text: @tr("New conversation");
@@ -558,6 +851,32 @@ export component MessagingWindow inherits Window {
                 font-weight: 700;
                 color: root.on-surface;
                 vertical-alignment: center;
+            }
+        }
+
+        // Protocol selector for new chat
+        HorizontalLayout {
+            height: 44px;
+            spacing: 8px;
+            for np in ["SMS", "XMPP", "Matrix"]: Rectangle {
+                horizontal-stretch: 1;
+                height: 44px;
+                border-radius: 18px;
+                background: root.new-protocol == np ? root.primary-container : root.surface-low;
+                border-width: 1px;
+                border-color: root.new-protocol == np ? root.primary : #ffffff14;
+                Text {
+                    text: np;
+                    font-size: 13px;
+                    font-weight: 700;
+                    color: root.new-protocol == np ? root.on-primary-container : root.on-surface-variant;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+                TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.new-protocol = np; }
+                }
             }
         }
 
@@ -569,19 +888,24 @@ export component MessagingWindow inherits Window {
             border-color: #ffffff14;
             HorizontalLayout {
                 padding-left: 16px;
-                padding-right: 4px;
-                spacing: 10px;
-                VerticalLayout {
-                    alignment: center;
-                    MsgIcon { name: "search"; icon-size: 18px; icon-color: root.on-surface-variant; }
+                padding-right: 8px;
+                spacing: 8px;
+                Text {
+                    text: @tr("To:");
+                    font-size: 14px;
+                    font-weight: 600;
+                    color: root.on-surface-variant;
+                    vertical-alignment: center;
                 }
                 Rectangle {
                     horizontal-stretch: 1;
                     background: transparent;
                     if root.new-recipient == "": Text {
-                        text: @tr("Enter name or phone number");
+                        text: root.new-protocol == "SMS"
+                            ? @tr("Phone number or contact name")
+                            : (root.new-protocol == "XMPP" ? @tr("user@example.org") : @tr("@user:matrix.org or !room"));
                         font-size: 14px;
-                        color: root.on-surface-variant.with-alpha(0.65);
+                        color: root.on-surface-variant.with-alpha(0.55);
                         vertical-alignment: center;
                     }
                     TextInput {
@@ -594,85 +918,116 @@ export component MessagingWindow inherits Window {
                         single-line: true;
                         edited => { root.recipient-filter-changed(self.text); }
                         accepted => {
-                            if (root.new-recipient != "") {
-                                root.composing-new = false;
-                                root.open-thread(root.new-recipient);
+                            if (self.text != "") {
+                                root.start-new-chat(root.new-protocol, self.text);
                             }
                         }
                     }
                 }
                 if root.new-recipient != "": Rectangle {
-                    width: 44px;
+                    width: start-chat-hl.preferred-width;
                     height: 44px;
-                    background: transparent;
-                    Rectangle {
-                        width: 30px;
-                        height: 30px;
-                        x: (parent.width - self.width) / 2;
-                        y: (parent.height - self.height) / 2;
-                        border-radius: 15px;
-                        background: root.surface-high;
-                        MsgIcon {
-                            name: "close";
-                            icon-size: 14px;
-                            icon-color: root.on-surface-variant;
-                            x: (parent.width - self.width) / 2;
-                            y: (parent.height - self.height) / 2;
+                    border-radius: 22px;
+                    background: start-ta.pressed ? root.primary : root.primary-container;
+                    start-chat-hl := HorizontalLayout {
+                        padding-left: 16px;
+                        padding-right: 16px;
+                        Text {
+                            text: @tr("Open");
+                            font-size: 13px;
+                            font-weight: 700;
+                            color: root.on-primary-container;
+                            vertical-alignment: center;
                         }
                     }
-                    TouchArea {
+                    start-ta := TouchArea {
+                        mouse-cursor: pointer;
                         clicked => {
-                            root.new-recipient = "";
-                            root.recipient-filter-changed("");
+                            root.start-new-chat(root.new-protocol, root.new-recipient);
                         }
                     }
                 }
             }
         }
 
-        if root.new-recipient != "": Rectangle {
-            height: 46px;
-            border-radius: 16px;
-            background: start-ta.pressed ? root.primary : root.primary-container;
-            border-width: 1px;
-            border-color: #ffffff1f;
-            HorizontalLayout {
-                padding-left: 16px;
-                padding-right: 16px;
-                Text {
-                    text: @tr("Start chat with ") + root.new-recipient;
-                    font-size: 14px;
-                    font-weight: 700;
-                    color: root.on-primary-container;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                    overflow: elide;
+        if root.new-protocol == "Matrix": VerticalLayout {
+            spacing: 10px;
+            Rectangle {
+                height: 46px;
+                border-radius: 16px;
+                background: root.surface-low;
+                border-width: 1px;
+                border-color: #ffffff14;
+                HorizontalLayout {
+                    padding-left: 14px;
+                    padding-right: 14px;
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        if root.new-room-name == "": Text {
+                            text: @tr("Room name (optional, for new rooms)");
+                            font-size: 13px;
+                            color: root.on-surface-variant.with-alpha(0.55);
+                            vertical-alignment: center;
+                        }
+                        TextInput {
+                            width: 100%;
+                            height: 100%;
+                            text <=> root.new-room-name;
+                            font-size: 14px;
+                            color: root.on-surface;
+                            vertical-alignment: center;
+                            single-line: true;
+                        }
+                    }
                 }
             }
-            start-ta := TouchArea {
-                clicked => {
-                    root.composing-new = false;
-                    root.open-thread(root.new-recipient);
+            Rectangle {
+                height: 44px;
+                border-radius: 16px;
+                background: root.new-room-encrypted ? root.primary-container.with-alpha(0.45) : root.surface-low;
+                border-width: 1px;
+                border-color: root.new-room-encrypted ? root.primary : #ffffff14;
+                HorizontalLayout {
+                    padding-left: 14px;
+                    padding-right: 14px;
+                    alignment: space-between;
+                    Text {
+                        text: @tr("Enable Megolm End-to-End Encryption");
+                        font-size: 13px;
+                        font-weight: 600;
+                        color: root.on-surface;
+                        vertical-alignment: center;
+                    }
+                    Text {
+                        text: root.new-room-encrypted ? @tr("ON") : @tr("OFF");
+                        font-size: 12px;
+                        font-weight: 700;
+                        color: root.new-room-encrypted ? root.primary : root.on-surface-variant;
+                        vertical-alignment: center;
+                    }
+                }
+                TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.new-room-encrypted = !root.new-room-encrypted; }
                 }
             }
         }
 
-        if root.contact-suggestions.length > 0: Text {
-            text: @tr("Contacts");
-            font-size: 12px;
-            font-weight: 700;
-            color: root.on-surface-variant;
-        }
-
-        Flickable {
+        if root.new-protocol == "SMS": Flickable {
             vertical-stretch: 1;
-            content-height: pick-col.min-height + 16px;
+            content-height: pick-col.min-height + 24px;
             pick-col := VerticalLayout {
                 width: parent.width;
                 spacing: 8px;
+                if root.contact-suggestions.length == 0: Text {
+                    text: @tr("Enter a phone number above or add contacts first.");
+                    font-size: 13px;
+                    color: root.on-surface-variant;
+                    horizontal-alignment: center;
+                }
                 for c in root.contact-suggestions: Rectangle {
                     height: 64px;
-                    border-radius: 16px;
+                    border-radius: 20px;
                     background: pick-ta.pressed ? root.surface-high : root.surface-low;
                     border-width: 1px;
                     border-color: #ffffff14;
@@ -701,14 +1056,460 @@ export component MessagingWindow inherits Window {
                             horizontal-stretch: 1;
                             alignment: center;
                             spacing: 2px;
-                            Text { text: c.name; font-size: 15px; font-weight: 600; color: root.on-surface; overflow: elide; }
-                            Text { text: c.phone; font-size: 12px; color: root.on-surface-variant; overflow: elide; }
+                            Text {
+                                text: c.name;
+                                font-size: 15px;
+                                font-weight: 600;
+                                color: root.on-surface;
+                                overflow: elide;
+                            }
+                            Text {
+                                text: c.phone;
+                                font-size: 13px;
+                                color: root.on-surface-variant;
+                            }
                         }
                     }
                     pick-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.start-new-chat("SMS", c.phone); }
+                    }
+                }
+            }
+        }
+    }
+
+    // Active conversation view
+    // Per-protocol conversation view router (Element X / Dino / Carrier SMS)
+    if root.active-thread-id != "" && root.active-protocol == "MTX": MatrixChatView {
+        width: 100%; height: 100%;
+        wide-layout: root.wide-layout;
+        active-thread-id: root.active-thread-id;
+        active-peer: root.active-peer;
+        active-peer-name: root.active-peer-name;
+        active-peer-initials: root.active-peer-initials;
+        active-has-avatar: root.active-has-avatar;
+        active-peer-avatar: root.active-peer-avatar;
+        active-topic: root.active-topic;
+        active-typing-label: root.active-typing-label;
+        active-encryption: root.active-encryption;
+        active-is-invite: root.active-is-invite;
+        active-can-load-older: root.active-can-load-older;
+        active-can-send: root.active-can-send;
+        messages: root.messages;
+        status-banner: root.status-banner;
+        sending: root.sending;
+        show-chat-search <=> root.show-chat-search;
+        chat-search <=> root.chat-search;
+        reply-to-id <=> root.reply-to-id;
+        reply-preview <=> root.reply-preview;
+        edit-msg-id <=> root.edit-msg-id;
+        pending-attachment-path <=> root.pending-attachment-path;
+        pending-attachment-name <=> root.pending-attachment-name;
+        draft-text <=> root.draft-text;
+        show-composer-emoji <=> root.show-composer-emoji;
+        bg-color: root.bg-color;
+        surface-low: root.surface-low;
+        surface-high: root.surface-high;
+        primary: root.primary;
+        on-primary: root.on-primary;
+        primary-container: root.primary-container;
+        on-primary-container: root.on-primary-container;
+        on-surface: root.on-surface;
+        on-surface-variant: root.on-surface-variant;
+        back-to-threads => { root.back-to-threads(); }
+        inspect-user-profile(pr, tid, uid, fn) => { root.inspect-user-profile(pr, tid, uid, fn); }
+        filter-changed => { root.filter-changed(); }
+        start-voice-call(tid, pid) => { root.start-voice-call(tid, pid); }
+        start-video-call(tid, pid) => { root.start-video-call(tid, pid); }
+        open-room-info => {
+            root.load-room-members(root.active-thread-id);
+            root.show-room-info-sheet = true;
+        }
+        accept-invite(tid) => { root.accept-invite(tid); }
+        load-older-messages(tid) => { root.load-older-messages(tid); }
+        download-attachment(u, n) => { root.download-attachment(u, n); }
+        open-image-viewer(img, title, url, sender, time) => {
+            root.viewer-image = img;
+            root.viewer-title = title;
+            root.viewer-mxc-url = url;
+            root.viewer-subtitle = sender != "" ? (sender + " · " + time) : time;
+            root.viewer-show-header = true;
+            root.show-image-viewer = true;
+        }
+        pick-attachment => { root.pick-attachment(); }
+        send-message(t) => { root.send-message(t); }
+        open-message-actions(id, txt, out) => {
+            root.action-msg-id = id;
+            root.action-msg-text = txt;
+            root.action-msg-outgoing = out;
+        }
+    }
+
+    if root.active-thread-id != "" && root.active-protocol == "XMPP": XmppChatView {
+        width: 100%; height: 100%;
+        wide-layout: root.wide-layout;
+        active-thread-id: root.active-thread-id;
+        active-peer: root.active-peer;
+        active-peer-name: root.active-peer-name;
+        active-peer-initials: root.active-peer-initials;
+        active-has-avatar: root.active-has-avatar;
+        active-peer-avatar: root.active-peer-avatar;
+        active-encryption: root.active-encryption;
+        messages: root.messages;
+        status-banner: root.status-banner;
+        sending: root.sending;
+        show-chat-search <=> root.show-chat-search;
+        chat-search <=> root.chat-search;
+        reply-to-id <=> root.reply-to-id;
+        reply-preview <=> root.reply-preview;
+        edit-msg-id <=> root.edit-msg-id;
+        draft-text <=> root.draft-text;
+        bg-color: root.bg-color;
+        surface-low: root.surface-low;
+        surface-high: root.surface-high;
+        primary: root.primary;
+        on-primary: root.on-primary;
+        primary-container: root.primary-container;
+        on-primary-container: root.on-primary-container;
+        on-surface: root.on-surface;
+        on-surface-variant: root.on-surface-variant;
+        back-to-threads => { root.back-to-threads(); }
+        inspect-user-profile(pr, tid, uid, fn) => { root.inspect-user-profile(pr, tid, uid, fn); }
+        filter-changed => { root.filter-changed(); }
+        start-voice-call(tid, pid) => { root.start-voice-call(tid, pid); }
+        start-video-call(tid, pid) => { root.start-video-call(tid, pid); }
+        open-verify => { root.show-verify-sheet = true; }
+        delete-conversation => { root.confirm-delete-thread = true; }
+        send-message(t) => { root.send-message(t); }
+        open-message-actions(id, txt, out) => {
+            root.action-msg-id = id;
+            root.action-msg-text = txt;
+            root.action-msg-outgoing = out;
+        }
+    }
+
+    if root.active-thread-id != "" && root.active-protocol == "SMS": SmsChatView {
+        width: 100%; height: 100%;
+        wide-layout: root.wide-layout;
+        active-thread-id: root.active-thread-id;
+        active-peer: root.active-peer;
+        active-peer-name: root.active-peer-name;
+        active-peer-initials: root.active-peer-initials;
+        active-has-avatar: root.active-has-avatar;
+        active-peer-avatar: root.active-peer-avatar;
+        messages: root.messages;
+        status-banner: root.status-banner;
+        sending: root.sending;
+        draft-text <=> root.draft-text;
+        bg-color: root.bg-color;
+        surface-low: root.surface-low;
+        surface-high: root.surface-high;
+        primary: root.primary;
+        on-primary: root.on-primary;
+        primary-container: root.primary-container;
+        on-primary-container: root.on-primary-container;
+        on-surface: root.on-surface;
+        on-surface-variant: root.on-surface-variant;
+        back-to-threads => { root.back-to-threads(); }
+        inspect-user-profile(pr, tid, uid, fn) => { root.inspect-user-profile(pr, tid, uid, fn); }
+        add-contact-number(n) => { root.add-contact-number(n); }
+        call-number(n) => { root.call-number(n); }
+        delete-conversation => { root.confirm-delete-thread = true; }
+        send-message(t) => { root.send-message(t); }
+        open-message-actions(id, txt, out) => {
+            root.action-msg-id = id;
+            root.action-msg-text = txt;
+            root.action-msg-outgoing = out;
+        }
+    }
+    }
+
+    // Accounts sheet (SMS / XMPP / Matrix)
+    if root.show-accounts-sheet: Rectangle {
+        width: 100%;
+        height: 100%;
+        background: #000000a6;
+        TouchArea { clicked => { root.show-accounts-sheet = false; } }
+
+        Rectangle {
+            width: Math.min(440px, parent.width - 32px);
+            height: Math.min(540px, parent.height - 48px);
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            border-radius: 28px;
+            background: root.surface-low;
+            border-width: 1px;
+            border-color: #ffffff1f;
+            TouchArea {}
+
+            VerticalLayout {
+                padding: 18px;
+                spacing: 12px;
+
+                HorizontalLayout {
+                    alignment: space-between;
+                    height: 44px;
+                    Text {
+                        text: @tr("Messaging Accounts");
+                        font-size: 18px;
+                        font-weight: 700;
+                        color: root.on-surface;
+                        vertical-alignment: center;
+                    }
+                    Rectangle {
+                        width: 44px;
+                        height: 44px;
+                        border-radius: 22px;
+                        background: root.surface-high;
+                        MsgIcon {
+                            name: "close";
+                            icon-size: 16px;
+                            icon-color: root.on-surface;
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                        }
+                        TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.show-accounts-sheet = false; }
+                        }
+                    }
+                }
+
+                Flickable {
+                    vertical-stretch: 1;
+                    content-height: acc-list-col.min-height + 8px;
+                    acc-list-col := VerticalLayout {
+                        width: parent.width;
+                        spacing: 8px;
+                        for a in root.accounts: Rectangle {
+                            height: 60px;
+                            border-radius: 16px;
+                            background: root.surface-high;
+                            HorizontalLayout {
+                                padding-left: 12px;
+                                padding-right: 8px;
+                                spacing: 10px;
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    alignment: center;
+                                    spacing: 2px;
+                                    Text {
+                                        text: a.protocol + " · " + a.address;
+                                        font-size: 14px;
+                                        font-weight: 600;
+                                        color: root.on-surface;
+                                        overflow: elide;
+                                    }
+                                    Text {
+                                        text: a.status-note;
+                                        font-size: 11px;
+                                        color: root.on-surface-variant;
+                                        overflow: elide;
+                                    }
+                                }
+                                if a.id != "sms-local": Rectangle {
+                                    width: 44px;
+                                    height: 44px;
+                                    background: transparent;
+                                    MsgIcon {
+                                        name: "delete";
+                                        icon-size: 18px;
+                                        icon-color: #ffb4ab;
+                                        x: (parent.width - self.width) / 2;
+                                        y: (parent.height - self.height) / 2;
+                                    }
+                                    TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => { root.remove-account(a.id); }
+                                    }
+                                }
+                                Rectangle {
+                                    width: 44px;
+                                    height: 44px;
+                                    border-radius: 22px;
+                                    background: root.surface-low;
+                                    MsgIcon {
+                                        name: "menu";
+                                        icon-size: 16px;
+                                        icon-color: root.primary;
+                                        x: (parent.width - self.width) / 2;
+                                        y: (parent.height - self.height) / 2;
+                                    }
+                                    TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => {
+                                            root.edit-acc-id = a.id;
+                                            root.edit-acc-protocol = a.protocol;
+                                            root.edit-acc-display-name = a.display-name;
+                                            root.edit-acc-address = a.address;
+                                            root.edit-acc-server = a.server;
+                                            root.edit-acc-password = "";
+                                            root.edit-acc-enabled = a.enabled;
+                                            root.edit-acc-matrix-notif-mode = a.matrix-notification-mode;
+                                            root.edit-acc-matrix-at-room = a.matrix-at-room;
+                                            root.edit-acc-matrix-auto-verify = a.matrix-e2ee-auto-verify;
+                                            root.edit-acc-matrix-device-id = a.matrix-device-id;
+                                            root.edit-acc-xmpp-resource = a.xmpp-resource;
+                                            root.edit-acc-xmpp-mam-sync = a.xmpp-mam-sync;
+                                            root.edit-acc-xmpp-omemo = a.xmpp-omemo-enabled;
+                                            root.edit-acc-sms-delivery-reports = a.sms-delivery-reports;
+                                            root.edit-acc-sms-auto-mms = a.sms-auto-mms;
+                                            root.edit-acc-sms-country-code = a.sms-country-code;
+                                            root.show-accounts-sheet = false;
+                                            root.show-account-detail-sheet = true;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Text {
+                    text: @tr("Add XMPP or Matrix account");
+                    font-size: 13px;
+                    font-weight: 600;
+                    color: root.on-surface-variant;
+                }
+
+                HorizontalLayout {
+                    height: 44px;
+                    spacing: 8px;
+                    for ap in ["XMPP", "Matrix"]: Rectangle {
+                        horizontal-stretch: 1;
+                        height: 44px;
+                        border-radius: 16px;
+                        background: root.add-acc-protocol == ap ? root.primary-container : root.surface-high;
+                        border-width: 1px;
+                        border-color: root.add-acc-protocol == ap ? root.primary : #ffffff14;
+                        Text {
+                            text: ap;
+                            font-size: 13px;
+                            font-weight: 700;
+                            color: root.add-acc-protocol == ap ? root.on-primary-container : root.on-surface-variant;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                        TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.add-acc-protocol = ap; }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    height: 44px;
+                    border-radius: 10px;
+                    background: root.bg-color;
+                    border-width: 1px;
+                    border-color: #ffffff14;
+                    HorizontalLayout {
+                        padding-left: 12px;
+                        padding-right: 12px;
+                        Rectangle {
+                            horizontal-stretch: 1;
+                            if root.add-acc-address == "": Text {
+                                text: root.add-acc-protocol == "XMPP" ? @tr("JID (alice@example.org)") : @tr("Matrix ID (@alice:matrix.org)");
+                                font-size: 13px;
+                                color: root.on-surface-variant.with-alpha(0.55);
+                                vertical-alignment: center;
+                            }
+                            TextInput {
+                                width: 100%;
+                                height: 100%;
+                                text <=> root.add-acc-address;
+                                font-size: 14px;
+                                color: root.on-surface;
+                                vertical-alignment: center;
+                                single-line: true;
+                            }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    height: 44px;
+                    border-radius: 10px;
+                    background: root.bg-color;
+                    border-width: 1px;
+                    border-color: #ffffff14;
+                    HorizontalLayout {
+                        padding-left: 12px;
+                        padding-right: 12px;
+                        Rectangle {
+                            horizontal-stretch: 1;
+                            if root.add-acc-server == "": Text {
+                                text: root.add-acc-protocol == "XMPP" ? @tr("Server host (optional, e.g. jabber.org:5222)") : @tr("Homeserver URL (optional)");
+                                font-size: 13px;
+                                color: root.on-surface-variant.with-alpha(0.55);
+                                vertical-alignment: center;
+                            }
+                            TextInput {
+                                width: 100%;
+                                height: 100%;
+                                text <=> root.add-acc-server;
+                                font-size: 14px;
+                                color: root.on-surface;
+                                vertical-alignment: center;
+                                single-line: true;
+                            }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    height: 44px;
+                    border-radius: 10px;
+                    background: root.bg-color;
+                    border-width: 1px;
+                    border-color: #ffffff14;
+                    HorizontalLayout {
+                        padding-left: 12px;
+                        padding-right: 12px;
+                        Rectangle {
+                            horizontal-stretch: 1;
+                            if root.add-acc-password == "": Text {
+                                text: @tr("Password");
+                                font-size: 13px;
+                                color: root.on-surface-variant.with-alpha(0.55);
+                                vertical-alignment: center;
+                            }
+                            TextInput {
+                                width: 100%;
+                                height: 100%;
+                                text <=> root.add-acc-password;
+                                input-type: InputType.password;
+                                font-size: 14px;
+                                color: root.on-surface;
+                                vertical-alignment: center;
+                                single-line: true;
+                            }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    height: 44px;
+                    border-radius: 22px;
+                    background: root.add-acc-address == "" ? root.primary-container.with-alpha(0.35) : root.primary-container;
+                    Text {
+                        text: @tr("Sign In & Add Account");
+                        font-size: 14px;
+                        font-weight: 700;
+                        color: root.on-primary-container;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                    TouchArea {
+                        mouse-cursor: pointer;
                         clicked => {
-                            root.composing-new = false;
-                            root.open-thread(c.phone);
+                            if (root.add-acc-address != "") {
+                                root.save-account(root.add-acc-protocol, root.add-acc-address, root.add-acc-server, root.add-acc-password);
+                                root.add-acc-address = "";
+                                root.add-acc-server = "";
+                                root.add-acc-password = "";
+                            }
                         }
                     }
                 }
@@ -716,339 +1517,840 @@ export component MessagingWindow inherits Window {
         }
     }
 
-    // Active chat thread view
-    if root.active-peer != "": VerticalLayout {
+    // Direct 1-tap device verification sheet (OMEMO / Megolm)
+    if root.show-verify-sheet: Rectangle {
         width: 100%;
         height: 100%;
-        padding-left: 16px;
-        padding-right: 16px;
-        padding-top: 12px;
-        padding-bottom: 14px;
-        spacing: 10px;
+        background: #000000a6;
+        TouchArea { clicked => { root.show-verify-sheet = false; } }
 
-        HorizontalLayout {
-            spacing: 8px;
-            height: 44px;
-
-            if !root.wide-layout: Rectangle {
-                width: 44px;
-                height: 44px;
-                border-radius: 22px;
-                background: chat-back-ta.pressed ? root.primary-container : root.surface-high;
-                border-width: 1px;
-                border-color: #ffffff14;
-                MsgIcon {
-                    name: "back";
-                    icon-size: 18px;
-                    icon-color: root.on-surface;
-                    x: (parent.width - self.width) / 2;
-                    y: (parent.height - self.height) / 2;
-                }
-                chat-back-ta := TouchArea { clicked => { root.back-to-threads(); } }
-            }
+        Rectangle {
+            width: Math.min(440px, parent.width - 32px);
+            height: Math.min(440px, parent.height - 64px);
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            border-radius: 28px;
+            background: root.surface-low;
+            border-width: 1px;
+            border-color: #ffffff1f;
+            TouchArea {}
 
             VerticalLayout {
-                horizontal-stretch: 1;
-                alignment: center;
-                spacing: 1px;
-                Text {
-                    text: root.active-peer-name != "" ? root.active-peer-name : root.active-peer;
-                    font-size: 17px;
-                    font-weight: 700;
-                    color: root.on-surface;
-                    overflow: elide;
-                }
-                if root.active-peer-name != "": Text {
-                    text: root.active-peer;
-                    font-size: 12px;
-                    color: root.on-surface-variant;
-                    overflow: elide;
-                }
-            }
+                padding: 18px;
+                spacing: 12px;
 
-            if root.active-peer-name == "": Rectangle {
-                width: 44px;
-                height: 44px;
-                border-radius: 22px;
-                background: save-peer-ta.pressed ? root.primary-container : root.surface-high;
-                border-width: 1px;
-                border-color: #ffffff14;
-                MsgIcon {
-                    name: "person-add";
-                    icon-size: 18px;
-                    icon-color: root.primary;
-                    x: (parent.width - self.width) / 2;
-                    y: (parent.height - self.height) / 2;
-                }
-                save-peer-ta := TouchArea { clicked => { root.add-contact-number(root.active-peer); } }
-            }
-
-            Rectangle {
-                width: 44px;
-                height: 44px;
-                border-radius: 22px;
-                background: del-thread-ta.pressed ? #93000a : root.surface-high;
-                border-width: 1px;
-                border-color: #ffffff14;
-                MsgIcon {
-                    name: "delete";
-                    icon-size: 18px;
-                    icon-color: root.on-surface-variant;
-                    x: (parent.width - self.width) / 2;
-                    y: (parent.height - self.height) / 2;
-                }
-                del-thread-ta := TouchArea { clicked => { root.confirm-delete-thread = true; } }
-            }
-
-            Rectangle {
-                width: 44px;
-                height: 44px;
-                border-radius: 22px;
-                background: chat-call-ta.pressed ? #1b5e20 : #2e7d32;
-                border-width: 1px;
-                border-color: #a3e8b033;
-                MsgIcon {
-                    name: "phone";
-                    icon-size: 18px;
-                    icon-color: #ffffff;
-                    x: (parent.width - self.width) / 2;
-                    y: (parent.height - self.height) / 2;
-                }
-                chat-call-ta := TouchArea { clicked => { root.call-number(root.active-peer); } }
-            }
-        }
-
-        if root.status-banner != "": Rectangle {
-            height: 44px;
-            border-radius: 14px;
-            background: #93000a;
-            border-width: 1px;
-            border-color: #ffb4a933;
-            HorizontalLayout {
-                padding-left: 14px;
-                padding-right: 4px;
-                spacing: 8px;
-                Text {
-                    horizontal-stretch: 1;
-                    text: root.status-banner;
-                    font-size: 12px;
-                    font-weight: 500;
-                    color: #ffdad6;
-                    vertical-alignment: center;
-                    overflow: elide;
-                }
-                Rectangle {
-                    width: 44px;
+                HorizontalLayout {
+                    alignment: space-between;
                     height: 44px;
-                    background: transparent;
-                    MsgIcon {
-                        name: "close";
-                        icon-size: 16px;
-                        icon-color: #ffdad6;
-                        x: (parent.width - self.width) / 2;
-                        y: (parent.height - self.height) / 2;
+                    Text {
+                        text: @tr("Device Verification");
+                        font-size: 18px;
+                        font-weight: 700;
+                        color: root.on-surface;
+                        vertical-alignment: center;
                     }
-                    TouchArea { clicked => { root.status-banner = ""; } }
-                }
-            }
-        }
-
-        Flickable {
-            vertical-stretch: 1;
-            content-height: msgs-col.min-height + 16px;
-            content-y: Math.min(0px, self.height - msgs-col.min-height - 16px);
-            msgs-col := VerticalLayout {
-                width: parent.width;
-                spacing: 8px;
-
-                if root.messages.length == 0: Rectangle {
-                    height: 120px;
-                    border-radius: 18px;
-                    background: root.surface-low;
-                    border-width: 1px;
-                    border-color: #ffffff14;
-                    VerticalLayout {
-                        alignment: center;
-                        spacing: 6px;
-                        HorizontalLayout {
-                            alignment: center;
-                            MsgIcon { name: "message"; icon-size: 24px; icon-color: root.on-surface-variant; }
-                        }
-                        Text {
-                            text: @tr("No messages yet");
-                            font-size: 14px;
-                            color: root.on-surface-variant;
-                            horizontal-alignment: center;
-                        }
-                    }
-                }
-
-                for msg in root.messages: HorizontalLayout {
-                    alignment: msg.outgoing ? end : start;
                     Rectangle {
-                        min-width: 68px;
-                        max-width: 292px;
-                        border-top-left-radius: 18px;
-                        border-top-right-radius: 18px;
-                        border-bottom-left-radius: msg.outgoing ? 18px : 6px;
-                        border-bottom-right-radius: msg.outgoing ? 6px : 18px;
-                        background: msg.outgoing ? root.primary-container : root.surface-low;
-                        border-width: 1px;
-                        border-color: msg.outgoing ? #ffffff1f : #ffffff14;
-                        VerticalLayout {
-                            padding-left: 14px;
-                            padding-right: 14px;
-                            padding-top: 10px;
-                            padding-bottom: 10px;
-                            spacing: 4px;
-                            Text {
-                                text: msg.text;
-                                font-size: 14px;
-                                color: msg.outgoing ? root.on-primary-container : root.on-surface;
-                                wrap: word-wrap;
-                            }
-                            Text {
-                                text: msg.time-label;
-                                font-size: 10px;
-                                color: msg.outgoing ? root.on-primary-container.with-alpha(0.75) : root.on-surface-variant;
-                                horizontal-alignment: right;
-                            }
+                        width: 44px;
+                        height: 44px;
+                        border-radius: 22px;
+                        background: root.surface-high;
+                        MsgIcon {
+                            name: "close";
+                            icon-size: 16px;
+                            icon-color: root.on-surface;
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
                         }
                         TouchArea {
-                            clicked => {
-                                root.action-msg-id = msg.id;
-                                root.action-msg-text = msg.text;
+                            mouse-cursor: pointer;
+                            clicked => { root.show-verify-sheet = false; }
+                        }
+                    }
+                }
+
+                if root.sas-txn-id != "": Rectangle {
+                    border-radius: 16px;
+                    background: root.primary-container.with-alpha(0.35);
+                    border-width: 1.5px;
+                    border-color: root.primary;
+                    VerticalLayout {
+                        padding: 12px;
+                        spacing: 8px;
+                        Text {
+                            text: @tr("SAS Verification") + " · " + root.sas-peer-label;
+                            font-size: 13px;
+                            font-weight: 700;
+                            color: root.on-surface;
+                            wrap: word-wrap;
+                        }
+                        if root.sas-emoji-items.length > 0: HorizontalLayout {
+                            spacing: 4px;
+                            for item in root.sas-emoji-items: VerticalLayout {
+                                horizontal-stretch: 1;
+                                spacing: 4px;
+                                HorizontalLayout {
+                                    alignment: center;
+                                    Image {
+                                        source: EmojiAssets.sas-icons[item.index];
+                                        width: 28px;
+                                        height: 28px;
+                                        image-fit: contain;
+                                    }
+                                }
+                                Text {
+                                    text: item.name;
+                                    font-size: 10px;
+                                    font-weight: 600;
+                                    color: root.on-surface;
+                                    horizontal-alignment: center;
+                                    overflow: elide;
+                                }
+                            }
+                        }
+                        if root.sas-emoji-items.length == 0 && root.sas-emojis != "": Text {
+                            text: root.sas-emojis;
+                            font-size: 15px;
+                            font-weight: 600;
+                            color: root.primary;
+                            wrap: word-wrap;
+                        }
+                        if root.sas-emojis == "": Text {
+                            text: @tr("Waiting for key exchange: ") + root.sas-stage;
+                            font-size: 12px;
+                            color: root.on-surface-variant;
+                        }
+                        HorizontalLayout {
+                            height: 44px;
+                            spacing: 8px;
+                            if root.sas-emojis != "": Rectangle {
+                                horizontal-stretch: 1;
+                                height: 44px;
+                                border-radius: 22px;
+                                background: root.primary;
+                                Text {
+                                    text: @tr("They Match");
+                                    font-size: 13px;
+                                    font-weight: 700;
+                                    color: root.on-primary;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                                TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => { root.confirm-sas-match(root.sas-txn-id); }
+                                }
+                            }
+                            Rectangle {
+                                horizontal-stretch: 1;
+                                height: 44px;
+                                border-radius: 22px;
+                                background: root.surface-high;
+                                Text {
+                                    text: @tr("Cancel");
+                                    font-size: 13px;
+                                    font-weight: 600;
+                                    color: #ffb4ab;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                                TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => { root.cancel-sas(root.sas-txn-id); }
+                                }
                             }
                         }
                     }
                 }
-            }
-        }
 
-        // SMS character and segment counter when composing long messages
-        if root.draft-text != "": HorizontalLayout {
-            alignment: end;
-            padding-right: 58px;
-            Text {
-                property <int> chars: root.draft-text.character-count;
-                property <int> segs: chars <= 160 ? 1 : Math.ceil(chars / 153);
-                text: segs > 1 ? "\{chars} (\{segs} SMS)" : "\{chars}/160";
-                font-size: 11px;
-                font-weight: 600;
-                color: segs > 1 ? root.primary : root.on-surface-variant;
-            }
-        }
-
-        HorizontalLayout {
-            spacing: 8px;
-            height: 48px;
-            Rectangle {
-                horizontal-stretch: 1;
-                border-radius: 24px;
-                background: root.surface-low;
-                border-width: 1px;
-                border-color: #ffffff14;
-                HorizontalLayout {
-                    padding-left: 16px;
-                    padding-right: 16px;
-                    Rectangle {
-                        horizontal-stretch: 1;
-                        background: transparent;
-                        if root.draft-text == "": Text {
-                            text: @tr("Text message");
-                            font-size: 14px;
-                            color: root.on-surface-variant.with-alpha(0.65);
-                            vertical-alignment: center;
+                Flickable {
+                    vertical-stretch: 1;
+                    content-height: dev-col.min-height + 8px;
+                    dev-col := VerticalLayout {
+                        width: parent.width;
+                        spacing: 10px;
+                        Rectangle {
+                            border-radius: 16px;
+                            background: root.surface-high;
+                            border-width: 1px;
+                            border-color: #ffffff14;
+                            VerticalLayout {
+                                padding: 12px;
+                                spacing: 8px;
+                                Text {
+                                    text: @tr("Unlock Encrypted History (Recovery Key)");
+                                    font-size: 13px;
+                                    font-weight: 700;
+                                    color: root.on-surface;
+                                }
+                                Text {
+                                    text: @tr("Paste your Matrix Recovery Key (Es...) from Element X to restore room keys.");
+                                    font-size: 11px;
+                                    color: root.on-surface-variant;
+                                    wrap: word-wrap;
+                                }
+                                Rectangle {
+                                    height: 44px;
+                                    border-radius: 10px;
+                                    background: root.surface-low;
+                                    HorizontalLayout {
+                                        padding-left: 12px;
+                                        padding-right: 12px;
+                                        TextInput {
+                                            text <=> root.recovery-key-input;
+                                            font-size: 13px;
+                                            color: root.on-surface;
+                                            vertical-alignment: center;
+                                        }
+                                    }
+                                }
+                                Rectangle {
+                                    height: 44px;
+                                    border-radius: 22px;
+                                    background: root.primary;
+                                    Text {
+                                        text: @tr("Unlock Encrypted History");
+                                        font-size: 13px;
+                                        font-weight: 700;
+                                        color: root.on-primary;
+                                        horizontal-alignment: center;
+                                        vertical-alignment: center;
+                                    }
+                                    TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => {
+                                            root.restore-backup(root.active-thread-id, root.recovery-key-input);
+                                        }
+                                    }
+                                }
+                            }
                         }
-                        TextInput {
-                            width: 100%;
-                            height: 100%;
-                            text <=> root.draft-text;
-                            font-size: 14px;
-                            color: root.on-surface;
-                            vertical-alignment: center;
-                            single-line: true;
-                            accepted => {
-                                if (root.draft-text != "" && !root.sending) {
-                                    root.send-message(root.active-peer, root.draft-text);
+                        if root.devices.length == 0: Rectangle {
+                            border-radius: 16px;
+                            background: root.surface-high;
+                            border-width: 1px;
+                            border-color: #ffffff14;
+                            VerticalLayout {
+                                padding: 12px;
+                                spacing: 8px;
+                                Text {
+                                    text: @tr("Verify With Another Device (SAS)");
+                                    font-size: 13px;
+                                    font-weight: 700;
+                                    color: root.on-surface;
+                                }
+                                Text {
+                                    text: @tr("No peer devices loaded yet. Load your Matrix devices to start emoji verification with Element X.");
+                                    font-size: 11px;
+                                    color: root.on-surface-variant;
+                                    wrap: word-wrap;
+                                }
+                                Rectangle {
+                                    height: 44px;
+                                    border-radius: 22px;
+                                    background: root.primary-container;
+                                    Text {
+                                        text: @tr("Load My Devices");
+                                        font-size: 13px;
+                                        font-weight: 700;
+                                        color: root.on-primary-container;
+                                        horizontal-alignment: center;
+                                        vertical-alignment: center;
+                                    }
+                                    TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => {
+                                            root.load-account-devices(root.verify-account-id != "" ? root.verify-account-id : root.active-thread-id);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        for d in root.devices: Rectangle {
+                            border-radius: 16px;
+                            background: root.surface-high;
+                            border-width: 1px;
+                            border-color: d.verified ? root.primary : #ffb74d88;
+                            VerticalLayout {
+                                padding: 12px;
+                                spacing: 8px;
+                                Text {
+                                    text: d.label;
+                                    font-size: 13px;
+                                    font-weight: 700;
+                                    color: root.on-surface;
+                                    wrap: word-wrap;
+                                }
+                                Text {
+                                    text: d.fingerprint;
+                                    font-size: 11px;
+                                    color: root.on-surface-variant;
+                                    overflow: elide;
+                                }
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    Rectangle {
+                                        horizontal-stretch: 1;
+                                        height: 44px;
+                                        border-radius: 22px;
+                                        background: root.surface-low;
+                                        Text {
+                                            text: @tr("SAS");
+                                            font-size: 12px;
+                                            font-weight: 700;
+                                            color: root.on-surface;
+                                            horizontal-alignment: center;
+                                            vertical-alignment: center;
+                                        }
+                                        TouchArea {
+                                            mouse-cursor: pointer;
+                                            clicked => {
+                                                root.start-sas-verification(root.active-thread-id != "" ? root.active-thread-id : ("matrix-own:" + root.verify-account-id), d.device-id);
+                                            }
+                                        }
+                                    }
+                                    Rectangle {
+                                        horizontal-stretch: 1;
+                                        height: 44px;
+                                        border-radius: 22px;
+                                        background: d.verified ? root.surface-low : root.primary-container;
+                                        Text {
+                                            text: d.verified ? @tr("Verified") : @tr("Verify");
+                                            font-size: 12px;
+                                            font-weight: 700;
+                                            color: d.verified ? root.primary : root.on-primary-container;
+                                            horizontal-alignment: center;
+                                            vertical-alignment: center;
+                                        }
+                                        TouchArea {
+                                            mouse-cursor: pointer;
+                                            clicked => {
+                                                root.toggle-device-verified(root.active-thread-id != "" ? root.active-thread-id : ("matrix-own:" + root.verify-account-id), d.device-id, !d.verified);
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
                 }
             }
-            Rectangle {
-                width: 48px;
-                height: 48px;
-                border-radius: 24px;
-                background: (root.draft-text == "" || root.sending) ? root.primary-container.with-alpha(0.45) : (send-ta.pressed ? root.primary : root.primary-container);
-                border-width: 1px;
-                border-color: #ffffff1f;
-                animate background { duration: 100ms; }
-                MsgIcon {
-                    name: "send";
-                    icon-size: 20px;
-                    icon-color: root.on-primary-container;
-                    x: (parent.width - self.width) / 2;
-                    y: (parent.height - self.height) / 2;
+        }
+    }
+
+    // Matrix Room Details & Invite Sheet
+    if root.show-room-info-sheet: Rectangle {
+        width: 100%;
+        height: 100%;
+        background: #000000a6;
+        TouchArea { clicked => { root.show-room-info-sheet = false; } }
+
+        Rectangle {
+            width: Math.min(440px, parent.width - 28px);
+            height: Math.min(580px, parent.height - 44px);
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            border-radius: 28px;
+            background: root.surface-low;
+            border-width: 1px;
+            border-color: #ffffff1f;
+            TouchArea {}
+
+            MatrixRoomDetailsSheet {
+                x: 18px; y: 18px;
+                width: parent.width - 36px;
+                height: parent.height - 36px;
+                active-thread-id: root.active-thread-id;
+                room-id: root.active-peer;
+                room-name: root.active-peer-name;
+                room-topic: root.active-topic;
+                active-encryption: root.active-encryption;
+                members: root.room-members;
+                invite-user-id <=> root.invite-user-id;
+                bg-color: root.bg-color;
+                surface-low: root.surface-low;
+                surface-high: root.surface-high;
+                primary: root.primary;
+                primary-container: root.primary-container;
+                on-primary-container: root.on-primary-container;
+                on-surface: root.on-surface;
+                on-surface-variant: root.on-surface-variant;
+                close => { root.show-room-info-sheet = false; }
+                copy-room-link(url) => { root.copy-message(url); }
+                inspect-member(uid, dname) => {
+                    root.show-room-info-sheet = false;
+                    root.inspect-user-profile("MTX", root.active-thread-id, uid, dname);
                 }
-                send-ta := TouchArea {
-                    clicked => {
-                        if (root.draft-text != "" && !root.sending) {
-                            root.send-message(root.active-peer, root.draft-text);
+                invite-user(tid, uid) => { root.invite-user(tid, uid); }
+                open-verify => {
+                    root.show-room-info-sheet = false;
+                    root.show-verify-sheet = true;
+                }
+                leave-room => { root.delete-thread(root.active-thread-id); }
+            }
+        }
+    }
+
+    if root.show-menu-drawer: Rectangle {
+        width: 100%;
+        height: 100%;
+        background: #000000a6;
+        TouchArea { clicked => { root.show-menu-drawer = false; } }
+
+        Rectangle {
+            x: 0px;
+            y: 0px;
+            width: Math.min(300px, parent.width - 56px);
+            height: parent.height;
+            background: root.surface-low;
+            border-width: 1px;
+            border-color: #ffffff1a;
+            TouchArea {}
+
+            VerticalLayout {
+                padding: 18px;
+                spacing: 10px;
+                HorizontalLayout {
+                    alignment: space-between;
+                    height: 44px;
+                    Text {
+                        text: @tr("Messages");
+                        font-size: 20px;
+                        font-weight: 700;
+                        color: root.on-surface;
+                        vertical-alignment: center;
+                    }
+                    Rectangle {
+                        width: 44px;
+                        height: 44px;
+                        border-radius: 22px;
+                        background: root.surface-high;
+                        MsgIcon {
+                            name: "close";
+                            icon-size: 16px;
+                            icon-color: root.on-surface;
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                        }
+                        TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.show-menu-drawer = false; }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    height: 48px;
+                    border-radius: 16px;
+                    background: root.surface-high;
+                    HorizontalLayout {
+                        padding-left: 16px;
+                        spacing: 12px;
+                        VerticalLayout { alignment: center; MsgIcon { name: "add"; icon-size: 18px; icon-color: root.primary; } }
+                        Text { text: @tr("New Conversation / Room"); font-size: 14px; font-weight: 600; color: root.on-surface; vertical-alignment: center; }
+                    }
+                    TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.show-menu-drawer = false;
+                            root.composing-new = true;
+                        }
+                    }
+                }
+
+                Rectangle {
+                    height: 48px;
+                    border-radius: 16px;
+                    background: root.surface-high;
+                    HorizontalLayout {
+                        padding-left: 16px;
+                        spacing: 12px;
+                        VerticalLayout { alignment: center; MsgIcon { name: "search"; icon-size: 18px; icon-color: root.primary; } }
+                        Text { text: @tr("Matrix Room Directory"); font-size: 14px; font-weight: 600; color: root.on-surface; vertical-alignment: center; }
+                    }
+                    TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.show-menu-drawer = false;
+                            root.show-directory-sheet = true;
+                            root.search-public-rooms(root.directory-query);
+                        }
+                    }
+                }
+
+                Rectangle {
+                    height: 48px;
+                    border-radius: 16px;
+                    background: root.surface-high;
+                    HorizontalLayout {
+                        padding-left: 16px;
+                        spacing: 12px;
+                        VerticalLayout { alignment: center; MsgIcon { name: "accounts"; icon-size: 18px; icon-color: root.primary; } }
+                        Text { text: @tr("Accounts (SMS, XMPP, Matrix)"); font-size: 14px; font-weight: 600; color: root.on-surface; vertical-alignment: center; }
+                    }
+                    TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.show-menu-drawer = false;
+                            root.show-accounts-sheet = true;
+                        }
+                    }
+                }
+
+                Rectangle {
+                    height: 48px;
+                    border-radius: 16px;
+                    background: root.surface-high;
+                    HorizontalLayout {
+                        padding-left: 16px;
+                        spacing: 12px;
+                        VerticalLayout { alignment: center; MsgIcon { name: "contacts"; icon-size: 18px; icon-color: root.primary; } }
+                        Text { text: @tr("Contacts"); font-size: 14px; font-weight: 600; color: root.on-surface; vertical-alignment: center; }
+                    }
+                    TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.show-menu-drawer = false;
+                            root.open-contacts();
+                        }
+                    }
+                }
+
+                Rectangle {
+                    height: 48px;
+                    border-radius: 16px;
+                    background: root.surface-high;
+                    HorizontalLayout {
+                        padding-left: 16px;
+                        spacing: 12px;
+                        VerticalLayout { alignment: center; MsgIcon { name: "shield"; icon-size: 18px; icon-color: root.primary; } }
+                        Text { text: @tr("General Settings"); font-size: 14px; font-weight: 600; color: root.on-surface; vertical-alignment: center; }
+                    }
+                    TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.show-menu-drawer = false;
+                            root.show-settings-sheet = true;
                         }
                     }
                 }
             }
         }
     }
+
+    // Matrix Public Room Directory Sheet
+    if root.show-directory-sheet: Rectangle {
+        width: 100%;
+        height: 100%;
+        background: #000000a6;
+        TouchArea { clicked => { root.show-directory-sheet = false; } }
+
+        Rectangle {
+            width: Math.min(460px, parent.width - 32px);
+            height: Math.min(580px, parent.height - 48px);
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            border-radius: 28px;
+            background: root.surface-low;
+            border-width: 1px;
+            border-color: #ffffff1f;
+            TouchArea {}
+
+            VerticalLayout {
+                padding: 18px;
+                spacing: 12px;
+                HorizontalLayout {
+                    alignment: space-between;
+                    height: 44px;
+                    Text { text: @tr("Explore Matrix Rooms"); font-size: 18px; font-weight: 700; color: root.on-surface; vertical-alignment: center; }
+                    Rectangle {
+                        width: 44px; height: 44px; border-radius: 22px; background: root.surface-high;
+                        MsgIcon { name: "close"; icon-size: 16px; icon-color: root.on-surface; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
+                        TouchArea { mouse-cursor: pointer; clicked => { root.show-directory-sheet = false; } }
+                    }
+                }
+                Rectangle {
+                    height: 44px; border-radius: 22px; background: root.bg-color; border-width: 1px; border-color: #ffffff14;
+                    HorizontalLayout {
+                        padding-left: 14px; padding-right: 14px;
+                        Rectangle {
+                            horizontal-stretch: 1;
+                            if root.directory-query == "": Text { text: @tr("Search public rooms..."); font-size: 13px; color: root.on-surface-variant.with-alpha(0.55); vertical-alignment: center; }
+                            TextInput {
+                                width: 100%; height: 100%; text <=> root.directory-query; font-size: 14px; color: root.on-surface; vertical-alignment: center; single-line: true;
+                                accepted => { root.search-public-rooms(self.text); }
+                            }
+                        }
+                    }
+                }
+                Flickable {
+                    vertical-stretch: 1;
+                    content-height: dir-col.min-height + 8px;
+                    dir-col := VerticalLayout {
+                        width: parent.width;
+                        spacing: 8px;
+                        for r in root.public-rooms: Rectangle {
+                            height: 74px; border-radius: 18px; background: root.surface-high;
+                            HorizontalLayout {
+                                padding: 12px; spacing: 10px;
+                                VerticalLayout {
+                                    horizontal-stretch: 1; alignment: center; spacing: 2px;
+                                    Text { text: r.name + " (" + r.members + ")"; font-size: 14px; font-weight: 700; color: root.on-surface; overflow: elide; }
+                                    Text { text: r.topic != "" ? r.topic : r.alias; font-size: 12px; color: root.on-surface-variant; overflow: elide; }
+                                }
+                                Rectangle {
+                                    width: join-dir-hl.preferred-width; height: 44px; border-radius: 22px; background: root.primary-container;
+                                    join-dir-hl := HorizontalLayout {
+                                        padding-left: 14px; padding-right: 14px;
+                                        Text { text: @tr("Join"); font-size: 12px; font-weight: 700; color: root.on-primary-container; vertical-alignment: center; }
+                                    }
+                                    TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => {
+                                            root.show-directory-sheet = false;
+                                            root.start-new-chat("Matrix", r.room-id);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
-    // Message action sheet (Copy / Delete)
+    // Element X-style Modal Bottom Action Sheet (Reactions + Actions)
     if root.action-msg-id != "": Rectangle {
         width: 100%;
         height: 100%;
         background: #000000a6;
-
         TouchArea {
             clicked => {
                 root.action-msg-id = "";
-                root.action-msg-text = "";
+                root.show-action-more-emojis = false;
             }
         }
 
         Rectangle {
-            x: 16px;
-            y: parent.height - self.height - 16px;
-            width: parent.width - 32px;
-            height: msg-sheet-col.preferred-height;
-            border-radius: 24px;
-            background: root.surface-high;
+            width: Math.min(460px, parent.width - 16px);
+            height: sheet-col.min-height + 28px;
+            x: (parent.width - self.width) / 2;
+            y: parent.height - self.height - 10px;
+            border-radius: 28px;
+            background: root.surface-low;
             border-width: 1px;
             border-color: #ffffff1f;
+            TouchArea {}
 
-            msg-sheet-col := VerticalLayout {
-                padding: 16px;
+            sheet-col := VerticalLayout {
+                padding: 14px;
                 spacing: 8px;
 
-                Text {
+                HorizontalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 38px;
+                        height: 4px;
+                        border-radius: 2px;
+                        background: #ffffff33;
+                    }
+                }
+
+                if root.action-msg-text != "": Text {
                     text: root.action-msg-text;
-                    font-size: 13px;
+                    font-size: 12px;
                     color: root.on-surface-variant;
                     overflow: elide;
                 }
 
+                if root.active-protocol != "SMS": HorizontalLayout {
+                    height: 44px;
+                    spacing: 4px;
+                    for item in [
+                        { em: "👍", idx: 4 },
+                        { em: "❤️", idx: 5 },
+                        { em: "😂", idx: 1 },
+                        { em: "🔥", idx: 6 },
+                        { em: "🎉", idx: 7 },
+                        { em: "😀", idx: 0 },
+                        { em: "🥰", idx: 2 },
+                    ]: Rectangle {
+                        horizontal-stretch: 1;
+                        height: 44px;
+                        border-radius: 14px;
+                        background: react-ta.pressed ? root.primary-container : root.surface-high;
+                        Image {
+                            source: EmojiAssets.rx-icons[item.idx];
+                            width: 24px;
+                            height: 24px;
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                            image-fit: contain;
+                        }
+                        react-ta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.react-message(root.active-thread-id, root.action-msg-id, item.em);
+                                root.action-msg-id = "";
+                                root.show-action-more-emojis = false;
+                            }
+                        }
+                    }
+                    Rectangle {
+                        width: 44px;
+                        height: 44px;
+                        border-radius: 14px;
+                        background: root.show-action-more-emojis ? root.primary-container : root.surface-high;
+                        MsgIcon {
+                            name: "add";
+                            icon-size: 18px;
+                            icon-color: root.on-surface;
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                        }
+                        TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.show-action-more-emojis = !root.show-action-more-emojis; }
+                        }
+                    }
+                }
+
+                if root.active-protocol != "SMS" && root.show-action-more-emojis: HorizontalLayout {
+                    height: 44px;
+                    spacing: 4px;
+                    for em2 in ["👎", "👏", "🙌", "🤝", "🙏", "✅", "❌", "🚀"]: Rectangle {
+                        horizontal-stretch: 1;
+                        height: 44px;
+                        border-radius: 14px;
+                        background: react2-ta.pressed ? root.primary-container : root.surface-high;
+                        Text {
+                            text: em2;
+                            font-size: 18px;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                        react2-ta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.react-message(root.active-thread-id, root.action-msg-id, em2);
+                                root.action-msg-id = "";
+                                root.show-action-more-emojis = false;
+                            }
+                        }
+                    }
+                }
+
+                if root.active-protocol != "SMS": Rectangle {
+                    height: 48px;
+                    border-radius: 16px;
+                    background: reply-ta.pressed ? root.primary-container : root.surface-high;
+                    HorizontalLayout {
+                        padding-left: 16px;
+                        padding-right: 16px;
+                        Text {
+                            text: @tr("Reply");
+                            font-size: 15px;
+                            font-weight: 600;
+                            color: root.on-surface;
+                            vertical-alignment: center;
+                        }
+                    }
+                    reply-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.reply-to-id = root.action-msg-id;
+                            root.reply-preview = root.action-msg-text;
+                            root.action-msg-id = "";
+                        }
+                    }
+                }
+
                 Rectangle {
                     height: 48px;
-                    border-radius: 14px;
-                    background: copy-row-ta.pressed ? root.primary-container : root.surface-low;
+                    border-radius: 16px;
+                    background: quote-ta.pressed ? root.primary-container : root.surface-high;
+                    HorizontalLayout {
+                        padding-left: 16px;
+                        padding-right: 16px;
+                        Text {
+                            text: @tr("Quote");
+                            font-size: 15px;
+                            font-weight: 600;
+                            color: root.on-surface;
+                            vertical-alignment: center;
+                        }
+                    }
+                    quote-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.draft-text = "> " + root.action-msg-text + "\n\n";
+                            root.action-msg-id = "";
+                        }
+                    }
+                }
+
+                Rectangle {
+                    height: 48px;
+                    border-radius: 16px;
+                    background: fwd-ta.pressed ? root.primary-container : root.surface-high;
+                    HorizontalLayout {
+                        padding-left: 16px;
+                        padding-right: 16px;
+                        Text {
+                            text: @tr("Forward");
+                            font-size: 15px;
+                            font-weight: 600;
+                            color: root.on-surface;
+                            vertical-alignment: center;
+                        }
+                    }
+                    fwd-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.draft-text = root.action-msg-text;
+                            root.action-msg-id = "";
+                            root.back-to-threads();
+                            root.composing-new = true;
+                        }
+                    }
+                }
+
+                if root.active-protocol != "SMS" && root.action-msg-outgoing: Rectangle {
+                    height: 48px;
+                    border-radius: 16px;
+                    background: edit-ta.pressed ? root.primary-container : root.surface-high;
+                    HorizontalLayout {
+                        padding-left: 16px;
+                        padding-right: 16px;
+                        Text {
+                            text: @tr("Edit message");
+                            font-size: 15px;
+                            font-weight: 600;
+                            color: root.on-surface;
+                            vertical-alignment: center;
+                        }
+                    }
+                    edit-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.edit-msg-id = root.action-msg-id;
+                            root.draft-text = root.action-msg-text;
+                            root.action-msg-id = "";
+                        }
+                    }
+                }
+
+                Rectangle {
+                    height: 48px;
+                    border-radius: 16px;
+                    background: copy-ta.pressed ? root.primary-container : root.surface-high;
                     HorizontalLayout {
                         padding-left: 16px;
                         padding-right: 16px;
                         spacing: 12px;
                         VerticalLayout {
                             alignment: center;
-                            MsgIcon { name: "copy"; icon-size: 18px; icon-color: root.primary; }
+                            MsgIcon { name: "copy"; icon-size: 18px; icon-color: root.on-surface; }
                         }
                         Text {
                             text: @tr("Copy text");
@@ -1058,40 +2360,40 @@ export component MessagingWindow inherits Window {
                             vertical-alignment: center;
                         }
                     }
-                    copy-row-ta := TouchArea {
+                    copy-ta := TouchArea {
+                        mouse-cursor: pointer;
                         clicked => {
                             root.copy-message(root.action-msg-text);
                             root.action-msg-id = "";
-                            root.action-msg-text = "";
                         }
                     }
                 }
 
                 Rectangle {
                     height: 48px;
-                    border-radius: 14px;
-                    background: del-row-ta.pressed ? #93000a : root.surface-low;
+                    border-radius: 16px;
+                    background: del-msg-ta.pressed ? #690005 : #93000a;
                     HorizontalLayout {
                         padding-left: 16px;
                         padding-right: 16px;
                         spacing: 12px;
                         VerticalLayout {
                             alignment: center;
-                            MsgIcon { name: "delete"; icon-size: 18px; icon-color: #ffb4ab; }
+                            MsgIcon { name: "delete"; icon-size: 18px; icon-color: #ffdad6; }
                         }
                         Text {
                             text: @tr("Delete message");
                             font-size: 15px;
                             font-weight: 600;
-                            color: #ffb4ab;
+                            color: #ffdad6;
                             vertical-alignment: center;
                         }
                     }
-                    del-row-ta := TouchArea {
+                    del-msg-ta := TouchArea {
+                        mouse-cursor: pointer;
                         clicked => {
-                            root.delete-message(root.active-peer, root.action-msg-id);
+                            root.delete-message(root.active-thread-id, root.action-msg-id);
                             root.action-msg-id = "";
-                            root.action-msg-text = "";
                         }
                     }
                 }
@@ -1104,44 +2406,42 @@ export component MessagingWindow inherits Window {
         width: 100%;
         height: 100%;
         background: #000000a6;
-
-        TouchArea {}
+        TouchArea { clicked => { root.confirm-delete-thread = false; } }
 
         Rectangle {
+            width: Math.min(340px, parent.width - 40px);
+            height: 176px;
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
-            width: Math.min(parent.width - 36px, 340px);
-            height: del-dlg-col.preferred-height;
-            border-radius: 24px;
-            background: root.surface-high;
+            border-radius: 28px;
+            background: root.surface-low;
             border-width: 1px;
             border-color: #ffffff1f;
+            TouchArea {}
 
-            del-dlg-col := VerticalLayout {
+            VerticalLayout {
                 padding: 20px;
                 spacing: 14px;
-
                 Text {
                     text: @tr("Delete conversation?");
                     font-size: 18px;
                     font-weight: 700;
                     color: root.on-surface;
                 }
-
                 Text {
-                    text: @tr("This will remove all messages with {} from this device.", root.active-peer-name != "" ? root.active-peer-name : root.active-peer);
+                    text: @tr("This removes all messages in this thread from your device.");
                     font-size: 13px;
                     color: root.on-surface-variant;
                     wrap: word-wrap;
                 }
-
                 HorizontalLayout {
                     spacing: 10px;
+                    height: 44px;
                     Rectangle {
-                        height: 44px;
                         horizontal-stretch: 1;
-                        border-radius: 14px;
-                        background: cancel-del-ta.pressed ? root.primary-container : root.surface-low;
+                        height: 44px;
+                        border-radius: 22px;
+                        background: cancel-del-ta.pressed ? root.primary-container : root.surface-high;
                         Text {
                             text: @tr("Cancel");
                             font-size: 14px;
@@ -1150,13 +2450,16 @@ export component MessagingWindow inherits Window {
                             horizontal-alignment: center;
                             vertical-alignment: center;
                         }
-                        cancel-del-ta := TouchArea { clicked => { root.confirm-delete-thread = false; } }
+                        cancel-del-ta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.confirm-delete-thread = false; }
+                        }
                     }
                     Rectangle {
-                        height: 44px;
                         horizontal-stretch: 1;
-                        border-radius: 14px;
-                        background: confirm-del-ta.pressed ? #b3261e : #93000a;
+                        height: 44px;
+                        border-radius: 22px;
+                        background: confirm-del-ta.pressed ? #690005 : #93000a;
                         Text {
                             text: @tr("Delete");
                             font-size: 14px;
@@ -1166,14 +2469,598 @@ export component MessagingWindow inherits Window {
                             vertical-alignment: center;
                         }
                         confirm-del-ta := TouchArea {
-                            clicked => {
-                                root.confirm-delete-thread = false;
-                                root.delete-thread(root.active-peer);
+                            mouse-cursor: pointer;
+                            clicked => { root.delete-thread(root.active-thread-id); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    }
+
+    // General Application Settings Sheet
+    if root.show-settings-sheet: Rectangle {
+        width: 100%;
+        height: 100%;
+        background: #000000a6;
+        TouchArea { clicked => { root.show-settings-sheet = false; } }
+
+        Rectangle {
+            width: Math.min(440px, parent.width - 28px);
+            height: Math.min(560px, parent.height - 44px);
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            border-radius: 28px;
+            background: root.surface-low;
+            border-width: 1px;
+            border-color: #ffffff1f;
+            TouchArea {}
+
+            VerticalLayout {
+                padding: 18px;
+                spacing: 12px;
+
+                HorizontalLayout {
+                    alignment: space-between;
+                    height: 44px;
+                    Text {
+                        text: @tr("General Settings");
+                        font-size: 18px;
+                        font-weight: 700;
+                        color: root.on-surface;
+                        vertical-alignment: center;
+                    }
+                    Rectangle {
+                        width: 44px;
+                        height: 44px;
+                        border-radius: 22px;
+                        background: root.surface-high;
+                        MsgIcon {
+                            name: "close";
+                            icon-size: 16px;
+                            icon-color: root.on-surface;
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                        }
+                        TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.show-settings-sheet = false; }
+                        }
+                    }
+                }
+
+                Flickable {
+                    vertical-stretch: 1;
+                    content-height: gen-set-col.min-height + 8px;
+                    gen-set-col := VerticalLayout {
+                        width: parent.width;
+                        spacing: 10px;
+
+                        Text { text: @tr("Privacy & Messaging"); font-size: 12px; font-weight: 700; color: root.primary; }
+
+                        Rectangle {
+                            height: 48px;
+                            border-radius: 16px;
+                            background: root.surface-high;
+                            HorizontalLayout {
+                                padding-left: 14px;
+                                padding-right: 14px;
+                                alignment: space-between;
+                                Text { text: @tr("Send typing indicators"); font-size: 14px; color: root.on-surface; vertical-alignment: center; }
+                                Text { text: root.pref-send-typing ? "ON" : "OFF"; font-size: 12px; font-weight: 700; color: root.pref-send-typing ? root.primary : root.on-surface-variant; vertical-alignment: center; }
+                            }
+                            TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.pref-send-typing = !root.pref-send-typing; root.save-app-settings(); }
+                            }
+                        }
+
+                        Rectangle {
+                            height: 48px;
+                            border-radius: 16px;
+                            background: root.surface-high;
+                            HorizontalLayout {
+                                padding-left: 14px;
+                                padding-right: 14px;
+                                alignment: space-between;
+                                Text { text: @tr("Send read receipts"); font-size: 14px; color: root.on-surface; vertical-alignment: center; }
+                                Text { text: root.pref-send-read-receipts ? "ON" : "OFF"; font-size: 12px; font-weight: 700; color: root.pref-send-read-receipts ? root.primary : root.on-surface-variant; vertical-alignment: center; }
+                            }
+                            TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.pref-send-read-receipts = !root.pref-send-read-receipts; root.save-app-settings(); }
+                            }
+                        }
+
+                        Rectangle {
+                            height: 48px;
+                            border-radius: 16px;
+                            background: root.surface-high;
+                            HorizontalLayout {
+                                padding-left: 14px;
+                                padding-right: 14px;
+                                alignment: space-between;
+                                Text { text: @tr("System notifications"); font-size: 14px; color: root.on-surface; vertical-alignment: center; }
+                                Text { text: root.pref-notifications ? "ON" : "OFF"; font-size: 12px; font-weight: 700; color: root.pref-notifications ? root.primary : root.on-surface-variant; vertical-alignment: center; }
+                            }
+                            TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.pref-notifications = !root.pref-notifications; root.save-app-settings(); }
+                            }
+                        }
+
+                        Rectangle {
+                            height: 48px;
+                            border-radius: 16px;
+                            background: root.surface-high;
+                            HorizontalLayout {
+                                padding-left: 14px;
+                                padding-right: 14px;
+                                alignment: space-between;
+                                Text { text: @tr("Auto-download media"); font-size: 14px; color: root.on-surface; vertical-alignment: center; }
+                                Text { text: root.pref-auto-download-media ? "ON" : "OFF"; font-size: 12px; font-weight: 700; color: root.pref-auto-download-media ? root.primary : root.on-surface-variant; vertical-alignment: center; }
+                            }
+                            TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.pref-auto-download-media = !root.pref-auto-download-media; root.save-app-settings(); }
+                            }
+                        }
+
+                        Rectangle {
+                            height: 48px;
+                            border-radius: 16px;
+                            background: root.surface-high;
+                            HorizontalLayout {
+                                padding-left: 14px;
+                                padding-right: 14px;
+                                alignment: space-between;
+                                Text { text: @tr("Convert ASCII emoticons"); font-size: 14px; color: root.on-surface; vertical-alignment: center; }
+                                Text { text: root.pref-convert-emojis ? "ON" : "OFF"; font-size: 12px; font-weight: 700; color: root.pref-convert-emojis ? root.primary : root.on-surface-variant; vertical-alignment: center; }
+                            }
+                            TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.pref-convert-emojis = !root.pref-convert-emojis; root.save-app-settings(); }
+                            }
+                        }
+
+                        Text { text: @tr("Message text size"); font-size: 12px; font-weight: 700; color: root.primary; }
+                        HorizontalLayout {
+                            height: 44px;
+                            spacing: 8px;
+                            for sz in ["compact", "default", "large"]: Rectangle {
+                                horizontal-stretch: 1;
+                                height: 44px;
+                                border-radius: 22px;
+                                background: root.pref-text-scale == sz ? root.primary-container : root.surface-high;
+                                border-width: 1px;
+                                border-color: root.pref-text-scale == sz ? root.primary : #ffffff14;
+                                Text {
+                                    text: sz == "compact" ? @tr("Compact") : sz == "default" ? @tr("Default") : @tr("Large");
+                                    font-size: 13px;
+                                    font-weight: 600;
+                                    color: root.pref-text-scale == sz ? root.on-primary-container : root.on-surface;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                                TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => { root.pref-text-scale = sz; root.save-app-settings(); }
+                                }
+                            }
+                        }
+
+                        Text { text: @tr("Storage"); font-size: 12px; font-weight: 700; color: root.primary; }
+                        Rectangle {
+                            height: 52px;
+                            border-radius: 16px;
+                            background: root.surface-high;
+                            HorizontalLayout {
+                                padding-left: 14px;
+                                padding-right: 14px;
+                                alignment: space-between;
+                                VerticalLayout {
+                                    alignment: center;
+                                    Text { text: @tr("Media cache"); font-size: 14px; color: root.on-surface; }
+                                    Text { text: root.media-cache-label; font-size: 11px; color: root.on-surface-variant; }
+                                }
+                                Text { text: @tr("Clear"); font-size: 13px; font-weight: 700; color: #ffb4ab; vertical-alignment: center; }
+                            }
+                            TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.clear-media-cache(); }
                             }
                         }
                     }
                 }
             }
         }
+    }
+
+    if root.show-file-picker: Rectangle {
+        width: 100%;
+        height: 100%;
+        background: #000000a6;
+        TouchArea { clicked => { root.show-file-picker = false; } }
+
+        Rectangle {
+            width: Math.min(440px, parent.width - 28px);
+            height: Math.min(540px, parent.height - 64px);
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            border-radius: 28px;
+            background: root.surface-low;
+            border-width: 1px;
+            border-color: #ffffff1f;
+            TouchArea {}
+
+            VerticalLayout {
+                padding: 16px;
+                spacing: 12px;
+                HorizontalLayout {
+                    alignment: space-between;
+                    height: 44px;
+                    Text {
+                        text: @tr("Attach Photo or File");
+                        font-size: 17px;
+                        font-weight: 700;
+                        color: root.on-surface;
+                        vertical-alignment: center;
+                    }
+                    Rectangle {
+                        width: 44px;
+                        height: 44px;
+                        border-radius: 22px;
+                        background: root.surface-high;
+                        MsgIcon {
+                            name: "close";
+                            icon-size: 16px;
+                            icon-color: root.on-surface;
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                        }
+                        TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.show-file-picker = false; }
+                        }
+                    }
+                }
+                Flickable {
+                    vertical-stretch: 1;
+                    content-height: fp-col.min-height + 8px;
+                    fp-col := VerticalLayout {
+                        width: parent.width;
+                        spacing: 8px;
+                        if root.file-pick-rows.length == 0: Text {
+                            text: @tr("No files found in Pictures, Screenshots, or Downloads.");
+                            font-size: 13px;
+                            color: root.on-surface-variant;
+                            wrap: word-wrap;
+                        }
+                        for f in root.file-pick-rows: Rectangle {
+                            height: 56px;
+                            border-radius: 14px;
+                            background: fp-ta.pressed ? root.primary-container : root.surface-high;
+                            HorizontalLayout {
+                                padding-left: 10px;
+                                padding-right: 14px;
+                                spacing: 10px;
+                                Rectangle {
+                                    width: 40px;
+                                    height: 40px;
+                                    y: 8px;
+                                    border-radius: 8px;
+                                    clip: true;
+                                    background: root.surface-low;
+                                    if f.has-thumb: Image {
+                                        width: 100%;
+                                        height: 100%;
+                                        source: f.thumb;
+                                        image-fit: cover;
+                                    }
+                                    if !f.has-thumb: MsgIcon {
+                                        name: "attach";
+                                        icon-size: 18px;
+                                        icon-color: root.on-surface-variant;
+                                        x: (parent.width - self.width) / 2;
+                                        y: (parent.height - self.height) / 2;
+                                    }
+                                }
+                                Text {
+                                    horizontal-stretch: 1;
+                                    text: f.name;
+                                    font-size: 13px;
+                                    font-weight: 600;
+                                    color: root.on-surface;
+                                    overflow: elide;
+                                    vertical-alignment: center;
+                                }
+                            }
+                            fp-ta := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    root.pending-attachment-path = f.path;
+                                    root.pending-attachment-name = f.name;
+                                    root.show-file-picker = false;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if root.show-image-viewer: Rectangle {
+        width: 100%;
+        height: 100%;
+        background: #000000;
+        TouchArea {
+            clicked => { root.viewer-show-header = !root.viewer-show-header; }
+        }
+        Image {
+            width: 100%;
+            height: 100%;
+            source: root.viewer-image;
+            image-fit: contain;
+        }
+        if root.viewer-show-header: Rectangle {
+            x: 0;
+            y: 0;
+            width: 100%;
+            height: 60px;
+            background: #0b0a0ecc;
+            TouchArea {}
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 10px;
+                spacing: 8px;
+                Rectangle {
+                    width: 44px;
+                    height: 44px;
+                    y: 8px;
+                    border-radius: 22px;
+                    background: #ffffff14;
+                    MsgIcon {
+                        name: "back";
+                        icon-size: 18px;
+                        icon-color: #ffffff;
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                    }
+                    TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.show-image-viewer = false; }
+                    }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: 2px;
+                    Text {
+                        text: root.viewer-title;
+                        font-size: 14px;
+                        font-weight: 700;
+                        color: #ffffff;
+                        overflow: elide;
+                    }
+                    if root.viewer-subtitle != "": Text {
+                        text: root.viewer-subtitle;
+                        font-size: 11px;
+                        color: #ffffffb0;
+                        overflow: elide;
+                    }
+                }
+                if root.viewer-mxc-url != "": Rectangle {
+                    width: save-img-hl.preferred-width;
+                    height: 44px;
+                    y: 8px;
+                    border-radius: 22px;
+                    background: root.primary;
+                    save-img-hl := HorizontalLayout {
+                        padding-left: 14px;
+                        padding-right: 14px;
+                        Text {
+                            text: @tr("Save");
+                            font-size: 13px;
+                            font-weight: 700;
+                            color: root.on-primary;
+                            vertical-alignment: center;
+                        }
+                    }
+                    TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.download-attachment(root.viewer-mxc-url, root.viewer-title); }
+                    }
+                }
+            }
+        }
+    }
+
+    // Full-page per-protocol Account Settings view
+    if root.show-account-detail-sheet: Rectangle {
+        width: 100%;
+        height: 100%;
+        background: root.surface-low;
+        TouchArea {}
+
+        Rectangle {
+            width: 100%;
+            height: 100%;
+            background: root.surface-low;
+
+            if root.edit-acc-protocol == "MTX": MatrixAccountSettings {
+                x: 16px; y: 12px;
+                width: parent.width - 32px;
+                height: parent.height - 24px;
+                account-id: root.edit-acc-id;
+                address: root.edit-acc-address;
+                device-id: root.edit-acc-matrix-device-id;
+                display-name <=> root.edit-acc-display-name;
+                enabled <=> root.edit-acc-enabled;
+                notif-mode <=> root.edit-acc-matrix-notif-mode;
+                at-room <=> root.edit-acc-matrix-at-room;
+                auto-verify <=> root.edit-acc-matrix-auto-verify;
+                surface-low: root.surface-low;
+                surface-high: root.surface-high;
+                primary: root.primary;
+                on-primary: root.on-primary;
+                primary-container: root.primary-container;
+                on-primary-container: root.on-primary-container;
+                on-surface: root.on-surface;
+                on-surface-variant: root.on-surface-variant;
+                close => { root.show-account-detail-sheet = false; }
+                open-verify => {
+                    root.verify-account-id = root.edit-acc-id;
+                    root.show-account-detail-sheet = false;
+                    root.show-verify-sheet = true;
+                    root.load-account-devices(root.edit-acc-id);
+                }
+                restore-backup(rk) => {
+                    root.restore-backup(root.edit-acc-id, rk);
+                }
+                save => {
+                    root.save-account-settings();
+                    root.show-account-detail-sheet = false;
+                }
+                remove-account => {
+                    root.remove-account(root.edit-acc-id);
+                    root.show-account-detail-sheet = false;
+                }
+            }
+
+            if root.edit-acc-protocol == "XMPP": XmppAccountSettings {
+                x: 16px; y: 12px;
+                width: parent.width - 32px;
+                height: parent.height - 24px;
+                account-id: root.edit-acc-id;
+                address: root.edit-acc-address;
+                display-name <=> root.edit-acc-display-name;
+                server <=> root.edit-acc-server;
+                password <=> root.edit-acc-password;
+                enabled <=> root.edit-acc-enabled;
+                resource <=> root.edit-acc-xmpp-resource;
+                mam-sync <=> root.edit-acc-xmpp-mam-sync;
+                omemo-enabled <=> root.edit-acc-xmpp-omemo;
+                surface-low: root.surface-low;
+                surface-high: root.surface-high;
+                primary: root.primary;
+                on-primary: root.on-primary;
+                on-surface: root.on-surface;
+                on-surface-variant: root.on-surface-variant;
+                close => { root.show-account-detail-sheet = false; }
+                save => {
+                    root.save-account-settings();
+                    root.show-account-detail-sheet = false;
+                }
+                remove-account => {
+                    root.remove-account(root.edit-acc-id);
+                    root.show-account-detail-sheet = false;
+                }
+            }
+
+            if root.edit-acc-protocol == "SMS": SmsAccountSettings {
+                x: 16px; y: 12px;
+                width: parent.width - 32px;
+                height: parent.height - 24px;
+                address: root.edit-acc-address;
+                display-name <=> root.edit-acc-display-name;
+                enabled <=> root.edit-acc-enabled;
+                delivery-reports <=> root.edit-acc-sms-delivery-reports;
+                auto-mms <=> root.edit-acc-sms-auto-mms;
+                country-code <=> root.edit-acc-sms-country-code;
+                surface-low: root.surface-low;
+                surface-high: root.surface-high;
+                primary: root.primary;
+                on-primary: root.on-primary;
+                on-surface: root.on-surface;
+                on-surface-variant: root.on-surface-variant;
+                close => { root.show-account-detail-sheet = false; }
+                save => {
+                    root.save-account-settings();
+                    root.show-account-detail-sheet = false;
+                }
+            }
+        }
+    }
+
+    if root.show-user-drawer: UserQuickDrawer {
+        profile: root.selected-profile;
+        surface-low: root.surface-low;
+        surface-high: root.surface-high;
+        primary: root.primary;
+        on-primary: root.on-primary;
+        primary-container: root.primary-container;
+        on-primary-container: root.on-primary-container;
+        on-surface: root.on-surface;
+        on-surface-variant: root.on-surface-variant;
+        close => { root.show-user-drawer = false; }
+        view-profile => {
+            root.show-user-drawer = false;
+            root.show-profile-page = true;
+        }
+        start-dm => {
+            root.show-user-drawer = false;
+            root.start-new-chat(root.selected-profile.protocol, root.selected-profile.user-id);
+        }
+        voice-call => {
+            root.show-user-drawer = false;
+            root.start-voice-call(root.active-thread-id, root.selected-profile.user-id);
+        }
+        video-call => {
+            root.show-user-drawer = false;
+            root.start-video-call(root.active-thread-id, root.selected-profile.user-id);
+        }
+    }
+
+    if root.show-profile-page: UserProfilePage {
+        profile: root.selected-profile;
+        bg-color: root.bg-color;
+        surface-low: root.surface-low;
+        surface-high: root.surface-high;
+        primary: root.primary;
+        on-primary: root.on-primary;
+        primary-container: root.primary-container;
+        on-primary-container: root.on-primary-container;
+        on-surface: root.on-surface;
+        on-surface-variant: root.on-surface-variant;
+        close => { root.show-profile-page = false; }
+        start-dm => {
+            root.show-profile-page = false;
+            root.start-new-chat(root.selected-profile.protocol, root.selected-profile.user-id);
+        }
+        voice-call => {
+            root.show-profile-page = false;
+            root.start-voice-call(root.active-thread-id, root.selected-profile.user-id);
+        }
+        video-call => {
+            root.show-profile-page = false;
+            root.start-video-call(root.active-thread-id, root.selected-profile.user-id);
+        }
+        verify-devices => {
+            root.show-profile-page = false;
+            root.show-verify-sheet = true;
+        }
+        copy-user-id => {
+            root.copy-message(root.selected-profile.user-id);
+        }
+        toggle-block => {
+            root.toggle-block-user(root.selected-profile.protocol, root.selected-profile.user-id);
+        }
+    }
+
+    if root.active-call.active: CallOverlay {
+        call: root.active-call;
+        bg-color: root.bg-color;
+        surface-high: root.surface-high;
+        primary: root.primary;
+        primary-container: root.primary-container;
+        on-primary-container: root.on-primary-container;
+        on-surface: root.on-surface;
+        on-surface-variant: root.on-surface-variant;
+        toggle-mute => { root.active-call.muted = !root.active-call.muted; }
+        toggle-speaker => { root.active-call.speaker = !root.active-call.speaker; }
+        toggle-camera => { root.active-call.camera-enabled = !root.active-call.camera-enabled; }
+        end-call => { root.end-active-call(); }
     }
 }

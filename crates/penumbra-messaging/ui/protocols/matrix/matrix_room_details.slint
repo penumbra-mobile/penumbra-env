@@ -1,0 +1,124 @@
+import { RoomMemberItem } from "../../types.slint";
+import { MsgIcon } from "../../icons.slint";
+
+// Element X RoomDetailsView-style Matrix Room Info & Members Sheet
+export component MatrixRoomDetailsSheet inherits VerticalLayout {
+    in property <string> active-thread-id;
+    in property <string> room-id;
+    in property <string> room-name;
+    in property <string> room-topic;
+    in property <string> active-encryption;
+    in property <[RoomMemberItem]> members: [];
+    in-out property <string> invite-user-id;
+
+    in property <color> bg-color;
+    in property <color> surface-low;
+    in property <color> surface-high;
+    in property <color> primary;
+    in property <color> primary-container;
+    in property <color> on-primary-container;
+    in property <color> on-surface;
+    in property <color> on-surface-variant;
+
+    callback close();
+    callback copy-room-link(string);
+    callback inspect-member(string, string);
+    callback invite-user(string, string);
+    callback open-verify();
+    callback leave-room();
+
+    spacing: 12px;
+
+    HorizontalLayout {
+        alignment: space-between;
+        height: 44px;
+        Text { text: @tr("Room Details"); font-size: 18px; font-weight: 700; color: root.on-surface; vertical-alignment: center; }
+        Rectangle {
+            width: 44px; height: 44px; border-radius: 22px; background: root.surface-high;
+            MsgIcon { name: "close"; icon-size: 16px; icon-color: root.on-surface; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
+            TouchArea { mouse-cursor: pointer; clicked => { root.close(); } }
+        }
+    }
+
+    Flickable {
+        vertical-stretch: 1;
+        content-height: rd-col.min-height + 8px;
+        rd-col := VerticalLayout {
+            width: parent.width;
+            spacing: 10px;
+
+            Text { text: root.room-name != "" ? root.room-name : root.room-id; font-size: 16px; font-weight: 700; color: root.on-surface; overflow: elide; }
+            Text { text: root.room-id; font-size: 12px; color: root.on-surface-variant; overflow: elide; }
+            if root.room-topic != "": Text { text: root.room-topic; font-size: 13px; color: root.on-surface; wrap: word-wrap; }
+
+            Rectangle {
+                height: 44px; border-radius: 16px; background: root.surface-high;
+                HorizontalLayout {
+                    padding-left: 14px; padding-right: 14px; spacing: 8px;
+                    VerticalLayout { alignment: center; MsgIcon { name: "copy"; icon-size: 15px; icon-color: root.primary; } }
+                    Text { text: @tr("Copy matrix.to Room Link"); font-size: 13px; font-weight: 600; color: root.on-surface; vertical-alignment: center; }
+                }
+                TouchArea { mouse-cursor: pointer; clicked => { root.copy-room-link("https://matrix.to/#/" + root.room-id); } }
+            }
+
+            Text { text: @tr("Members") + " (" + root.members.length + ")"; font-size: 12px; font-weight: 700; color: root.primary; }
+            for mem in root.members: Rectangle {
+                height: 48px; border-radius: 14px; background: root.surface-high;
+                HorizontalLayout {
+                    padding-left: 10px; padding-right: 12px; spacing: 10px;
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 32px; height: 32px; border-radius: 16px; background: root.primary-container;
+                            Text { text: mem.initials; font-size: 12px; font-weight: 700; color: root.on-primary-container; horizontal-alignment: center; vertical-alignment: center; }
+                        }
+                    }
+                    VerticalLayout {
+                        horizontal-stretch: 1; alignment: center;
+                        Text { text: mem.display-name; font-size: 13px; font-weight: 600; color: root.on-surface; overflow: elide; }
+                        Text { text: mem.user-id; font-size: 11px; color: root.on-surface-variant; overflow: elide; }
+                    }
+                }
+                TouchArea { mouse-cursor: pointer; clicked => { root.inspect-member(mem.user-id, mem.display-name); } }
+            }
+
+            Text { text: @tr("Invite"); font-size: 12px; font-weight: 700; color: root.primary; }
+            Rectangle {
+                height: 44px; border-radius: 14px; background: root.bg-color; border-width: 1px; border-color: #ffffff14;
+                HorizontalLayout {
+                    padding-left: 12px; padding-right: 12px;
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        if root.invite-user-id == "": Text { text: @tr("@alice:matrix.org"); font-size: 13px; color: root.on-surface-variant.with-alpha(0.55); vertical-alignment: center; }
+                        TextInput { width: 100%; height: 100%; text <=> root.invite-user-id; font-size: 14px; color: root.on-surface; vertical-alignment: center; single-line: true; }
+                    }
+                }
+            }
+
+            Rectangle {
+                height: 44px; border-radius: 22px;
+                background: root.invite-user-id == "" ? root.primary-container.with-alpha(0.35) : root.primary-container;
+                Text { text: @tr("Send Room Invite"); font-size: 14px; font-weight: 700; color: root.on-primary-container; horizontal-alignment: center; vertical-alignment: center; }
+                TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { if (root.invite-user-id != "") { root.invite-user(root.active-thread-id, root.invite-user-id); } }
+                }
+            }
+
+            Rectangle {
+                height: 44px; border-radius: 22px; background: root.surface-high;
+                Text {
+                    text: root.active-encryption == "verified" ? @tr("Devices Verified ✓") : @tr("Device Verification & Keys");
+                    font-size: 14px; font-weight: 600; color: root.primary; horizontal-alignment: center; vertical-alignment: center;
+                }
+                TouchArea { mouse-cursor: pointer; clicked => { root.open-verify(); } }
+            }
+
+            Rectangle {
+                height: 44px; border-radius: 22px; background: #93000a;
+                Text { text: @tr("Leave Room"); font-size: 14px; font-weight: 700; color: #ffdad6; horizontal-alignment: center; vertical-alignment: center; }
+                TouchArea { mouse-cursor: pointer; clicked => { root.leave-room(); } }
+            }
+        }
+    }
+}

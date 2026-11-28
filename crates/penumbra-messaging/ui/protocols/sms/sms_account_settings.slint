@@ -1,0 +1,96 @@
+import { MsgIcon } from "../../icons.slint";
+
+// Carrier SMS / MMS Account Settings
+export component SmsAccountSettings inherits VerticalLayout {
+    in property <string> address;
+    in-out property <string> display-name;
+    in-out property <bool> enabled;
+    in-out property <bool> delivery-reports;
+    in-out property <bool> auto-mms;
+    in-out property <string> country-code;
+
+    in property <color> surface-low;
+    in property <color> surface-high;
+    in property <color> primary;
+    in property <color> on-primary;
+    in property <color> on-surface;
+    in property <color> on-surface-variant;
+
+    callback close();
+    callback save();
+
+    spacing: 12px;
+
+    HorizontalLayout {
+        alignment: space-between;
+        height: 44px;
+        Text {
+            text: @tr("SMS / MMS Settings");
+            font-size: 17px;
+            font-weight: 700;
+            color: root.on-surface;
+            vertical-alignment: center;
+        }
+        Rectangle {
+            width: 44px; height: 44px; border-radius: 22px; background: root.surface-high;
+            MsgIcon { name: "close"; icon-size: 16px; icon-color: root.on-surface; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
+            TouchArea { mouse-cursor: pointer; clicked => { root.close(); } }
+        }
+    }
+
+    Flickable {
+        vertical-stretch: 1;
+        content-height: sms-acc-col.min-height + 8px;
+        sms-acc-col := VerticalLayout {
+            width: parent.width;
+            spacing: 10px;
+
+            Text { text: root.address; font-size: 13px; font-weight: 600; color: root.primary; }
+
+            Rectangle {
+                height: 48px; border-radius: 16px; background: root.surface-high;
+                HorizontalLayout {
+                    padding-left: 14px; padding-right: 14px; alignment: space-between;
+                    Text { text: @tr("SIM / SMS enabled"); font-size: 14px; color: root.on-surface; vertical-alignment: center; }
+                    Text { text: root.enabled ? "ON" : "OFF"; font-size: 12px; font-weight: 700; color: root.enabled ? root.primary : root.on-surface-variant; vertical-alignment: center; }
+                }
+                TouchArea { mouse-cursor: pointer; clicked => { root.enabled = !root.enabled; } }
+            }
+
+            Rectangle {
+                height: 48px; border-radius: 16px; background: root.surface-high;
+                HorizontalLayout {
+                    padding-left: 14px; padding-right: 14px; alignment: space-between;
+                    Text { text: @tr("Delivery reports"); font-size: 14px; color: root.on-surface; vertical-alignment: center; }
+                    Text { text: root.delivery-reports ? "ON" : "OFF"; font-size: 12px; font-weight: 700; color: root.delivery-reports ? root.primary : root.on-surface-variant; vertical-alignment: center; }
+                }
+                TouchArea { mouse-cursor: pointer; clicked => { root.delivery-reports = !root.delivery-reports; } }
+            }
+
+            Rectangle {
+                height: 48px; border-radius: 16px; background: root.surface-high;
+                HorizontalLayout {
+                    padding-left: 14px; padding-right: 14px; alignment: space-between;
+                    Text { text: @tr("Auto-download MMS"); font-size: 14px; color: root.on-surface; vertical-alignment: center; }
+                    Text { text: root.auto-mms ? "ON" : "OFF"; font-size: 12px; font-weight: 700; color: root.auto-mms ? root.primary : root.on-surface-variant; vertical-alignment: center; }
+                }
+                TouchArea { mouse-cursor: pointer; clicked => { root.auto-mms = !root.auto-mms; } }
+            }
+
+            Text { text: @tr("Default Country Code (e.g. +1)"); font-size: 12px; color: root.on-surface-variant; }
+            Rectangle {
+                height: 44px; border-radius: 10px; background: root.surface-high;
+                HorizontalLayout {
+                    padding-left: 12px; padding-right: 12px;
+                    TextInput { text <=> root.country-code; font-size: 14px; color: root.on-surface; vertical-alignment: center; }
+                }
+            }
+        }
+    }
+
+    Rectangle {
+        height: 46px; border-radius: 23px; background: root.primary;
+        Text { text: @tr("Save SMS Settings"); font-size: 14px; font-weight: 700; color: root.on-primary; horizontal-alignment: center; vertical-alignment: center; }
+        TouchArea { mouse-cursor: pointer; clicked => { root.save(); } }
+    }
+}

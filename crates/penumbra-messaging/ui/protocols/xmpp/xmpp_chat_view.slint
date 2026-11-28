@@ -1,0 +1,269 @@
+import { ChatBubble } from "../../types.slint";
+import { MsgIcon } from "../../icons.slint";
+
+// Dino-style XMPP conversation view (flat left-aligned message rows + OMEMO status + Jingle call)
+export component XmppChatView inherits VerticalLayout {
+    in property <bool> wide-layout;
+    in property <string> active-thread-id;
+    in property <string> active-peer;
+    in property <string> active-peer-name;
+    in property <string> active-peer-initials;
+    in property <bool> active-has-avatar;
+    in property <image> active-peer-avatar;
+    in property <string> active-encryption;
+    in property <[ChatBubble]> messages: [];
+    in property <string> status-banner;
+    in property <bool> sending;
+
+    in-out property <bool> show-chat-search: false;
+    in-out property <string> chat-search: "";
+    in-out property <string> reply-to-id: "";
+    in-out property <string> reply-preview: "";
+    in-out property <string> edit-msg-id: "";
+    in-out property <string> draft-text: "";
+
+    in property <color> bg-color;
+    in property <color> surface-low;
+    in property <color> surface-high;
+    in property <color> primary;
+    in property <color> on-primary;
+    in property <color> primary-container;
+    in property <color> on-primary-container;
+    in property <color> on-surface;
+    in property <color> on-surface-variant;
+
+    callback back-to-threads();
+    callback inspect-user-profile(string, string, string, string);
+    callback filter-changed();
+    callback start-voice-call(string, string);
+    callback start-video-call(string, string);
+    callback open-verify();
+    callback delete-conversation();
+    callback send-message(string);
+    callback open-message-actions(string, string, bool);
+
+    padding-left: 16px;
+    padding-right: 16px;
+    padding-top: 12px;
+    padding-bottom: 14px;
+    spacing: 10px;
+
+    // Dino ConversationTitlebar
+    HorizontalLayout {
+        spacing: 8px;
+        height: 44px;
+
+        if !root.wide-layout: Rectangle {
+            width: 44px; height: 44px; border-radius: 22px; background: root.surface-high;
+            MsgIcon { name: "back"; icon-size: 18px; icon-color: root.on-surface; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
+            TouchArea { mouse-cursor: pointer; clicked => { root.back-to-threads(); } }
+        }
+
+        Rectangle {
+            horizontal-stretch: 1; height: 44px; background: transparent;
+            VerticalLayout {
+                width: 100%; height: 100%; alignment: center; spacing: 1px;
+                Text {
+                    text: root.active-peer-name != "" ? root.active-peer-name : root.active-peer;
+                    font-size: 17px; font-weight: 700; color: root.on-surface; overflow: elide;
+                }
+                Text {
+                    text: "XMPP · " + root.active-peer;
+                    font-size: 11px; color: root.on-surface-variant; overflow: elide;
+                }
+            }
+            TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.inspect-user-profile("XMPP", root.active-thread-id, root.active-peer, root.active-peer-name); }
+            }
+        }
+
+        Rectangle {
+            width: 44px; height: 44px; border-radius: 22px; background: root.surface-high;
+            MsgIcon { name: "phone"; icon-size: 18px; icon-color: root.primary; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
+            TouchArea { mouse-cursor: pointer; clicked => { root.start-voice-call(root.active-thread-id, root.active-peer); } }
+        }
+
+        Rectangle {
+            width: 44px; height: 44px; border-radius: 22px; background: root.surface-high;
+            MsgIcon { name: "video"; icon-size: 18px; icon-color: root.primary; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
+            TouchArea { mouse-cursor: pointer; clicked => { root.start-video-call(root.active-thread-id, root.active-peer); } }
+        }
+
+        Rectangle {
+            width: 44px; height: 44px; border-radius: 22px; background: root.surface-high;
+            MsgIcon {
+                name: root.active-encryption == "verified" ? "shield" : "lock-warn";
+                icon-size: 18px;
+                icon-color: root.active-encryption == "verified" ? root.primary : #ffd599;
+                x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
+            }
+            TouchArea { mouse-cursor: pointer; clicked => { root.open-verify(); } }
+        }
+
+        Rectangle {
+            width: 44px; height: 44px; border-radius: 22px; background: root.surface-high;
+            MsgIcon { name: "delete"; icon-size: 18px; icon-color: #ffb4ab; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
+            TouchArea { mouse-cursor: pointer; clicked => { root.delete-conversation(); } }
+        }
+    }
+
+    if root.status-banner != "": Rectangle {
+        height: 38px; border-radius: 12px; background: #93000a;
+        Text { text: root.status-banner; font-size: 12px; font-weight: 600; color: #ffdad6; horizontal-alignment: center; vertical-alignment: center; }
+    }
+
+    Flickable {
+        vertical-stretch: 1;
+        content-height: xmpp-col.min-height + 16px;
+        content-y: Math.min(0px, self.height - self.content-height);
+        xmpp-col := VerticalLayout {
+            width: parent.width;
+            spacing: 8px;
+
+            if root.messages.length == 0: Rectangle {
+                height: 110px; border-radius: 18px; background: root.surface-low;
+                Text { text: @tr("No XMPP messages yet."); font-size: 14px; color: root.on-surface-variant; horizontal-alignment: center; vertical-alignment: center; }
+            }
+
+            for m in root.messages: VerticalLayout {
+                spacing: 6px;
+                if m.date-separator != "": HorizontalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: xds-txt.preferred-width + 24px; height: 24px; border-radius: 12px; background: root.surface-high;
+                        xds-txt := Text { text: m.date-separator; font-size: 11px; font-weight: 600; color: root.on-surface-variant; horizontal-alignment: center; vertical-alignment: center; }
+                    }
+                }
+                Rectangle {
+                border-radius: 16px;
+                background: m-ta.pressed ? root.surface-high : (m.outgoing ? root.surface-low : root.bg-color);
+                border-width: 1px;
+                border-color: #ffffff10;
+                HorizontalLayout {
+                    padding: 12px;
+                    spacing: 10px;
+                    VerticalLayout {
+                        alignment: start;
+                        Rectangle {
+                            width: 36px; height: 36px; border-radius: 18px; clip: true;
+                            background: m.outgoing ? root.primary-container : root.surface-high;
+                            if m.has-sender-avatar: Image { width: 100%; height: 100%; source: m.sender-avatar; image-fit: cover; }
+                            if !m.has-sender-avatar: Text {
+                                text: m.outgoing ? "ME" : (m.sender-initials != "" ? m.sender-initials : "XM");
+                                font-size: 12px; font-weight: 700;
+                                color: m.outgoing ? root.on-primary-container : root.on-surface;
+                                horizontal-alignment: center; vertical-alignment: center;
+                            }
+                            TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    if (!m.outgoing) {
+                                        root.inspect-user-profile("XMPP", root.active-thread-id, m.sender-id != "" ? m.sender-id : root.active-peer, m.sender-name);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 4px;
+                        HorizontalLayout {
+                            spacing: 6px;
+                            Text {
+                                text: m.outgoing ? @tr("You") : (m.sender-name != "" ? m.sender-name : root.active-peer);
+                                font-size: 13px; font-weight: 700; color: m.outgoing ? root.primary : root.on-surface;
+                            }
+                            Text {
+                                text: m.time-label + (m.edited ? " · edited" : "");
+                                font-size: 11px; color: root.on-surface-variant;
+                            }
+                            if m.is-encrypted: MsgIcon { name: "shield"; icon-size: 12px; icon-color: root.primary; }
+                        }
+                        if m.reply-preview != "": Rectangle {
+                            border-radius: 8px; background: #00000028;
+                            HorizontalLayout {
+                                padding: 6px;
+                                Text { text: "↩ " + m.reply-preview; font-size: 12px; color: root.on-surface-variant; overflow: elide; }
+                            }
+                        }
+                        Text { text: m.text; font-size: 15px; color: root.on-surface; wrap: word-wrap; }
+                        if m.reactions-text != "": Text { text: m.reactions-text; font-size: 12px; color: root.primary; }
+                    }
+                }
+                m-lp := Timer {
+                    interval: 450ms; running: m-ta.pressed;
+                    triggered => { self.running = false; root.open-message-actions(m.id, m.text, m.outgoing); }
+                }
+                m-ta := TouchArea {
+                    mouse-cursor: pointer;
+                    pointer-event(ev) => {
+                        if (ev.kind == PointerEventKind.down && ev.button == PointerEventButton.right) {
+                            root.open-message-actions(m.id, m.text, m.outgoing);
+                        }
+                    }
+                }
+            }
+            }
+        }
+    }
+
+    if root.reply-to-id != "" || root.edit-msg-id != "": Rectangle {
+        height: 44px; border-radius: 16px; background: root.surface-high;
+        HorizontalLayout {
+            padding-left: 14px; padding-right: 4px; spacing: 8px;
+            Text {
+                horizontal-stretch: 1;
+                text: root.edit-msg-id != "" ? @tr("Editing XMPP message") : ("↩ " + root.reply-preview);
+                font-size: 12px; font-weight: 600; color: root.on-surface; overflow: elide; vertical-alignment: center;
+            }
+            Rectangle {
+                width: 44px; height: 44px; background: transparent;
+                MsgIcon { name: "close"; icon-size: 15px; icon-color: root.on-surface-variant; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
+                TouchArea { mouse-cursor: pointer; clicked => { root.reply-to-id = ""; root.reply-preview = ""; root.edit-msg-id = ""; } }
+            }
+        }
+    }
+
+    // Dino ChatInput with OMEMO badge
+    HorizontalLayout {
+        spacing: 8px;
+        min-height: 48px;
+        Rectangle {
+            width: 48px; height: 48px; border-radius: 24px; background: root.surface-low;
+            border-width: 1px; border-color: root.primary.with-alpha(0.5);
+            MsgIcon { name: "shield"; icon-size: 18px; icon-color: root.primary; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
+            TouchArea { mouse-cursor: pointer; clicked => { root.open-verify(); } }
+        }
+        Rectangle {
+            horizontal-stretch: 1; min-height: 48px; border-radius: 24px; background: root.surface-low;
+            border-width: 1px; border-color: #ffffff14;
+            HorizontalLayout {
+                padding-left: 16px; padding-right: 12px;
+                Rectangle {
+                    horizontal-stretch: 1; background: transparent;
+                    if root.draft-text == "": Text {
+                        text: root.edit-msg-id != "" ? @tr("Edit XMPP message") : @tr("OMEMO encrypted message");
+                        font-size: 15px; color: root.on-surface-variant.with-alpha(0.55); vertical-alignment: center;
+                    }
+                    TextInput {
+                        width: 100%; height: 100%; text <=> root.draft-text; font-size: 15px; color: root.on-surface;
+                        vertical-alignment: center; single-line: true;
+                        accepted => {
+                            if (root.draft-text != "" && !root.sending) { root.send-message(root.draft-text); }
+                        }
+                    }
+                }
+            }
+        }
+        Rectangle {
+            width: 48px; height: 48px; border-radius: 24px;
+            background: (root.draft-text == "" || root.sending) ? root.primary-container.with-alpha(0.35) : root.primary-container;
+            MsgIcon { name: "send"; icon-size: 20px; icon-color: root.on-primary-container; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
+            TouchArea {
+                mouse-cursor: pointer;
+                clicked => { if (root.draft-text != "" && !root.sending) { root.send-message(root.draft-text); } }
+            }
+        }
+    }
+}

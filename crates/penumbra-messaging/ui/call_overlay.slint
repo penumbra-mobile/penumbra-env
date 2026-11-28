@@ -1,0 +1,155 @@
+import { CallSessionData } from "types.slint";
+import { MsgIcon } from "icons.slint";
+
+export component CallOverlay inherits Rectangle {
+    in property <CallSessionData> call;
+    in property <color> bg-color;
+    in property <color> surface-high;
+    in property <color> primary;
+    in property <color> primary-container;
+    in property <color> on-primary-container;
+    in property <color> on-surface;
+    in property <color> on-surface-variant;
+
+    callback toggle-mute();
+    callback toggle-speaker();
+    callback toggle-camera();
+    callback end-call();
+
+    width: 100%;
+    height: 100%;
+    background: root.bg-color;
+    TouchArea {}
+
+    VerticalLayout {
+        padding: 24px;
+        spacing: 20px;
+        alignment: space-between;
+
+        VerticalLayout {
+            spacing: 6px;
+            Text {
+                text: root.call.protocol + " · " + (root.call.is-video ? @tr("Video Call") : @tr("Voice Call"));
+                font-size: 13px;
+                font-weight: 700;
+                color: root.primary;
+                horizontal-alignment: center;
+            }
+            Text {
+                text: root.call.status-text;
+                font-size: 13px;
+                color: root.on-surface-variant;
+                horizontal-alignment: center;
+            }
+        }
+
+        VerticalLayout {
+            spacing: 14px;
+            alignment: center;
+            HorizontalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 112px;
+                    height: 112px;
+                    border-radius: 56px;
+                    clip: true;
+                    background: root.primary-container;
+                    if root.call.has-avatar: Image {
+                        width: 100%;
+                        height: 100%;
+                        source: root.call.avatar-image;
+                        image-fit: cover;
+                    }
+                    if !root.call.has-avatar: Text {
+                        text: root.call.peer-initials;
+                        font-size: 36px;
+                        font-weight: 700;
+                        color: root.on-primary-container;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+            Text {
+                text: root.call.peer-name;
+                font-size: 22px;
+                font-weight: 700;
+                color: root.on-surface;
+                horizontal-alignment: center;
+            }
+            Text {
+                text: root.call.peer-id;
+                font-size: 13px;
+                color: root.on-surface-variant;
+                horizontal-alignment: center;
+            }
+        }
+
+        HorizontalLayout {
+            alignment: center;
+            spacing: 14px;
+
+            Rectangle {
+                width: 64px;
+                height: 54px;
+                border-radius: 27px;
+                background: root.call.muted ? root.primary-container : root.surface-high;
+                Text {
+                    text: root.call.muted ? @tr("Muted") : @tr("Mute");
+                    font-size: 12px;
+                    font-weight: 600;
+                    color: root.call.muted ? root.on-primary-container : root.on-surface;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+                TouchArea { mouse-cursor: pointer; clicked => { root.toggle-mute(); } }
+            }
+
+            if root.call.is-video: Rectangle {
+                width: 64px;
+                height: 54px;
+                border-radius: 27px;
+                background: root.call.camera-enabled ? root.primary-container : root.surface-high;
+                MsgIcon {
+                    name: "video";
+                    icon-size: 20px;
+                    icon-color: root.call.camera-enabled ? root.on-primary-container : root.on-surface;
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                }
+                TouchArea { mouse-cursor: pointer; clicked => { root.toggle-camera(); } }
+            }
+
+            Rectangle {
+                width: 72px;
+                height: 54px;
+                border-radius: 27px;
+                background: root.call.speaker ? root.primary-container : root.surface-high;
+                Text {
+                    text: @tr("Speaker");
+                    font-size: 12px;
+                    font-weight: 600;
+                    color: root.call.speaker ? root.on-primary-container : root.on-surface;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+                TouchArea { mouse-cursor: pointer; clicked => { root.toggle-speaker(); } }
+            }
+
+            Rectangle {
+                width: 64px;
+                height: 54px;
+                border-radius: 27px;
+                background: #b3261e;
+                MsgIcon {
+                    name: "close";
+                    icon-size: 22px;
+                    icon-color: #ffffff;
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                }
+                TouchArea { mouse-cursor: pointer; clicked => { root.end-call(); } }
+            }
+        }
+    }
+}

@@ -1,0 +1,184 @@
+import { UserProfileData } from "types.slint";
+import { MsgIcon } from "icons.slint";
+
+export component UserQuickDrawer inherits Rectangle {
+    in property <UserProfileData> profile;
+    in property <color> surface-low;
+    in property <color> surface-high;
+    in property <color> primary;
+    in property <color> on-primary;
+    in property <color> primary-container;
+    in property <color> on-primary-container;
+    in property <color> on-surface;
+    in property <color> on-surface-variant;
+
+    callback close();
+    callback view-profile();
+    callback start-dm();
+    callback voice-call();
+    callback video-call();
+
+    width: 100%;
+    height: 100%;
+    background: #00000099;
+    TouchArea { clicked => { root.close(); } }
+
+    Rectangle {
+        width: Math.min(460px, parent.width - 16px);
+        height: drawer-col.preferred-height + 28px;
+        x: (parent.width - self.width) / 2;
+        y: parent.height - self.height - 10px;
+        border-radius: 28px;
+        background: root.surface-low;
+        border-width: 1px;
+        border-color: #ffffff24;
+        TouchArea {}
+
+        drawer-col := VerticalLayout {
+            padding: 18px;
+            spacing: 14px;
+
+            HorizontalLayout {
+                spacing: 12px;
+                Rectangle {
+                    width: 56px;
+                    height: 56px;
+                    border-radius: 28px;
+                    clip: true;
+                    background: root.primary-container;
+                    if root.profile.has-avatar: Image {
+                        width: 100%;
+                        height: 100%;
+                        source: root.profile.avatar-image;
+                        image-fit: cover;
+                    }
+                    if !root.profile.has-avatar: Text {
+                        text: root.profile.initials;
+                        font-size: 20px;
+                        font-weight: 700;
+                        color: root.on-primary-container;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: 3px;
+                    Text {
+                        text: root.profile.display-name != "" ? root.profile.display-name : root.profile.user-id;
+                        font-size: 17px;
+                        font-weight: 700;
+                        color: root.on-surface;
+                        overflow: elide;
+                    }
+                    Text {
+                        text: root.profile.user-id;
+                        font-size: 12px;
+                        color: root.on-surface-variant;
+                        overflow: elide;
+                    }
+                    Text {
+                        text: root.profile.protocol + (root.profile.status-text != "" ? (" · " + root.profile.status-text) : "");
+                        font-size: 11px;
+                        font-weight: 600;
+                        color: root.primary;
+                        overflow: elide;
+                    }
+                }
+
+                Rectangle {
+                    width: 44px;
+                    height: 44px;
+                    border-radius: 22px;
+                    background: root.surface-high;
+                    MsgIcon {
+                        name: "close";
+                        icon-size: 16px;
+                        icon-color: root.on-surface;
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                    }
+                    TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.close(); }
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                height: 46px;
+                spacing: 8px;
+                Rectangle {
+                    horizontal-stretch: 1;
+                    height: 46px;
+                    border-radius: 23px;
+                    background: root.surface-high;
+                    HorizontalLayout {
+                        alignment: center;
+                        spacing: 6px;
+                        VerticalLayout { alignment: center; MsgIcon { name: "message"; icon-size: 16px; icon-color: root.on-surface; } }
+                        Text { text: @tr("Message"); font-size: 13px; font-weight: 600; color: root.on-surface; vertical-alignment: center; }
+                    }
+                    TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.start-dm(); }
+                    }
+                }
+                Rectangle {
+                    width: 46px;
+                    height: 46px;
+                    border-radius: 23px;
+                    background: root.surface-high;
+                    MsgIcon {
+                        name: "phone";
+                        icon-size: 18px;
+                        icon-color: root.primary;
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                    }
+                    TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.voice-call(); }
+                    }
+                }
+                Rectangle {
+                    width: 46px;
+                    height: 46px;
+                    border-radius: 23px;
+                    background: root.surface-high;
+                    MsgIcon {
+                        name: "video";
+                        icon-size: 18px;
+                        icon-color: root.primary;
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                    }
+                    TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.video-call(); }
+                    }
+                }
+            }
+
+            Rectangle {
+                height: 48px;
+                border-radius: 24px;
+                background: root.primary;
+                Text {
+                    text: @tr("View Profile");
+                    font-size: 14px;
+                    font-weight: 700;
+                    color: root.on-primary;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+                TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.view-profile(); }
+                }
+            }
+        }
+    }
+}

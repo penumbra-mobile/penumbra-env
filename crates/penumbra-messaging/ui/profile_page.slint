@@ -1,0 +1,232 @@
+import { UserProfileData } from "types.slint";
+import { MsgIcon } from "icons.slint";
+
+export component UserProfilePage inherits Rectangle {
+    in property <UserProfileData> profile;
+    in property <color> bg-color;
+    in property <color> surface-low;
+    in property <color> surface-high;
+    in property <color> primary;
+    in property <color> on-primary;
+    in property <color> primary-container;
+    in property <color> on-primary-container;
+    in property <color> on-surface;
+    in property <color> on-surface-variant;
+
+    callback close();
+    callback start-dm();
+    callback voice-call();
+    callback video-call();
+    callback verify-devices();
+    callback copy-user-id();
+    callback toggle-block();
+
+    width: 100%;
+    height: 100%;
+    background: root.bg-color;
+    TouchArea {}
+
+    VerticalLayout {
+        padding: 16px;
+        spacing: 14px;
+
+        HorizontalLayout {
+            height: 48px;
+            spacing: 10px;
+            Rectangle {
+                width: 44px;
+                height: 44px;
+                border-radius: 22px;
+                background: root.surface-high;
+                MsgIcon {
+                    name: "back";
+                    icon-size: 18px;
+                    icon-color: root.on-surface;
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                }
+                TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.close(); }
+                }
+            }
+            Text {
+                text: @tr("Profile");
+                font-size: 18px;
+                font-weight: 700;
+                color: root.on-surface;
+                vertical-alignment: center;
+            }
+        }
+
+        Flickable {
+            vertical-stretch: 1;
+            content-height: prof-col.min-height + 16px;
+            prof-col := VerticalLayout {
+                width: parent.width;
+                spacing: 12px;
+
+                Rectangle {
+                    height: 170px;
+                    border-radius: 24px;
+                    background: root.surface-low;
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: 8px;
+                        HorizontalLayout {
+                            alignment: center;
+                            Rectangle {
+                                width: 80px;
+                                height: 80px;
+                                border-radius: 40px;
+                                clip: true;
+                                background: root.primary-container;
+                                if root.profile.has-avatar: Image {
+                                    width: 100%;
+                                    height: 100%;
+                                    source: root.profile.avatar-image;
+                                    image-fit: cover;
+                                }
+                                if !root.profile.has-avatar: Text {
+                                    text: root.profile.initials;
+                                    font-size: 28px;
+                                    font-weight: 700;
+                                    color: root.on-primary-container;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                            }
+                        }
+                        Text {
+                            text: root.profile.display-name != "" ? root.profile.display-name : root.profile.user-id;
+                            font-size: 19px;
+                            font-weight: 700;
+                            color: root.on-surface;
+                            horizontal-alignment: center;
+                        }
+                        Text {
+                            text: root.profile.user-id;
+                            font-size: 13px;
+                            color: root.on-surface-variant;
+                            horizontal-alignment: center;
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    height: 48px;
+                    spacing: 8px;
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        height: 48px;
+                        border-radius: 16px;
+                        background: root.primary;
+                        HorizontalLayout {
+                            alignment: center;
+                            spacing: 6px;
+                            VerticalLayout { alignment: center; MsgIcon { name: "message"; icon-size: 16px; icon-color: root.on-primary; } }
+                            Text { text: @tr("Message"); font-size: 13px; font-weight: 700; color: root.on-primary; vertical-alignment: center; }
+                        }
+                        TouchArea { mouse-cursor: pointer; clicked => { root.start-dm(); } }
+                    }
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        height: 48px;
+                        border-radius: 16px;
+                        background: root.surface-high;
+                        HorizontalLayout {
+                            alignment: center;
+                            spacing: 6px;
+                            VerticalLayout { alignment: center; MsgIcon { name: "phone"; icon-size: 16px; icon-color: root.primary; } }
+                            Text { text: @tr("Voice"); font-size: 13px; font-weight: 600; color: root.on-surface; vertical-alignment: center; }
+                        }
+                        TouchArea { mouse-cursor: pointer; clicked => { root.voice-call(); } }
+                    }
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        height: 48px;
+                        border-radius: 16px;
+                        background: root.surface-high;
+                        HorizontalLayout {
+                            alignment: center;
+                            spacing: 6px;
+                            VerticalLayout { alignment: center; MsgIcon { name: "video"; icon-size: 16px; icon-color: root.primary; } }
+                            Text { text: @tr("Video"); font-size: 13px; font-weight: 600; color: root.on-surface; vertical-alignment: center; }
+                        }
+                        TouchArea { mouse-cursor: pointer; clicked => { root.video-call(); } }
+                    }
+                }
+
+                Text { text: @tr("Account Details"); font-size: 12px; font-weight: 700; color: root.primary; }
+
+                Rectangle {
+                    height: 56px;
+                    border-radius: 16px;
+                    background: root.surface-low;
+                    HorizontalLayout {
+                        padding-left: 14px;
+                        padding-right: 14px;
+                        alignment: space-between;
+                        VerticalLayout {
+                            alignment: center;
+                            Text { text: @tr("Protocol & Homeserver"); font-size: 12px; color: root.on-surface-variant; }
+                            Text { text: root.profile.protocol + (root.profile.server != "" ? (" · " + root.profile.server) : ""); font-size: 14px; font-weight: 600; color: root.on-surface; }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    height: 56px;
+                    border-radius: 16px;
+                    background: root.surface-low;
+                    HorizontalLayout {
+                        padding-left: 14px;
+                        padding-right: 14px;
+                        alignment: space-between;
+                        VerticalLayout {
+                            alignment: center;
+                            Text { text: @tr("Security & Encryption"); font-size: 12px; color: root.on-surface-variant; }
+                            Text { text: root.profile.encryption-label != "" ? root.profile.encryption-label : @tr("Tap to verify devices"); font-size: 14px; font-weight: 600; color: root.on-surface; }
+                        }
+                        VerticalLayout { alignment: center; MsgIcon { name: "shield"; icon-size: 18px; icon-color: root.primary; } }
+                    }
+                    TouchArea { mouse-cursor: pointer; clicked => { root.verify-devices(); } }
+                }
+
+                Rectangle {
+                    height: 48px;
+                    border-radius: 16px;
+                    background: root.surface-high;
+                    HorizontalLayout {
+                        padding-left: 14px;
+                        padding-right: 14px;
+                        spacing: 10px;
+                        VerticalLayout { alignment: center; MsgIcon { name: "copy"; icon-size: 16px; icon-color: root.on-surface; } }
+                        Text { text: @tr("Copy Username / ID"); font-size: 14px; font-weight: 600; color: root.on-surface; vertical-alignment: center; }
+                    }
+                    TouchArea { mouse-cursor: pointer; clicked => { root.copy-user-id(); } }
+                }
+
+                if root.profile.protocol != "SMS": Rectangle {
+                    height: 48px;
+                    border-radius: 16px;
+                    background: root.profile.is-blocked ? root.surface-high : #4a1518;
+                    HorizontalLayout {
+                        padding-left: 14px;
+                        padding-right: 14px;
+                        spacing: 10px;
+                        VerticalLayout { alignment: center; MsgIcon { name: "lock-warn"; icon-size: 16px; icon-color: #ffb4ab; } }
+                        Text {
+                            text: root.profile.is-blocked ? @tr("Unblock User") : @tr("Block / Ignore User");
+                            font-size: 14px;
+                            font-weight: 600;
+                            color: #ffdad6;
+                            vertical-alignment: center;
+                        }
+                    }
+                    TouchArea { mouse-cursor: pointer; clicked => { root.toggle-block(); } }
+                }
+            }
+        }
+    }
+}

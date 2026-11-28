@@ -1,0 +1,137 @@
+import { MsgIcon } from "../../icons.slint";
+
+// Dino AccountPreferencesSubpage-style XMPP Account Settings
+export component XmppAccountSettings inherits VerticalLayout {
+    in property <string> account-id;
+    in property <string> address;
+    in-out property <string> display-name;
+    in-out property <string> server;
+    in-out property <string> password;
+    in-out property <bool> enabled;
+    in-out property <string> resource;
+    in-out property <bool> mam-sync;
+    in-out property <bool> omemo-enabled;
+
+    in property <color> surface-low;
+    in property <color> surface-high;
+    in property <color> primary;
+    in property <color> on-primary;
+    in property <color> on-surface;
+    in property <color> on-surface-variant;
+
+    callback close();
+    callback save();
+    callback remove-account();
+
+    spacing: 12px;
+
+    HorizontalLayout {
+        alignment: space-between;
+        height: 44px;
+        Text {
+            text: @tr("XMPP Account (Dino)");
+            font-size: 17px;
+            font-weight: 700;
+            color: root.on-surface;
+            vertical-alignment: center;
+        }
+        Rectangle {
+            width: 44px; height: 44px; border-radius: 22px; background: root.surface-high;
+            MsgIcon { name: "close"; icon-size: 16px; icon-color: root.on-surface; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
+            TouchArea { mouse-cursor: pointer; clicked => { root.close(); } }
+        }
+    }
+
+    Flickable {
+        vertical-stretch: 1;
+        content-height: xmpp-acc-col.min-height + 8px;
+        xmpp-acc-col := VerticalLayout {
+            width: parent.width;
+            spacing: 10px;
+
+            Text { text: @tr("XMPP Address (JID): ") + root.address; font-size: 13px; font-weight: 600; color: root.primary; }
+
+            Text { text: @tr("Local Alias"); font-size: 12px; color: root.on-surface-variant; }
+            Rectangle {
+                height: 44px; border-radius: 10px; background: root.surface-high;
+                HorizontalLayout {
+                    padding-left: 12px; padding-right: 12px;
+                    TextInput { text <=> root.display-name; font-size: 14px; color: root.on-surface; vertical-alignment: center; }
+                }
+            }
+
+            Text { text: @tr("Resource"); font-size: 12px; color: root.on-surface-variant; }
+            Rectangle {
+                height: 44px; border-radius: 10px; background: root.surface-high;
+                HorizontalLayout {
+                    padding-left: 12px; padding-right: 12px;
+                    TextInput { text <=> root.resource; font-size: 14px; color: root.on-surface; vertical-alignment: center; }
+                }
+            }
+
+            Text { text: @tr("Custom Server (Optional)"); font-size: 12px; color: root.on-surface-variant; }
+            Rectangle {
+                height: 44px; border-radius: 10px; background: root.surface-high;
+                HorizontalLayout {
+                    padding-left: 12px; padding-right: 12px;
+                    TextInput { text <=> root.server; font-size: 14px; color: root.on-surface; vertical-alignment: center; }
+                }
+            }
+
+            Text { text: @tr("Update Password (Optional)"); font-size: 12px; color: root.on-surface-variant; }
+            Rectangle {
+                height: 44px; border-radius: 10px; background: root.surface-high;
+                HorizontalLayout {
+                    padding-left: 12px; padding-right: 12px;
+                    TextInput { text <=> root.password; input-type: InputType.password; font-size: 14px; color: root.on-surface; vertical-alignment: center; }
+                }
+            }
+
+            Rectangle {
+                height: 48px; border-radius: 16px; background: root.surface-high;
+                HorizontalLayout {
+                    padding-left: 14px; padding-right: 14px; alignment: space-between;
+                    Text { text: @tr("Enable account"); font-size: 14px; color: root.on-surface; vertical-alignment: center; }
+                    Text { text: root.enabled ? "ON" : "OFF"; font-size: 12px; font-weight: 700; color: root.enabled ? root.primary : root.on-surface-variant; vertical-alignment: center; }
+                }
+                TouchArea { mouse-cursor: pointer; clicked => { root.enabled = !root.enabled; } }
+            }
+
+            Rectangle {
+                height: 48px; border-radius: 16px; background: root.surface-high;
+                HorizontalLayout {
+                    padding-left: 14px; padding-right: 14px; alignment: space-between;
+                    Text { text: @tr("MAM history archive sync"); font-size: 14px; color: root.on-surface; vertical-alignment: center; }
+                    Text { text: root.mam-sync ? "ON" : "OFF"; font-size: 12px; font-weight: 700; color: root.mam-sync ? root.primary : root.on-surface-variant; vertical-alignment: center; }
+                }
+                TouchArea { mouse-cursor: pointer; clicked => { root.mam-sync = !root.mam-sync; } }
+            }
+
+            Rectangle {
+                height: 48px; border-radius: 16px; background: root.surface-high;
+                HorizontalLayout {
+                    padding-left: 14px; padding-right: 14px; alignment: space-between;
+                    Text { text: @tr("OMEMO encryption"); font-size: 14px; color: root.on-surface; vertical-alignment: center; }
+                    Text { text: root.omemo-enabled ? "ON" : "OFF"; font-size: 12px; font-weight: 700; color: root.omemo-enabled ? root.primary : root.on-surface-variant; vertical-alignment: center; }
+                }
+                TouchArea { mouse-cursor: pointer; clicked => { root.omemo-enabled = !root.omemo-enabled; } }
+            }
+
+            Rectangle {
+                height: 48px; border-radius: 16px; background: #4a1518;
+                HorizontalLayout {
+                    padding-left: 14px; padding-right: 14px; spacing: 10px;
+                    VerticalLayout { alignment: center; MsgIcon { name: "delete"; icon-size: 16px; icon-color: #ffb4ab; } }
+                    Text { text: @tr("Remove XMPP Account"); font-size: 14px; font-weight: 600; color: #ffdad6; vertical-alignment: center; }
+                }
+                TouchArea { mouse-cursor: pointer; clicked => { root.remove-account(); } }
+            }
+        }
+    }
+
+    Rectangle {
+        height: 46px; border-radius: 23px; background: root.primary;
+        Text { text: @tr("Save XMPP Account"); font-size: 14px; font-weight: 700; color: root.on-primary; horizontal-alignment: center; vertical-alignment: center; }
+        TouchArea { mouse-cursor: pointer; clicked => { root.save(); } }
+    }
+}

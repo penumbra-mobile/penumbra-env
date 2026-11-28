@@ -1,0 +1,186 @@
+import { ChatBubble } from "../../types.slint";
+import { MsgIcon } from "../../icons.slint";
+
+// Carrier SMS/MMS conversation view
+export component SmsChatView inherits VerticalLayout {
+    in property <bool> wide-layout;
+    in property <string> active-thread-id;
+    in property <string> active-peer;
+    in property <string> active-peer-name;
+    in property <string> active-peer-initials;
+    in property <bool> active-has-avatar;
+    in property <image> active-peer-avatar;
+    in property <[ChatBubble]> messages: [];
+    in property <string> status-banner;
+    in property <bool> sending;
+
+    in-out property <string> draft-text: "";
+
+    in property <color> bg-color;
+    in property <color> surface-low;
+    in property <color> surface-high;
+    in property <color> primary;
+    in property <color> on-primary;
+    in property <color> primary-container;
+    in property <color> on-primary-container;
+    in property <color> on-surface;
+    in property <color> on-surface-variant;
+
+    callback back-to-threads();
+    callback inspect-user-profile(string, string, string, string);
+    callback add-contact-number(string);
+    callback call-number(string);
+    callback delete-conversation();
+    callback send-message(string);
+    callback open-message-actions(string, string, bool);
+
+    padding-left: 16px;
+    padding-right: 16px;
+    padding-top: 12px;
+    padding-bottom: 14px;
+    spacing: 10px;
+
+    HorizontalLayout {
+        spacing: 8px;
+        height: 44px;
+
+        if !root.wide-layout: Rectangle {
+            width: 44px; height: 44px; border-radius: 22px; background: root.surface-high;
+            MsgIcon { name: "back"; icon-size: 18px; icon-color: root.on-surface; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
+            TouchArea { mouse-cursor: pointer; clicked => { root.back-to-threads(); } }
+        }
+
+        Rectangle {
+            horizontal-stretch: 1; height: 44px; background: transparent;
+            VerticalLayout {
+                width: 100%; height: 100%; alignment: center; spacing: 1px;
+                Text {
+                    text: root.active-peer-name != "" ? root.active-peer-name : root.active-peer;
+                    font-size: 17px; font-weight: 700; color: root.on-surface; overflow: elide;
+                }
+                Text { text: "SMS · " + root.active-peer; font-size: 11px; color: root.on-surface-variant; overflow: elide; }
+            }
+            TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.inspect-user-profile("SMS", root.active-thread-id, root.active-peer, root.active-peer-name); }
+            }
+        }
+
+        if root.active-peer-name == "": Rectangle {
+            width: 44px; height: 44px; border-radius: 22px; background: root.surface-high;
+            MsgIcon { name: "person-add"; icon-size: 18px; icon-color: root.primary; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
+            TouchArea { mouse-cursor: pointer; clicked => { root.add-contact-number(root.active-peer); } }
+        }
+
+        Rectangle {
+            width: 44px; height: 44px; border-radius: 22px; background: #2e7d32;
+            MsgIcon { name: "phone"; icon-size: 18px; icon-color: #ffffff; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
+            TouchArea { mouse-cursor: pointer; clicked => { root.call-number(root.active-peer); } }
+        }
+
+        Rectangle {
+            width: 44px; height: 44px; border-radius: 22px; background: root.surface-high;
+            MsgIcon { name: "delete"; icon-size: 18px; icon-color: #ffb4ab; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
+            TouchArea { mouse-cursor: pointer; clicked => { root.delete-conversation(); } }
+        }
+    }
+
+    if root.status-banner != "": Rectangle {
+        height: 38px; border-radius: 12px; background: #93000a;
+        Text { text: root.status-banner; font-size: 12px; font-weight: 600; color: #ffdad6; horizontal-alignment: center; vertical-alignment: center; }
+    }
+
+    Flickable {
+        vertical-stretch: 1;
+        content-height: sms-col.min-height + 16px;
+        content-y: Math.min(0px, self.height - self.content-height);
+        sms-col := VerticalLayout {
+            width: parent.width;
+            spacing: 10px;
+            for m in root.messages: VerticalLayout {
+                spacing: 6px;
+                if m.date-separator != "": HorizontalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: sds-txt.preferred-width + 24px; height: 24px; border-radius: 12px; background: root.surface-high;
+                        sds-txt := Text { text: m.date-separator; font-size: 11px; font-weight: 600; color: root.on-surface-variant; horizontal-alignment: center; vertical-alignment: center; }
+                    }
+                }
+                HorizontalLayout {
+                alignment: m.outgoing ? end : start;
+                Rectangle {
+                    max-width: root.wide-layout ? 460px : 300px;
+                    border-radius: 20px;
+                    background: m.outgoing ? root.primary-container : root.surface-low;
+                    border-width: 1px;
+                    border-color: m.delivery-status == "failed" ? #ffb4ab : #ffffff14;
+                    VerticalLayout {
+                        padding-left: 14px; padding-right: 14px; padding-top: 10px; padding-bottom: 8px; spacing: 4px;
+                        Text { text: m.text; font-size: 15px; color: m.outgoing ? root.on-primary-container : root.on-surface; wrap: word-wrap; }
+                        HorizontalLayout {
+                            alignment: end; spacing: 6px;
+                            Text {
+                                text: m.delivery-status == "queued" ? (m.time-label + " · Queued") : m.time-label;
+                                font-size: 10px;
+                                color: m.outgoing ? root.on-primary-container.with-alpha(0.75) : root.on-surface-variant.with-alpha(0.7);
+                            }
+                        }
+                    }
+                    m-lp := Timer {
+                        interval: 450ms; running: m-ta.pressed;
+                        triggered => { self.running = false; root.open-message-actions(m.id, m.text, m.outgoing); }
+                    }
+                    m-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        pointer-event(ev) => {
+                            if (ev.kind == PointerEventKind.down && ev.button == PointerEventButton.right) {
+                                root.open-message-actions(m.id, m.text, m.outgoing);
+                            }
+                        }
+                    }
+                }
+            }
+            }
+        }
+    }
+
+    HorizontalLayout {
+        spacing: 8px;
+        min-height: 48px;
+        Rectangle {
+            horizontal-stretch: 1; min-height: 48px; border-radius: 24px; background: root.surface-low;
+            border-width: 1px; border-color: #ffffff14;
+            HorizontalLayout {
+                padding-left: 16px; padding-right: 12px; spacing: 8px;
+                Rectangle {
+                    horizontal-stretch: 1; background: transparent;
+                    if root.draft-text == "": Text { text: @tr("Text message (SMS)"); font-size: 15px; color: root.on-surface-variant.with-alpha(0.55); vertical-alignment: center; }
+                    TextInput {
+                        width: 100%; height: 100%; text <=> root.draft-text; font-size: 15px; color: root.on-surface;
+                        vertical-alignment: center; single-line: true;
+                        accepted => { if (root.draft-text != "" && !root.sending) { root.send-message(root.draft-text); } }
+                    }
+                }
+                if root.draft-text != "": VerticalLayout {
+                    alignment: center;
+                    Text {
+                        text: root.draft-text.character-count > 160
+                            ? root.draft-text.character-count + " (" + Math.ceil(root.draft-text.character-count / 153) + " SMS)"
+                            : root.draft-text.character-count + "/160";
+                        font-size: 11px; font-weight: 600;
+                        color: root.draft-text.character-count > 160 ? root.primary : root.on-surface-variant;
+                    }
+                }
+            }
+        }
+        Rectangle {
+            width: 48px; height: 48px; border-radius: 24px;
+            background: (root.draft-text == "" || root.sending) ? root.primary-container.with-alpha(0.35) : root.primary-container;
+            MsgIcon { name: "send"; icon-size: 20px; icon-color: root.on-primary-container; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
+            TouchArea {
+                mouse-cursor: pointer;
+                clicked => { if (root.draft-text != "" && !root.sending) { root.send-message(root.draft-text); } }
+            }
+        }
+    }
+}
