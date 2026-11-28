@@ -164,16 +164,16 @@ The automated deployment script handles cross-compilation in Docker and SSH stag
 
 ```bash
 # Build ARM64 release binaries and deploy to phone
-DEVICE_PASSWORD=1 ./scripts/deploy.sh --build
+DEVICE_PASSWORD=1 ./scripts/alpine-linux-arm64/deploy.sh --build
 
 # Deploy existing release build without recompiling
-DEVICE_PASSWORD=1 ./scripts/deploy.sh
+DEVICE_PASSWORD=1 ./scripts/alpine-linux-arm64/deploy.sh
 
 # Deploy without restarting the session
-DEVICE_PASSWORD=1 ./scripts/deploy.sh --no-restart
+DEVICE_PASSWORD=1 ./scripts/alpine-linux-arm64/deploy.sh --no-restart
 
 # Check phone connection and running status
-./scripts/deploy.sh --status
+./scripts/alpine-linux-arm64/deploy.sh --status
 ```
 
 Options can be customized via CLI flags (e.g., `--ip 172.16.42.1 --user user`) or environment variables (`DEVICE_IP`, `DEVICE_PASSWORD`, `SUDO_PASSWORD`).

@@ -1,2 +1,2 @@
 # ARM64 native builds use the reproducible Alpine image in
-# Dockerfile.aarch64-alpine via scripts/build-arm64-alpine.sh.
+# scripts/alpine-linux-arm64/Dockerfile.aarch64-alpine via scripts/alpine-linux-arm64/build.sh.

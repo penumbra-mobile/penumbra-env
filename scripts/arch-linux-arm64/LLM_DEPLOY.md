@@ -1,0 +1,102 @@
+# Penumbra Arch Linux ARM64 — LLM Deployment Guide
+
+> **IMPORTANT FOR AI AGENTS / LLMs:**
+> Do **NOT** use [`scripts/alpine-linux-arm64/deploy.sh`](../alpine-linux-arm64/deploy.sh), [`scripts/alpine-linux-arm64/deploy-to-device.sh`](../alpine-linux-arm64/deploy-to-device.sh), or [`scripts/alpine-linux-arm64/build.sh`](../alpine-linux-arm64/build.sh) for this device.
+> Those scripts are for **Alpine / postmarketOS (`aarch64-unknown-linux-musl`, user `user`, password `1`)** and will fail with `Permission denied` on the Arch Linux ARM64 phone.
+
+This phone runs **Arch Linux ARM64 (glibc)** with SSH user **`kupfer`** at **`172.16.42.1`**.
+
+---
+
+## Quick Reference
+
+| Setting | Value |
+| --- | --- |
+| Target triple | `aarch64-unknown-linux-gnu` |
+| Device IP (USB) | `172.16.42.1` |
+| SSH user | `kupfer` (SSH key authentication configured) |
+| `sudo` on device | Requires interactive TTY password (`ssh -t`) |
+| Build script | `./scripts/arch-linux-arm64/build.sh` |
+| Deploy script | `./scripts/arch-linux-arm64/deploy.sh --ip 172.16.42.1 --user kupfer` |
+| Release output dir | `target/cross/aarch64-unknown-linux-gnu/release/` |
+| Sysroot cache | `~/.cache/penumbra/arch-linux-arm64-sysroot` (override: `PENUMBRA_ARCH_ARM64_SYSROOT`) |
+
+---
+
+## Step-by-Step Workflow for LLMs
+
+### 1. Check Device Connectivity & Status
+
+Always verify the device is reachable using the Arch script (never `scripts/alpine-linux-arm64/deploy.sh --status`):
+
+```bash
+./scripts/arch-linux-arm64/deploy.sh --ip 172.16.42.1 --user kupfer --status
+```
+
+To inspect recent session logs on the phone:
+
+```bash
+./scripts/arch-linux-arm64/deploy.sh --ip 172.16.42.1 --user kupfer --logs
+```
+
+### 2. Cross-Compile Release Binaries
+
+Run the Arch ARM64 build script from the repository root:
+
+```bash
+./scripts/arch-linux-arm64/build.sh
+```
+
+What `build.sh` does:
+1. Verifies host tools (`cargo`, `aarch64-linux-gnu-gcc`, `aarch64-linux-gnu-ar`, `pkg-config`, `readelf`) and adds the `aarch64-unknown-linux-gnu` Rust target.
+2. Bootstraps `~/.cache/penumbra/arch-linux-arm64-sysroot` via `./scripts/arch-linux-arm64/bootstrap-sysroot.sh` if `libc.so.6` is missing.
+3. Builds `--workspace --exclude penumbra-comp` and `penumbra-comp --features native-drm` into `target/cross/aarch64-unknown-linux-gnu/release/`.
+4. Validates all 13 required AArch64 ELF binaries with `readelf`.
+
+#### Fast Single-App Rebuild (Optional, e.g. `penumbra-messaging` only)
+
+When iterating on a single app binary (such as `penumbra-messaging`) after a full workspace build already exists in `target/cross/aarch64-unknown-linux-gnu/release/`, use the same cross-compile environment variables from `build.sh`:
+
+```bash
+SYSROOT="${PENUMBRA_ARCH_ARM64_SYSROOT:-$HOME/.cache/penumbra/arch-linux-arm64-sysroot}"
+CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc \
+CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUSTFLAGS="-C link-arg=--sysroot=$SYSROOT -C link-arg=-Wl,-rpath-link,$SYSROOT/usr/lib -L native=$SYSROOT/usr/lib" \
+PKG_CONFIG_ALLOW_CROSS=1 \
+PKG_CONFIG_SYSROOT_DIR_aarch64_unknown_linux_gnu="$SYSROOT" \
+PKG_CONFIG_LIBDIR_aarch64_unknown_linux_gnu="$SYSROOT/usr/lib/pkgconfig:$SYSROOT/usr/share/pkgconfig" \
+CC_aarch64_unknown_linux_gnu=aarch64-linux-gnu-gcc \
+AR_aarch64_unknown_linux_gnu=aarch64-linux-gnu-ar \
+CFLAGS_aarch64_unknown_linux_gnu="--sysroot=$SYSROOT" \
+cargo build -p penumbra-messaging --release --target aarch64-unknown-linux-gnu --target-dir target/cross
+```
+
+Note: `deploy.sh` requires all 13 binaries in `target/cross/aarch64-unknown-linux-gnu/release/` to exist before staging.
+
+### 3. Deploy to the Phone
+
+Full build + deploy (restarts `greetd` / `penumbra-greeter`):
+
+```bash
+./scripts/arch-linux-arm64/deploy.sh --ip 172.16.42.1 --user kupfer --build
+```
+
+Deploy already-built binaries without rebuilding:
+
+```bash
+./scripts/arch-linux-arm64/deploy.sh --ip 172.16.42.1 --user kupfer
+```
+
+Deploy without restarting `greetd`:
+
+```bash
+./scripts/arch-linux-arm64/deploy.sh --ip 172.16.42.1 --user kupfer --no-restart
+```
+
+#### Handling the `sudo` Prompt
+
+`deploy.sh` stages files over SSH and runs `ssh -t kupfer@172.16.42.1 "sudo ... install.sh"`, which **prompts for the `sudo` password on the TTY** (passwords are never stored in scripts).
+
+- If an LLM tool environment cannot provide an interactive TTY password prompt for `sudo`:
+  1. Complete the cross-compilation (`./scripts/arch-linux-arm64/build.sh` or single-package `cargo build`).
+  2. Inform the user that the AArch64 binaries are built and ask them to run the `deploy.sh` command in their terminal (or provide TTY input) to enter `sudo`.
+  - **Never** hardcode, store, or guess `sudo` passwords.

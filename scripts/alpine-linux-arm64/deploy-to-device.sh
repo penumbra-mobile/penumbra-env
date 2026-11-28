@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Legacy deploy-to-device.sh wrapper forwarding to scripts/deploy.sh
-repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+# Legacy deploy-to-device.sh wrapper forwarding to scripts/alpine-linux-arm64/deploy.sh
+script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 args=()
 while (($# > 0)); do
     case "$1" in
         --build-only)
-            "$repo_root/scripts/build-arm64-alpine.sh"
+            "$script_dir/build.sh"
             exit 0
             ;;
         --deploy-only)
@@ -37,4 +37,4 @@ while (($# > 0)); do
     shift
 done
 
-exec "$repo_root/scripts/deploy.sh" "${args[@]}"
+exec "$script_dir/deploy.sh" "${args[@]}"

@@ -1,6 +1,6 @@
 # Penumbra Mobile DE — Deployment Guide (`deploy.sh`)
 
-This guide documents the architecture, options, lifecycle, and troubleshooting procedures for [`scripts/deploy.sh`](file:///home/nyl/coding/Penumbra-Shell/scripts/deploy.sh), the automated deployment tool for the Penumbra Mobile Desktop Environment on Linux phones (such as the Fairphone 4 running postmarketOS, Alpine, or Debian-based mobile distributions).
+This guide documents the architecture, options, lifecycle, and troubleshooting procedures for [`scripts/alpine-linux-arm64/deploy.sh`](file:///home/nyl/coding/Penumbra-Shell/scripts/alpine-linux-arm64/deploy.sh), the automated deployment tool for the Penumbra Mobile Desktop Environment on Linux phones (such as the Fairphone 4 running postmarketOS, Alpine, or Debian-based mobile distributions).
 
 ---
 
@@ -25,7 +25,7 @@ flowchart TD
 ## 2. Prerequisites
 
 ### Local Host Workstation
-1. **Docker**: Required when using `--build` to compile `aarch64-unknown-linux-musl` binaries using `Dockerfile.aarch64-alpine`.
+1. **Docker**: Required when using `--build` to compile `aarch64-unknown-linux-musl` binaries using `scripts/alpine-linux-arm64/Dockerfile.aarch64-alpine`.
 2. **`sshpass`**: Required for automated SSH password authentication (install via `sudo apt install sshpass` or distribution equivalent).
 3. **OpenSSH Client**: `ssh` and `scp` for communication.
 
@@ -39,7 +39,7 @@ flowchart TD
 ## 3. CLI Options & Syntax
 
 ```bash
-./scripts/deploy.sh [OPTIONS]
+./scripts/alpine-linux-arm64/deploy.sh [OPTIONS]
 ```
 
 | Flag | Long Option | Description | Default |
@@ -75,8 +75,8 @@ All parameters can be configured via environment variables for non-interactive s
 
 ### Step 1: Optional Cross-Compilation (`--build`)
 When invoked with `--build`:
-1. Executes [`scripts/build-arm64-alpine.sh`](file:///home/nyl/coding/Penumbra-Shell/scripts/build-arm64-alpine.sh).
-2. Builds the Docker builder image based on [`Dockerfile.aarch64-alpine`](file:///home/nyl/coding/Penumbra-Shell/Dockerfile.aarch64-alpine).
+1. Executes [`scripts/alpine-linux-arm64/build.sh`](file:///home/nyl/coding/Penumbra-Shell/scripts/alpine-linux-arm64/build.sh).
+2. Builds the Docker builder image based on [`Dockerfile.aarch64-alpine`](file:///home/nyl/coding/Penumbra-Shell/scripts/alpine-linux-arm64/Dockerfile.aarch64-alpine).
 3. Invokes `cargo zigbuild --target aarch64-unknown-linux-musl --release` for all workspace components, compiling `penumbra-comp` with `--features native-drm`.
 4. Outputs statically linked musl binaries to `target/cross/aarch64-unknown-linux-musl/release/`.
 
@@ -122,27 +122,27 @@ If restart is enabled (default):
 
 ### Fast Deploy (Pre-built Binaries)
 ```bash
-./scripts/deploy.sh
+./scripts/alpine-linux-arm64/deploy.sh
 ```
 
 ### Full Cross-Compile & Deploy
 ```bash
-./scripts/deploy.sh --build
+./scripts/alpine-linux-arm64/deploy.sh --build
 ```
 
 ### Inspect Phone Status & Processes
 ```bash
-./scripts/deploy.sh --status
+./scripts/alpine-linux-arm64/deploy.sh --status
 ```
 
 ### View Live Logs on Device
 ```bash
-./scripts/deploy.sh --logs
+./scripts/alpine-linux-arm64/deploy.sh --logs
 ```
 
 ### Deploy to Custom IP
 ```bash
-./scripts/deploy.sh --ip 192.168.1.150 --user mobile --password mypass
+./scripts/alpine-linux-arm64/deploy.sh --ip 192.168.1.150 --user mobile --password mypass
 ```
 
 ---
@@ -153,6 +153,6 @@ If restart is enabled (default):
 |---|---|---|
 | `Cannot connect to user@172.16.42.1` | Phone USB networking is disabled or IP differs | Enable USB tethering on phone or check `ip route`. Verify IP with `ping 172.16.42.1`. |
 | `sshpass is required for password authentication` | Tool not installed on host | Install with `sudo apt install sshpass` or `apk add sshpass`. |
-| `Missing binary: target/cross/...` | Binaries haven't been cross-compiled yet | Run `./scripts/deploy.sh --build` to cross-compile via Docker. |
+| `Missing binary: target/cross/...` | Binaries haven't been cross-compiled yet | Run `./scripts/alpine-linux-arm64/deploy.sh --build` to cross-compile via Docker. |
 | `penumbra-comp has unresolved shared libraries` | Missing system package on phone (e.g. libinput, mesa-gbm) | Check `ldd` output reported by the script and install missing `.so` on device. |
-| Black screen after restart | DRM permissions or display manager issue | Run `./scripts/deploy.sh --logs` to check session log and `journalctl -u gdm`. |
+| Black screen after restart | DRM permissions or display manager issue | Run `./scripts/alpine-linux-arm64/deploy.sh --logs` to check session log and `journalctl -u gdm`. |

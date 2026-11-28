@@ -42,7 +42,7 @@ log_error() {
 
 usage() {
     cat <<EOF
-${BOLD}Usage:${NC} scripts/deploy.sh [OPTIONS]
+${BOLD}Usage:${NC} scripts/alpine-linux-arm64/deploy.sh [OPTIONS]
 
 ${BOLD}Options:${NC}
   --build               Build ARM64 alpine binaries before deploying (via Docker).
@@ -63,10 +63,10 @@ ${BOLD}Environment Variables:${NC}
   SUDO_PASSWORD         Sudo password on device (default: 1)
 
 ${BOLD}Examples:${NC}
-  ./scripts/deploy.sh                     # Fast deploy & restart session
-  ./scripts/deploy.sh --build             # Cross-compile in Docker first, then deploy & restart
-  ./scripts/deploy.sh --status            # Check phone reachability and running processes
-  ./scripts/deploy.sh --logs              # Show penumbra session logs on phone
+  ./scripts/alpine-linux-arm64/deploy.sh                     # Fast deploy & restart session
+  ./scripts/alpine-linux-arm64/deploy.sh --build             # Cross-compile in Docker first, then deploy & restart
+  ./scripts/alpine-linux-arm64/deploy.sh --status            # Check phone reachability and running processes
+  ./scripts/alpine-linux-arm64/deploy.sh --logs              # Show penumbra session logs on phone
 EOF
 }
 
@@ -122,7 +122,8 @@ while (($# > 0)); do
     shift
 done
 
-repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+repo_root=$(cd "$script_dir/../.." && pwd)
 release_dir="$repo_root/target/cross/$TARGET/release"
 staging_dir="penumbra-deploy-$(date +%s)"
 remote="${DEVICE_USER}@${DEVICE_IP}"
@@ -143,7 +144,7 @@ fi
 # Build ARM64 alpine binaries if requested
 if [[ "$BUILD_FIRST" == true ]]; then
     log_info "Cross-compiling ARM64 Alpine release binaries via Docker..."
-    "$repo_root/scripts/build-arm64-alpine.sh"
+    "$script_dir/build.sh"
     log_success "ARM64 compilation completed"
 fi
 
@@ -197,13 +198,18 @@ required_bins=(
     penumbra-keyboard
     penumbra-greeter
     penumbra-shell
+    penumbra-desktop-shell
+    penumbra-calls
+    penumbra-messaging
+    penumbra-contacts
+    penumbra-clock
 )
 
 log_info "Validating release binaries in ${release_dir}..."
 for binary in "${required_bins[@]}"; do
     if [[ ! -f "$release_dir/$binary" ]]; then
         log_error "Missing binary: $release_dir/$binary"
-        log_error "Run './scripts/deploy.sh --build' to compile the binaries first."
+        log_error "Run './scripts/alpine-linux-arm64/deploy.sh --build' to compile the binaries first."
         exit 1
     fi
 done
@@ -219,7 +225,7 @@ log_info "Transferring release binaries to phone..."
 log_success "Binaries transferred."
 
 # Copy session scripts and desktop definitions
-log_info "Transferring session scripts and desktop definitions..."
+log_info "Transferring session scripts, desktop definitions, and icons..."
 "${scp_cmd[@]}" \
     "$repo_root/scripts/penumbra-session" \
     "$repo_root/scripts/penumbra-nested-session" \
@@ -227,6 +233,15 @@ log_info "Transferring session scripts and desktop definitions..."
     "$repo_root/data/penumbra.desktop" \
     "$repo_root/data/penumbra-settings.desktop" \
     "$repo_root/data/penumbra-keyboard.desktop" \
+    "$repo_root/data/penumbra-calls.desktop" \
+    "$repo_root/data/penumbra-messaging.desktop" \
+    "$repo_root/data/penumbra-contacts.desktop" \
+    "$repo_root/data/penumbra-clock.desktop" \
+    "$repo_root/data/penumbra-settings.svg" \
+    "$repo_root/data/penumbra-calls.svg" \
+    "$repo_root/data/penumbra-messaging.svg" \
+    "$repo_root/data/penumbra-contacts.svg" \
+    "$repo_root/data/penumbra-clock.svg" \
     "$remote:$staging_dir/"
 
 # Copy assets
@@ -253,21 +268,30 @@ install -m 0755 "$STAGING_DIR"/penumbra-session /usr/local/bin/penumbra-session
 install -m 0755 "$STAGING_DIR"/penumbra-nested-session /usr/local/bin/penumbra-nested-session
 install -m 0755 "$STAGING_DIR"/penumbra-native-session /usr/local/bin/penumbra-native-session
 
-# 3. Install desktop entries
+# 3. Install desktop entries and icons
 install -m 0644 "$STAGING_DIR"/penumbra.desktop /usr/share/wayland-sessions/penumbra.desktop
-install -m 0644 "$STAGING_DIR"/penumbra-settings.desktop /usr/share/applications/penumbra-settings.desktop
-install -m 0644 "$STAGING_DIR"/penumbra-keyboard.desktop /usr/share/applications/penumbra-keyboard.desktop
+install -m 0644 "$STAGING_DIR"/penumbra-settings.desktop "$STAGING_DIR"/penumbra-keyboard.desktop "$STAGING_DIR"/penumbra-calls.desktop "$STAGING_DIR"/penumbra-messaging.desktop "$STAGING_DIR"/penumbra-contacts.desktop "$STAGING_DIR"/penumbra-clock.desktop /usr/share/applications/
+install -d /usr/share/icons/hicolor/scalable/apps
+install -m 0644 "$STAGING_DIR"/penumbra-settings.svg "$STAGING_DIR"/penumbra-calls.svg "$STAGING_DIR"/penumbra-messaging.svg "$STAGING_DIR"/penumbra-contacts.svg "$STAGING_DIR"/penumbra-clock.svg /usr/share/icons/hicolor/scalable/apps/
+gtk-update-icon-cache -f -t /usr/share/icons/hicolor 2>/dev/null || true
+pkill -x gnome-calls 2>/dev/null || true
 
-# 4. Install assets
+# 4. Install assets and sounds
 cp -a "$STAGING_DIR"/assets/. /usr/share/penumbra/assets/
+if [ -d "$STAGING_DIR/assets/sounds/penumbra" ]; then
+    install -d /usr/share/sounds/penumbra
+    cp -a "$STAGING_DIR"/assets/sounds/penumbra/. /usr/share/sounds/penumbra/
+fi
 
-# 5. Ensure backlight and input permissions
+# 5. Ensure backlight, torch/flash, and input permissions
 mkdir -p /etc/udev/rules.d
 cat > /etc/udev/rules.d/90-backlight.rules <<'\''UDEV_BACKLIGHT'\''
 ACTION=="add", SUBSYSTEM=="backlight", RUN+="/bin/chgrp video /sys/class/backlight/%k/brightness", RUN+="/bin/chmod 0664 /sys/class/backlight/%k/brightness"
+ACTION=="add", SUBSYSTEM=="leds", KERNEL=="*flash*|*torch*", RUN+="/bin/chgrp video /sys/class/leds/%k/brightness", RUN+="/bin/chmod 0664 /sys/class/leds/%k/brightness"
 UDEV_BACKLIGHT
 udevadm control --reload-rules 2>/dev/null || true
 udevadm trigger --subsystem-match=backlight 2>/dev/null || true
+udevadm trigger --subsystem-match=leds 2>/dev/null || true
 chgrp video /sys/class/backlight/*/brightness 2>/dev/null || true
 chmod 0664 /sys/class/backlight/*/brightness 2>/dev/null || true
 
@@ -345,7 +369,7 @@ if [[ "$RESTART_SESSION" == true ]]; then
         log_success "Penumbra compositor is running: $active_comp"
     else
         log_warn "penumbra-comp not immediately found. It may be starting up or GDM is re-authenticating."
-        log_info "Check session status with './scripts/deploy.sh --status' or './scripts/deploy.sh --logs'."
+        log_info "Check session status with './scripts/alpine-linux-arm64/deploy.sh --status' or './scripts/alpine-linux-arm64/deploy.sh --logs'."
     fi
 fi
 
