@@ -9,7 +9,7 @@ use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
 
 use chrono::Local;
-use slint::{ComponentHandle, ModelRc, Timer, TimerMode, VecModel};
+use slint::{ComponentHandle, Model, ModelRc, Timer, TimerMode, VecModel};
 use tracing::{info, warn, Level};
 use tracing_subscriber::FmtSubscriber;
 
@@ -18,7 +18,7 @@ use penumbra_gestures::Spring;
 use penumbra_services::MonetPalette;
 use penumbra_shell::apply_monet_palette;
 use penumbra_shell::apps::{discover_installed_apps, find_single_app, launch_app, InstalledApp};
-use penumbra_shell::config::{load_layout_config, save_layout_config};
+use penumbra_shell::config::{load_layout_config, save_layout_config, ShellLayoutConfig};
 use penumbra_shell::ipc::{read_windows, send_command, PhoneMode, ShellState};
 use penumbra_shell::wallpaper::{read_file_browser_entries, scan_wallpaper_paths_from_folders};
 
@@ -415,6 +415,129 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     update_layout_models();
 
+    let last_preview_key: Rc<RefCell<Option<(i32, i32, i32, bool, bool)>>> = Rc::new(RefCell::new(None));
+    let reflow_engaged_cell: Rc<RefCell<Option<(i32, i32, i32)>>> = Rc::new(RefCell::new(None));
+
+    let restore_homescreen_positions = {
+        let ui_weak = ui_weak.clone();
+        let layout_config = Rc::clone(&layout_config);
+        let last_preview_key = Rc::clone(&last_preview_key);
+        let reflow_engaged_cell = Rc::clone(&reflow_engaged_cell);
+        Rc::new(move || {
+            *last_preview_key.borrow_mut() = None;
+            *reflow_engaged_cell.borrow_mut() = None;
+            if let Some(ui) = ui_weak.upgrade() {
+                ui.set_drag_merge_active(false);
+                let cfg = layout_config.borrow();
+                let items_rc = ui.get_homescreen_items();
+                if let Some(vec_model) = items_rc.as_any().downcast_ref::<VecModel<HomescreenItem>>() {
+                    for i in 0..vec_model.row_count() {
+                        if let Some(mut item) = vec_model.row_data(i) {
+                            let id_str = item.id.as_str();
+                            let orig = if item.is_folder {
+                                cfg.folders.iter().find(|f| f.id == id_str).map(|f| (f.x, f.y))
+                            } else {
+                                cfg.homescreen_apps.iter().find(|a| a.id == id_str).map(|a| (a.x, a.y))
+                            };
+                            if let Some((ox, oy)) = orig {
+                                if item.x != ox || item.y != oy {
+                                    item.x = ox;
+                                    item.y = oy;
+                                    vec_model.set_row_data(i, item);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        })
+    };
+
+    let apply_drag_preview = {
+        let ui_weak = ui_weak.clone();
+        let layout_config = Rc::clone(&layout_config);
+        let last_preview_key = Rc::clone(&last_preview_key);
+        let reflow_engaged_cell = Rc::clone(&reflow_engaged_cell);
+        let restore = Rc::clone(&restore_homescreen_positions);
+        Rc::new(move |dragged_id: &str, page: i32, sx: f32, sy: f32, allow_reflow: bool| {
+            if sy >= 760.0 || (page == 0 && sy < 145.0) {
+                restore();
+                return;
+            }
+            let (col, row, is_merge_zone) = ShellLayoutConfig::cell_from_coords(page, sx, sy);
+            let cfg = layout_config.borrow();
+            let occupied_by_other = cfg
+                .homescreen_apps
+                .iter()
+                .any(|a| a.page == page && a.x == col && a.y == row && a.id != dragged_id)
+                || cfg
+                    .folders
+                    .iter()
+                    .any(|f| f.page == page && f.x == col && f.y == row && f.id != dragged_id);
+            let effective_merge = occupied_by_other && is_merge_zone;
+            let should_reflow = occupied_by_other
+                && !effective_merge
+                && (allow_reflow || *reflow_engaged_cell.borrow() == Some((page, col, row)));
+            if should_reflow {
+                *reflow_engaged_cell.borrow_mut() = Some((page, col, row));
+            } else {
+                *reflow_engaged_cell.borrow_mut() = None;
+            }
+            let key = (page, col, row, effective_merge, should_reflow);
+            if *last_preview_key.borrow() == Some(key) {
+                return;
+            }
+            *last_preview_key.borrow_mut() = Some(key);
+
+            if let Some(ui) = ui_weak.upgrade() {
+                ui.set_drag_merge_active(effective_merge);
+                let reflow = if should_reflow {
+                    Some(cfg.compute_reflow_positions(dragged_id, page, col, row))
+                } else {
+                    None
+                };
+                let items_rc = ui.get_homescreen_items();
+                if let Some(vec_model) = items_rc.as_any().downcast_ref::<VecModel<HomescreenItem>>() {
+                    for i in 0..vec_model.row_count() {
+                        if let Some(mut item) = vec_model.row_data(i) {
+                            if item.page != page || item.id.as_str() == dragged_id {
+                                continue;
+                            }
+                            let id_str = item.id.as_str();
+                            let target = if let Some(ref map) = reflow {
+                                map.get(id_str).copied()
+                            } else if item.is_folder {
+                                cfg.folders.iter().find(|f| f.id == id_str).map(|f| (f.x, f.y))
+                            } else {
+                                cfg.homescreen_apps.iter().find(|a| a.id == id_str).map(|a| (a.x, a.y))
+                            };
+                            if let Some((nx, ny)) = target {
+                                if item.x != nx || item.y != ny {
+                                    item.x = nx;
+                                    item.y = ny;
+                                    vec_model.set_row_data(i, item);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        })
+    };
+
+    {
+        let apply = Rc::clone(&apply_drag_preview);
+        ui.on_drag_preview_updated(move |id, page, sx, sy, allow_reflow| {
+            apply(id.as_str(), page, sx, sy, allow_reflow);
+        });
+    }
+    {
+        let restore = Rc::clone(&restore_homescreen_positions);
+        ui.on_drag_preview_cleared(move || {
+            restore();
+        });
+    }
+
     // Wallpaper Refresh Helper
     let refresh_wallpapers = {
         let ui_weak = ui_weak.clone();
@@ -537,13 +660,46 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     {
         let layout_config = Rc::clone(&layout_config);
         let update_ui = update_layout_models.clone();
+        ui.on_app_reordered_in_dock(move |app_id_slint, sx| {
+            let app_id = app_id_slint.as_str().to_string();
+            let mut cfg = layout_config.borrow_mut();
+            let n = cfg.dock_apps.len();
+            if n > 1 {
+                if let Some(old_idx) = cfg.dock_apps.iter().position(|id| id == &app_id) {
+                    let slot_w = 356.0 / (n as f32);
+                    let target_idx = (((sx - 28.0) / slot_w).floor() as isize)
+                        .clamp(0, (n as isize) - 1) as usize;
+                    if old_idx != target_idx {
+                        let item = cfg.dock_apps.remove(old_idx);
+                        cfg.dock_apps.insert(target_idx, item);
+                        cfg.sanitize();
+                        save_layout_config(&cfg);
+                    }
+                }
+            }
+            drop(cfg);
+            update_ui();
+        });
+    }
+
+    {
+        let layout_config = Rc::clone(&layout_config);
+        let update_ui = update_layout_models.clone();
+        let last_preview_key = Rc::clone(&last_preview_key);
+        let reflow_engaged_cell = Rc::clone(&reflow_engaged_cell);
+        let ui_weak = ui_weak.clone();
         ui.on_app_dropped_on_homescreen(move |app_id_slint, page, sx, sy| {
+            *last_preview_key.borrow_mut() = None;
+            let was_reflow_engaged = reflow_engaged_cell.borrow_mut().take();
+            if let Some(ui) = ui_weak.upgrade() {
+                ui.set_drag_merge_active(false);
+            }
             let app_id = app_id_slint.as_str().to_string();
             let mut cfg = layout_config.borrow_mut();
 
-            let min_row = if page == 0 { 1 } else { 0 };
-            let col = (((sx - 16.0) / 95.0).round() as i32).clamp(0, 3);
-            let row = (((sy - 52.0) / 99.0).round() as i32).clamp(min_row, 6);
+            let (col, row, is_merge_zone) = ShellLayoutConfig::cell_from_coords(page, sx, sy);
+            // If dragged from the dock onto the homescreen, move it out of the dock.
+            cfg.dock_apps.retain(|d| d != &app_id);
 
             let existing_folder = cfg
                 .folders
@@ -559,11 +715,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
             if is_folder {
                 info!(
-                    "Moving folder '{}' to page={}, cell=({}, {})",
-                    app_id, page, col, row
+                    "Moving folder '{}' to page={}, cell=({}, {}), merge={}",
+                    app_id, page, col, row, is_merge_zone
                 );
                 if let Some(target_folder) = existing_folder {
-                    if target_folder.id != app_id {
+                    if target_folder.id != app_id && is_merge_zone {
                         // Merging into another folder: transfer app_ids and remove dragged folder
                         let source_apps = cfg
                             .folders
@@ -581,16 +737,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         }
                         cfg.folders.retain(|f| f.id != app_id);
                     } else {
+                        cfg.make_room_at(&app_id, page, col, row);
                         cfg.place_or_move_folder(&app_id, page, col, row);
                     }
                 } else if let Some(target_app) = existing_app {
-                    // Dropped folder onto an existing app: merge app into folder and place folder
-                    if let Some(f) = cfg.folders.iter_mut().find(|f| f.id == app_id) {
-                        if !f.app_ids.contains(&target_app.id) {
-                            f.app_ids.push(target_app.id.clone());
+                    if is_merge_zone {
+                        // Dropped folder onto an existing app center: merge app into folder
+                        if let Some(f) = cfg.folders.iter_mut().find(|f| f.id == app_id) {
+                            if !f.app_ids.contains(&target_app.id) {
+                                f.app_ids.push(target_app.id.clone());
+                            }
                         }
+                        cfg.homescreen_apps.retain(|e| e.id != target_app.id);
+                    } else {
+                        cfg.make_room_at(&app_id, page, col, row);
                     }
-                    cfg.homescreen_apps.retain(|e| e.id != target_app.id);
                     cfg.place_or_move_folder(&app_id, page, col, row);
                 } else {
                     // Empty space: simply move the folder!
@@ -598,17 +759,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
             } else {
                 // Dragged item is an application
+                let reflow_here = was_reflow_engaged == Some((page, col, row));
                 if let Some(folder) = existing_folder {
-                    info!("Adding app '{}' to folder '{}'", app_id, folder.id);
-                    cfg.add_to_folder(&folder.id, &app_id);
+                    if !reflow_here && is_merge_zone && folder.id != app_id {
+                        info!("Adding app '{}' to folder '{}'", app_id, folder.id);
+                        cfg.add_to_folder(&folder.id, &app_id);
+                    } else {
+                        cfg.make_room_at(&app_id, page, col, row);
+                        cfg.place_or_move_app(&app_id, page, col, row);
+                    }
                 } else if let Some(target_app) = existing_app {
-                    if target_app.id != app_id {
+                    if !reflow_here && is_merge_zone && target_app.id != app_id {
                         info!(
                             "Merging apps '{}' and '{}' into new folder",
                             target_app.id, app_id
                         );
                         cfg.merge_into_folder(&target_app.id, &app_id, page, col, row);
                     } else {
+                        cfg.make_room_at(&app_id, page, col, row);
                         cfg.place_or_move_app(&app_id, page, col, row);
                     }
                 } else {
@@ -1398,10 +1566,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     {
         let ui_weak = ui_weak.clone();
+        let apply = Rc::clone(&apply_drag_preview);
         app_drawer.on_drag_moved(move |sx, sy| {
             if let Some(ui) = ui_weak.upgrade() {
                 ui.set_drag_x(sx);
                 ui.set_drag_y(sy);
+                let page = ui.get_current_page();
+                let id = ui.get_dragging_app_item().id;
+                apply(id.as_str(), page, sx, sy, false);
             }
         });
     }
@@ -1439,6 +1611,36 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     ui.invoke_app_dropped_on_homescreen(id, page, sx, clamped_sy);
                 }
             }
+        });
+    }
+
+    {
+        let ui_weak = ui_weak.clone();
+        let app_drawer_weak = app_drawer_weak.clone();
+        let drawer_spring_timer = Rc::clone(&drawer_spring_timer);
+        let drawer_spring = Rc::clone(&drawer_spring);
+        let drawer_progress_path = drawer_progress_path.clone();
+        let restore = Rc::clone(&restore_homescreen_positions);
+        app_drawer.on_cancel_drag(move || {
+            drawer_spring_timer.borrow().stop();
+            let _ = std::fs::write(&drawer_progress_path, "0.0");
+            {
+                let mut sp = drawer_spring.borrow_mut();
+                sp.position = 0.0;
+                sp.target = 0.0;
+                sp.velocity = 0.0;
+            }
+            if let Some(drawer) = app_drawer_weak.upgrade() {
+                drawer.set_is_dragging_app(false);
+                drawer.set_drawer_progress(0.0);
+            }
+            layer_shell_slint::sync_input_region("penumbra-app-drawer", lw, lh, 0, false);
+            if let Some(ui) = ui_weak.upgrade() {
+                ui.set_is_dragging_app(false);
+                ui.set_active_mode(0);
+                ui.set_drawer_progress(0.0);
+            }
+            restore();
         });
     }
 

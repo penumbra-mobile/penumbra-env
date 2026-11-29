@@ -33,7 +33,7 @@ export component DrawerAppTile inherits Rectangle {
     height: 104px;
 
     lp-timer := Timer {
-        interval: 400ms;
+        interval: 350ms;
         running: false;
         triggered => {
             self.running = false;
@@ -160,7 +160,7 @@ export component DrawerAppTile inherits Rectangle {
                 } else if (root.is-down) {
                     let abs-dy = Math.abs(total-dy);
                     let abs-dx = Math.abs(total-dx);
-                    if (abs-dy > 8.0 || abs-dx > 8.0) {
+                    if (abs-dy > 14.0 || abs-dx > 14.0) {
                         lp-timer.running = false;
                         if (abs-dy > abs-dx * 0.8) {
                             if (root.started-at-top && total-dy > 0.0) {
@@ -205,6 +205,7 @@ export component DrawerAppTile inherits Rectangle {
 export component AppDrawer inherits Rectangle {
     in property <[AppItem]> installed-apps: [];
     in property <bool> is-open: false;
+    in property <bool> is-dragging-app: false;
     in property <float> drawer-progress: 1.0;
     in-out property <string> search-query: "";
 
@@ -292,7 +293,15 @@ export component AppDrawer inherits Rectangle {
     }
 
     changed drawer-progress => {
-        if (self.drawer-progress < 0.05) {
+        if (self.drawer-progress < 0.05 && !root.is-dragging-app) {
+            root.scroll-y = 0px;
+            root.scroll-velocity = 0.0;
+            scroll-timer.running = false;
+        }
+    }
+
+    changed is-dragging-app => {
+        if (!self.is-dragging-app && self.drawer-progress < 0.05) {
             root.scroll-y = 0px;
             root.scroll-velocity = 0.0;
             scroll-timer.running = false;
@@ -586,7 +595,7 @@ export component AppDrawer inherits Rectangle {
                             } else {
                                 let abs-dy = Math.abs(total-dy);
                                 let abs-dx = Math.abs(total-dx);
-                                if (abs-dy > 8.0 || abs-dx > 8.0) {
+                                if (abs-dy > 14.0 || abs-dx > 14.0) {
                                     if (abs-dy > abs-dx * 0.8) {
                                         if (self.started-at-top && total-dy > 0.0) {
                                             self.is-drawer-grabbing = true;
@@ -658,13 +667,13 @@ export component AppDrawer inherits Rectangle {
                         root.stop-kinetic-scroll();
                     }
                     drag-started(id, item, sx, sy) => {
-                        root.start-drag(id, item, sx, 124px + root.scroll-y + Math.floor(idx / 4) * 116px + sy);
+                        root.start-drag(id, item, sx, 166px + root.scroll-y + Math.floor(idx / 4) * 116px + sy);
                     }
                     drag-moved(sx, sy) => {
-                        root.drag-moved(sx, 124px + root.scroll-y + Math.floor(idx / 4) * 116px + sy);
+                        root.drag-moved(sx, 166px + root.scroll-y + Math.floor(idx / 4) * 116px + sy);
                     }
                     drag-ended(id, sx, sy) => {
-                        root.drag-ended(id, sx, 124px + root.scroll-y + Math.floor(idx / 4) * 116px + sy);
+                        root.drag-ended(id, sx, 166px + root.scroll-y + Math.floor(idx / 4) * 116px + sy);
                     }
                 }
             }

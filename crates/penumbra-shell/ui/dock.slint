@@ -6,10 +6,15 @@ export component BottomDock inherits Rectangle {
     in property <[AppItem]> dock-apps: [];
     in property <bool> is-editing: false;
     in property <bool> reject-drop: false; // Triggered when trying to drop into full dock
+    in property <bool> is-dragging-app: false;
+    in property <string> dragging-app-id: "";
 
     callback app-clicked(string);
     callback app-removed(string);
     callback request-edit-mode();
+    callback drag-started(string, AppItem, length, length);
+    callback drag-moved(length, length);
+    callback drag-ended(string, length, length);
 
     width: 380px;
     height: 76px;
@@ -89,6 +94,9 @@ export component BottomDock inherits Rectangle {
             app: app;
             is-editing: root.is-editing;
             show-label: false;
+            base-x: 16px + self.x;
+            base-y: 780px + self.y;
+            opacity: (root.is-dragging-app && root.dragging-app-id == app.id) ? 0.0 : 1.0;
             clicked => {
                 root.app-clicked(app.id);
             }
@@ -97,6 +105,15 @@ export component BottomDock inherits Rectangle {
             }
             long-pressed => {
                 root.request-edit-mode();
+            }
+            drag-started(id, sx, sy) => {
+                root.drag-started(id, app, sx, sy);
+            }
+            drag-moved(sx, sy) => {
+                root.drag-moved(sx, sy);
+            }
+            drag-ended(id, sx, sy) => {
+                root.drag-ended(id, sx, sy);
             }
         }
     }

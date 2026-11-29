@@ -26,6 +26,7 @@ export component AppDrawerWindow inherits Window {
     callback start-drag(string, AppItem, length, length);
     callback drag-moved(length, length);
     callback drag-ended(string, length, length);
+    callback cancel-drag();
 
     drawer-container := Rectangle {
         x: 0px;
@@ -33,13 +34,13 @@ export component AppDrawerWindow inherits Window {
         width: parent.width;
         height: parent.height - 42px;
         opacity: root.is-dragging-app ? 0.0 : 1.0;
-        visible: !root.is-dragging-app;
         clip: true;
 
         AppDrawer {
             drawer-progress: root.drawer-progress;
             installed-apps: root.installed-apps;
             is-open: root.drawer-progress > 0.1;
+            is-dragging-app: root.is-dragging-app;
             search-query <=> root.search-query;
 
             search-query-changed(q) => {
@@ -74,6 +75,18 @@ export component AppDrawerWindow inherits Window {
             }
             drag-ended(id, sx, sy) => {
                 root.drag-ended(id, sx, sy);
+            }
+        }
+    }
+
+    if root.is-dragging-app: TouchArea {
+        property <bool> stuck-tap: false;
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down) {
+                self.stuck-tap = true;
+            } else if (self.stuck-tap && (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel)) {
+                self.stuck-tap = false;
+                root.cancel-drag();
             }
         }
     }

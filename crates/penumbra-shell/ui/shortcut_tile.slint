@@ -28,22 +28,6 @@ export component ShortcutTile inherits Rectangle {
     height: root.show-label ? 104px : 64px;
     background: transparent;
 
-    // iOS Jiggle animation continuous offset
-    property <int> jiggle-step: 0;
-    property <length> jiggle-x: !root.is-editing ? 0px : (root.jiggle-step == 0 ? 1.5px : -1.5px);
-    property <length> jiggle-y: !root.is-editing ? 0px : (root.jiggle-step == 0 ? -1px : 1px);
-
-    animate jiggle-x { duration: 90ms; easing: ease-in-out; }
-    animate jiggle-y { duration: 90ms; easing: ease-in-out; }
-
-    jiggle-timer := Timer {
-        interval: 110ms;
-        running: root.is-editing;
-        triggered => {
-            root.jiggle-step = root.jiggle-step == 0 ? 1 : 0;
-        }
-    }
-
     // Long press detector state (> 400ms)
     property <float> touch-start-x: 0.0;
     property <float> touch-start-y: 0.0;
@@ -68,8 +52,6 @@ export component ShortcutTile inherits Rectangle {
     container := Rectangle {
         width: 100%;
         height: 100%;
-        x: root.jiggle-x;
-        y: root.jiggle-y;
 
         VerticalLayout {
             alignment: center;
@@ -294,8 +276,8 @@ export component ShortcutTile inherits Rectangle {
     // Delete badge in top-right corner during edit mode (44x44px hit target)
     // Declared AFTER tile-ta so it takes event priority over the tile TouchArea
     if root.is-editing: delete-badge := Rectangle {
-        x: 48px + root.jiggle-x;
-        y: (root.show-label ? -8px : -11px) + root.jiggle-y;
+        x: 48px;
+        y: root.show-label ? -8px : -11px;
         width: 44px;
         height: 44px;
         background: transparent;

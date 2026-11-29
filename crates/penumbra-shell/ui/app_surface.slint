@@ -24,6 +24,7 @@ export component AppSurface inherits Rectangle {
 
     // Drag-and-drop state
     in-out property <bool> is-dragging-app: false;
+    in-out property <bool> drag-merge-active: false;
     in-out property <bool> dragging-is-folder: false;
     in-out property <AppItem> dragging-app-item;
     in-out property <length> drag-x: 0px;
@@ -46,6 +47,10 @@ export component AppSurface inherits Rectangle {
     // Edge Dwell Timer state for creating/turning pages while dragging
     property <int> dwell-direction: 0; // 1: right, -1: left, 0: none
     property <int> dwell-ticks: 0;
+    property <int> reflow-dwell-col: -1;
+    property <int> reflow-dwell-row: -1;
+    property <int> reflow-dwell-page: -1;
+    property <int> reflow-dwell-ticks: 0;
 
     // Overview running tasks and carousel index
     in property <[AppCardData]> running-tasks: [];
@@ -63,8 +68,11 @@ export component AppSurface inherits Rectangle {
     callback app-removed-from-dock(string);
     callback app-removed-from-homescreen(string);
     callback app-pinned-to-dock(string);
+    callback app-reordered-in-dock(string, length);
     callback app-pinned-to-homescreen(string);
     callback app-dropped-on-homescreen(string, int, length, length); // id, page, sx, sy
+    callback drag-preview-updated(string, int, length, length, bool); // id, page, sx, sy, allow_reflow
+    callback drag-preview-cleared();
     callback folder-renamed(string, string); // folder_id, new_name
     callback folder-item-removed(string, string); // folder_id, app_id
     callback folder-apps-reordered(string, int, int); // folder_id, from_idx, to_idx
@@ -187,6 +195,7 @@ export component AppSurface inherits Rectangle {
                             if (root.current-page >= root.num-pages) {
                                 root.num-pages = root.current-page + 1;
                             }
+                            root.drag-preview-updated(root.dragging-app-item.id, root.current-page, root.drag-x, root.drag-y, false);
                         }
                     }
                 } else {
@@ -200,6 +209,7 @@ export component AppSurface inherits Rectangle {
                         root.dwell-ticks = 0;
                         root.current-page -= 1;
                         root.page-scroll = root.current-page;
+                        root.drag-preview-updated(root.dragging-app-item.id, root.current-page, root.drag-x, root.drag-y, false);
                     }
                 } else {
                     root.dwell-direction = -1;
@@ -208,6 +218,30 @@ export component AppSurface inherits Rectangle {
             } else {
                 root.dwell-direction = 0;
                 root.dwell-ticks = 0;
+            }
+        }
+    }
+
+    // Android-style 250ms hold timer before pushing adjacent apps aside so fast drags over icons create folders cleanly
+    reflow-dwell-timer := Timer {
+        interval: 50ms;
+        running: root.is-dragging-app && !root.is-folder-open && root.drag-y < 760px;
+        triggered => {
+            let cur-col = Math.clamp(Math.floor(((root.drag-x / 1px) - 16.0) / 95.0), 0, 3);
+            let min-r = root.current-page == 0 ? 1 : 0;
+            let cur-row = Math.clamp(Math.floor(((root.drag-y / 1px) - 52.0) / 99.0), min-r, 6);
+            if (cur-col != root.reflow-dwell-col || cur-row != root.reflow-dwell-row || root.current-page != root.reflow-dwell-page) {
+                root.reflow-dwell-col = cur-col;
+                root.reflow-dwell-row = cur-row;
+                root.reflow-dwell-page = root.current-page;
+                root.reflow-dwell-ticks = 0;
+            } else if (root.drag-merge-active) {
+                root.reflow-dwell-ticks = 0;
+            } else if (root.reflow-dwell-ticks < 5) {
+                root.reflow-dwell-ticks += 1;
+                if (root.reflow-dwell-ticks == 5) {
+                    root.drag-preview-updated(root.dragging-app-item.id, root.current-page, root.drag-x, root.drag-y, true);
+                }
             }
         }
     }
@@ -401,13 +435,13 @@ export component AppSurface inherits Rectangle {
 
         // Drop Snap Target Preview Box on Homescreen Grid
         if root.is-dragging-app && !root.is-folder-open && root.drag-y < 760px: Rectangle {
-            property <int> snap-col: Math.clamp(Math.round(((root.drag-x / 1px) - 16.0) / 95.0), 0, 3);
-            property <int> raw-row: Math.round(((root.drag-y / 1px) - 52.0) / 99.0);
+            property <int> snap-col: Math.clamp(Math.floor(((root.drag-x / 1px) - 16.0) / 95.0), 0, 3);
+            property <int> raw-row: Math.floor(((root.drag-y / 1px) - 52.0) / 99.0);
             property <int> min-row: root.current-page == 0 ? 1 : 0;
             property <int> snap-row: Math.clamp(self.raw-row, self.min-row, 6);
             property <bool> is-over-clock: root.current-page == 0 && (root.drag-y / 1px) < 145.0;
 
-            visible: !self.is-over-clock;
+            visible: !self.is-over-clock && !root.drag-merge-active;
             x: 16px + (self.snap-col * 95px) + (95px - 64px) / 2;
             y: 52px + (self.snap-row * 99px);
             width: 64px;
@@ -416,6 +450,7 @@ export component AppSurface inherits Rectangle {
             background: Theme.primary.with-alpha(0.14);
             border-width: 2px;
             border-color: Theme.primary;
+            animate x, y { duration: 120ms; easing: cubic-bezier(0.2, 0.0, 0.0, 1.0); }
         }
 
         // Drop Snap Target Preview Box on Bottom Dock
@@ -433,7 +468,7 @@ export component AppSurface inherits Rectangle {
         // Dynamic Grid Shortcuts with Continuous Multi-Page Sliding Animation
         for item[idx] in root.homescreen-items: Rectangle {
             property <float> page-diff: (item.page * 1.0) - root.page-scroll;
-            property <bool> is-drag-hovered: root.is-dragging-app && !root.is-folder-open && root.dragging-app-item.id != item.id && item.page == root.current-page && Math.abs(root.drag-x - (self.x + 41px)) < 42px && Math.abs(root.drag-y - (self.y + 44px)) < 44px;
+            property <bool> is-drag-hovered: root.is-dragging-app && !root.is-folder-open && root.dragging-app-item.id != item.id && item.page == root.current-page && Math.abs(root.drag-x - (self.x + 41px)) < 30px && Math.abs(root.drag-y - (self.y + 34px)) < 32px;
             // Render when within visible viewport or adjacent transitioning range
             visible: Math.abs(self.page-diff) < 1.25;
             opacity: (root.is-dragging-app && root.dragging-app-item.id == item.id) ? 0.0 : 1.0;
@@ -442,6 +477,8 @@ export component AppSurface inherits Rectangle {
             y: 52px + (item.y * 99px);
             width: 82px;
             height: 104px;
+            animate x { duration: root.is-dragging-pages ? 0ms : 220ms; easing: cubic-bezier(0.2, 0.0, 0.0, 1.0); }
+            animate y { duration: root.is-dragging-pages ? 0ms : 220ms; easing: cubic-bezier(0.2, 0.0, 0.0, 1.0); }
 
             if self.is-drag-hovered: Rectangle {
                 x: (parent.width - 64px) / 2;
@@ -508,13 +545,18 @@ export component AppSurface inherits Rectangle {
                     };
                     root.drag-x = sx;
                     root.drag-y = sy;
+                    root.reflow-dwell-ticks = 0;
+                    root.drag-preview-updated(item.id, root.current-page, sx, sy, false);
                 }
                 drag-moved(sx, sy) => {
                     root.drag-x = sx;
                     root.drag-y = sy;
+                    root.drag-preview-updated(root.dragging-app-item.id, root.current-page, sx, sy, false);
                 }
                 drag-ended(id, sx, sy) => {
                     root.is-dragging-app = false;
+                    root.drag-merge-active = false;
+                    root.dragging-is-folder = false;
                     root.dwell-direction = 0;
                     root.dwell-ticks = 0;
                     let drop-y = sy / 1px;
@@ -614,6 +656,8 @@ export component AppSurface inherits Rectangle {
             dock-apps: root.dock-apps;
             is-editing: root.is-editing;
             reject-drop: root.reject-dock-drop;
+            is-dragging-app: root.is-dragging-app;
+            dragging-app-id: root.dragging-app-item.id;
             app-clicked(id) => {
                 root.app-clicked(id);
             }
@@ -622,6 +666,38 @@ export component AppSurface inherits Rectangle {
             }
             request-edit-mode => {
                 root.is-editing = true;
+            }
+            drag-started(id, item, sx, sy) => {
+                root.is-dragging-app = true;
+                root.dragging-is-folder = false;
+                root.dwell-direction = 0;
+                root.dwell-ticks = 0;
+                root.reflow-dwell-ticks = 0;
+                root.dragging-app-item = item;
+                root.drag-x = sx;
+                root.drag-y = sy;
+                root.drag-preview-updated(id, root.current-page, sx, sy, false);
+            }
+            drag-moved(sx, sy) => {
+                root.drag-x = sx;
+                root.drag-y = sy;
+                root.drag-preview-updated(root.dragging-app-item.id, root.current-page, sx, sy, false);
+            }
+            drag-ended(id, sx, sy) => {
+                root.is-dragging-app = false;
+                root.drag-merge-active = false;
+                root.dragging-is-folder = false;
+                root.dwell-direction = 0;
+                root.dwell-ticks = 0;
+                root.reflow-dwell-ticks = 0;
+                if (sy / 1px >= 760.0) {
+                    root.drag-preview-cleared();
+                    root.app-reordered-in-dock(id, sx);
+                } else if (root.current-page == 0 && sy / 1px < 145.0) {
+                    root.app-dropped-on-homescreen(id, root.current-page, sx, 151px);
+                } else {
+                    root.app-dropped-on-homescreen(id, root.current-page, sx, sy);
+                }
             }
         }
     }
@@ -773,9 +849,13 @@ export component AppSurface inherits Rectangle {
                                                 root.is-folder-open = false;
                                             }
                                         }
+                                        if (!root.is-folder-open) {
+                                            root.drag-preview-updated(root.dragging-app-item.id, root.current-page, sx, sy, false);
+                                        }
                                     }
                                     drag-ended(id, sx, sy) => {
                                         root.is-dragging-app = false;
+                                        root.drag-merge-active = false;
                                         if (!root.is-folder-open) {
                                             // Dropped outside folder onto homescreen or dock!
                                             let drop-y = sy / 1px;
@@ -817,6 +897,26 @@ export component AppSurface inherits Rectangle {
         width: parent.width;
         height: parent.height;
         z: 1000;
+
+        // Recovery TouchArea: only activates on a new tap if drag state was left stuck.
+        TouchArea {
+            property <bool> stuck-tap: false;
+            pointer-event(event) => {
+                if (event.kind == PointerEventKind.down) {
+                    self.stuck-tap = true;
+                } else if (self.stuck-tap && (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel)) {
+                    self.stuck-tap = false;
+                    root.is-dragging-app = false;
+                    root.drag-merge-active = false;
+                    root.dragging-is-folder = false;
+                    root.dwell-direction = 0;
+                    root.dwell-ticks = 0;
+                    root.dragging-from-folder-id = "";
+                    root.dragging-from-folder-idx = -1;
+                    root.drag-preview-cleared();
+                }
+            }
+        }
 
         // Floating App/Folder Icon under pointer
         Rectangle {

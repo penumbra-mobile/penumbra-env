@@ -30,6 +30,7 @@ export component HomescreenWindow inherits Window {
     in-out property <bool> is-editing: false;
     in property <bool> reject-dock-drop: false;
     in-out property <bool> is-dragging-app: false;
+    in-out property <bool> drag-merge-active: false;
     in-out property <AppItem> dragging-app-item;
     in-out property <length> drag-x: 0px;
     in-out property <length> drag-y: 0px;
@@ -66,8 +67,11 @@ export component HomescreenWindow inherits Window {
     callback app-removed-from-dock(string);
     callback app-removed-from-homescreen(string);
     callback app-pinned-to-dock(string);
+    callback app-reordered-in-dock(string, length);
     callback app-pinned-to-homescreen(string);
     callback app-dropped-on-homescreen(string, int, length, length);
+    callback drag-preview-updated(string, int, length, length, bool);
+    callback drag-preview-cleared();
     callback folder-renamed(string, string);
     callback folder-item-removed(string, string);
     callback folder-apps-reordered(string, int, int);
@@ -123,6 +127,7 @@ export component HomescreenWindow inherits Window {
         is-editing <=> root.is-editing;
         reject-dock-drop: root.reject-dock-drop;
         is-dragging-app <=> root.is-dragging-app;
+        drag-merge-active <=> root.drag-merge-active;
         dragging-app-item <=> root.dragging-app-item;
         drag-x <=> root.drag-x;
         drag-y <=> root.drag-y;
@@ -151,8 +156,11 @@ export component HomescreenWindow inherits Window {
         app-removed-from-dock(id) => { root.app-removed-from-dock(id); }
         app-removed-from-homescreen(id) => { root.app-removed-from-homescreen(id); }
         app-pinned-to-dock(id) => { root.app-pinned-to-dock(id); }
+        app-reordered-in-dock(id, sx) => { root.app-reordered-in-dock(id, sx); }
         app-pinned-to-homescreen(id) => { root.app-pinned-to-homescreen(id); }
         app-dropped-on-homescreen(id, page, sx, sy) => { root.app-dropped-on-homescreen(id, page, sx, sy); }
+        drag-preview-updated(id, page, sx, sy, allow-reflow) => { root.drag-preview-updated(id, page, sx, sy, allow-reflow); }
+        drag-preview-cleared() => { root.drag-preview-cleared(); }
         folder-renamed(fid, name) => { root.folder-renamed(fid, name); }
         folder-item-removed(fid, aid) => { root.folder-item-removed(fid, aid); }
         folder-apps-reordered(fid, from-idx, to-idx) => { root.folder-apps-reordered(fid, from-idx, to-idx); }

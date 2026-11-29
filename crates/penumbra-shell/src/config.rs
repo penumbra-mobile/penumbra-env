@@ -117,6 +117,100 @@ impl Default for ShellLayoutConfig {
 }
 
 impl ShellLayoutConfig {
+    /// Maps screen coordinates on a homescreen page to `(col, row, is_merge_zone)`.
+    ///
+    /// Dragging over an icon (`60x64px` core) triggers folder creation/addition, while
+    /// dragging into the gap between apps (`|dx| >= 30px` or `|dy| >= 32px`) triggers grid reflow.
+    #[allow(dead_code)]
+    pub fn cell_from_coords(page: i32, sx: f32, sy: f32) -> (i32, i32, bool) {
+        let min_row = if page == 0 { 1 } else { 0 };
+        let col = (((sx - 16.0) / 95.0).floor() as i32).clamp(0, 3);
+        let row = (((sy - 52.0) / 99.0).floor() as i32).clamp(min_row, 6);
+        let cx = 63.5 + (col as f32) * 95.0;
+        let cy = 86.0 + (row as f32) * 99.0;
+        let is_merge_zone = (sx - cx).abs() < 30.0 && (sy - cy).abs() < 32.0;
+        (col, row, is_merge_zone)
+    }
+
+    /// Computes displaced `(x, y)` coordinates for items on `page` (excluding `dragged_id`)
+    /// so `(target_x, target_y)` opens up without overlapping any item.
+    #[allow(dead_code)]
+    pub fn compute_reflow_positions(
+        &self,
+        dragged_id: &str,
+        page: i32,
+        target_x: i32,
+        target_y: i32,
+    ) -> std::collections::HashMap<String, (i32, i32)> {
+        let min_row = if page == 0 { 1 } else { 0 };
+        let tx = target_x.clamp(0, 3);
+        let ty = target_y.clamp(min_row, 6);
+
+        let mut positions = std::collections::HashMap::new();
+        let mut grid: std::collections::HashMap<(i32, i32), String> =
+            std::collections::HashMap::new();
+
+        for app in self.homescreen_apps.iter().filter(|a| a.page == page && a.id != dragged_id) {
+            positions.insert(app.id.clone(), (app.x, app.y));
+            grid.insert((app.x, app.y), app.id.clone());
+        }
+        for folder in self.folders.iter().filter(|f| f.page == page && f.id != dragged_id) {
+            positions.insert(folder.id.clone(), (folder.x, folder.y));
+            grid.insert((folder.x, folder.y), folder.id.clone());
+        }
+
+        if !grid.contains_key(&(tx, ty)) {
+            return positions;
+        }
+
+        let mut slots = Vec::with_capacity(28);
+        for r in min_row..=6 {
+            for c in 0..=3 {
+                slots.push((c, r));
+            }
+        }
+
+        let Some(target_idx) = slots.iter().position(|&p| p == (tx, ty)) else {
+            return positions;
+        };
+
+        if let Some(free_fwd) = (target_idx + 1..slots.len()).find(|&i| !grid.contains_key(&slots[i]))
+        {
+            for i in (target_idx..free_fwd).rev() {
+                if let Some(id) = grid.get(&slots[i]).cloned() {
+                    positions.insert(id, slots[i + 1]);
+                }
+            }
+        } else if let Some(free_bwd) = (0..target_idx).rev().find(|&i| !grid.contains_key(&slots[i]))
+        {
+            for i in (free_bwd + 1)..=target_idx {
+                if let Some(id) = grid.get(&slots[i]).cloned() {
+                    positions.insert(id, slots[i - 1]);
+                }
+            }
+        }
+
+        positions
+    }
+
+    /// Shifts occupying items on `page` aside so `(target_x, target_y)` is free for `dragged_id`.
+    #[allow(dead_code)]
+    pub fn make_room_at(&mut self, dragged_id: &str, page: i32, target_x: i32, target_y: i32) {
+        let reflow = self.compute_reflow_positions(dragged_id, page, target_x, target_y);
+        for app in self.homescreen_apps.iter_mut().filter(|a| a.page == page) {
+            if let Some(&(nx, ny)) = reflow.get(&app.id) {
+                app.x = nx;
+                app.y = ny;
+            }
+        }
+        for folder in self.folders.iter_mut().filter(|f| f.page == page) {
+            if let Some(&(nx, ny)) = reflow.get(&folder.id) {
+                folder.x = nx;
+                folder.y = ny;
+            }
+        }
+    }
+
     /// Adds an app or moves it to a specific cell (page, x, y).
     /// If it was already on the homescreen, its position is updated.
     /// If it was inside any folder, it is removed from that folder.
@@ -549,5 +643,34 @@ mod tests {
                 f
             );
         }
+    }
+
+    #[test]
+    fn test_make_room_at_shifts_items_smoothly() {
+        let mut cfg = ShellLayoutConfig::default();
+        cfg.place_or_move_app("app1", 0, 0, 1);
+        cfg.place_or_move_app("app2", 0, 1, 1);
+        cfg.place_or_move_app("app3", 0, 0, 2);
+
+        // Dragging app3 between app1 and app2 into (0, 1) shifts app1 -> (1, 1) and app2 -> (2, 1)
+        cfg.make_room_at("app3", 0, 0, 1);
+        cfg.place_or_move_app("app3", 0, 0, 1);
+
+        let pos = |id: &str| {
+            cfg.homescreen_apps
+                .iter()
+                .find(|a| a.id == id)
+                .map(|a| (a.x, a.y))
+                .unwrap()
+        };
+        assert_eq!(pos("app3"), (0, 1));
+        assert_eq!(pos("app1"), (1, 1));
+        assert_eq!(pos("app2"), (2, 1));
+
+        // Center vs edge merge-zone classification
+        let (col, row, merge_center) = ShellLayoutConfig::cell_from_coords(0, 63.5, 187.0);
+        assert_eq!((col, row, merge_center), (0, 1, true));
+        let (col2, row2, merge_edge) = ShellLayoutConfig::cell_from_coords(0, 108.0, 187.0);
+        assert_eq!((col2, row2, merge_edge), (0, 1, false));
     }
 }
