@@ -1,6 +1,7 @@
 //! Unified messaging core and independent protocol backends (SMS, XMPP, Matrix).
 
 pub mod matrix;
+pub mod mattermost;
 pub mod profiles;
 pub mod sms;
 pub mod store;
@@ -66,6 +67,7 @@ pub enum ProtocolKind {
     Sms,
     Xmpp,
     Matrix,
+    Mattermost,
 }
 
 impl ProtocolKind {
@@ -74,6 +76,7 @@ impl ProtocolKind {
             Self::Sms => "sms",
             Self::Xmpp => "xmpp",
             Self::Matrix => "matrix",
+            Self::Mattermost => "mattermost",
         }
     }
 
@@ -82,6 +85,7 @@ impl ProtocolKind {
             Self::Sms => "SMS",
             Self::Xmpp => "XMPP",
             Self::Matrix => "MTX",
+            Self::Mattermost => "MM",
         }
     }
 
@@ -90,6 +94,7 @@ impl ProtocolKind {
             "sms" => Some(Self::Sms),
             "xmpp" => Some(Self::Xmpp),
             "matrix" | "mtx" => Some(Self::Matrix),
+            "mattermost" | "mm" => Some(Self::Mattermost),
             _ => None,
         }
     }
@@ -305,6 +310,7 @@ pub fn make_thread_id(protocol: ProtocolKind, account_id: &str, peer_id: &str) -
         ProtocolKind::Sms => format!("sms:{}", normalize_phone(peer_id)),
         ProtocolKind::Xmpp => format!("xmpp:{}:{}", account_id, peer_id.trim().to_ascii_lowercase()),
         ProtocolKind::Matrix => format!("matrix:{}:{}", account_id, peer_id.trim()),
+        ProtocolKind::Mattermost => format!("mm:{}:{}", account_id, peer_id.trim()),
     }
 }
 
@@ -315,6 +321,10 @@ pub fn parse_thread_id(thread_id: &str) -> Option<(ProtocolKind, String, String)
     if let Some(rest) = thread_id.strip_prefix("xmpp:") {
         let (acc, peer) = rest.split_once(':')?;
         return Some((ProtocolKind::Xmpp, acc.to_string(), peer.to_string()));
+    }
+    if let Some(rest) = thread_id.strip_prefix("mm:") {
+        let (acc, peer) = rest.split_once(':')?;
+        return Some((ProtocolKind::Mattermost, acc.to_string(), peer.to_string()));
     }
     if let Some(rest) = thread_id.strip_prefix("matrix:") {
         let split_idx = rest
@@ -350,11 +360,14 @@ pub(crate) fn save_json_vec<T: Serialize>(path: &PathBuf, items: &[T]) {
         let _ = fs::create_dir_all(parent);
     }
     if let Ok(json) = serde_json::to_string_pretty(items) {
-        let _ = fs::write(path, json);
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            let _ = fs::set_permissions(path, fs::Permissions::from_mode(0o600));
+        let tmp_path = path.with_extension("json.tmp");
+        if fs::write(&tmp_path, json).is_ok() {
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                let _ = fs::set_permissions(&tmp_path, fs::Permissions::from_mode(0o600));
+            }
+            let _ = fs::rename(&tmp_path, path);
         }
     }
 }
@@ -456,7 +469,7 @@ pub fn list_devices_for_thread(thread_id: &str) -> Vec<DeviceIdentity> {
     let Some((protocol, _, peer_id)) = parse_thread_id(thread_id) else {
         return Vec::new();
     };
-    if protocol == ProtocolKind::Sms {
+    if protocol == ProtocolKind::Sms || protocol == ProtocolKind::Mattermost {
         return Vec::new();
     }
     let mut map = load_devices_map();
@@ -468,7 +481,7 @@ pub fn list_devices_for_thread(thread_id: &str) -> Vec<DeviceIdentity> {
         label: match protocol {
             ProtocolKind::Xmpp => format!("{peer_id} (OMEMO)"),
             ProtocolKind::Matrix => format!("{peer_id} (Megolm)"),
-            ProtocolKind::Sms => String::new(),
+            ProtocolKind::Sms | ProtocolKind::Mattermost => String::new(),
         },
         fingerprint: deterministic_fingerprint(thread_id),
         verified: false,
@@ -493,7 +506,7 @@ pub fn set_device_verified(thread_id: &str, device_id: &str, verified: bool) {
 }
 
 pub(crate) fn thread_encryption_state(protocol: ProtocolKind, thread_id: &str) -> EncryptionState {
-    if protocol == ProtocolKind::Sms {
+    if protocol == ProtocolKind::Sms || protocol == ProtocolKind::Mattermost {
         return EncryptionState::None;
     }
     let devs = list_devices_for_thread(thread_id);
@@ -508,6 +521,7 @@ pub struct UnifiedMessagingService {
     sms: sms::SmsBackend,
     xmpp: xmpp::XmppBackend,
     matrix: matrix::MatrixBackend,
+    mattermost: mattermost::MattermostBackend,
 }
 
 impl Default for UnifiedMessagingService {
@@ -522,6 +536,7 @@ impl UnifiedMessagingService {
             sms: sms::SmsBackend,
             xmpp: xmpp::XmppBackend,
             matrix: matrix::MatrixBackend,
+            mattermost: mattermost::MattermostBackend,
         }
     }
 
@@ -530,6 +545,7 @@ impl UnifiedMessagingService {
             ProtocolKind::Sms => &self.sms,
             ProtocolKind::Xmpp => &self.xmpp,
             ProtocolKind::Matrix => &self.matrix,
+            ProtocolKind::Mattermost => &self.mattermost,
         }
     }
 
@@ -610,6 +626,14 @@ impl UnifiedMessagingService {
             sms_country_code: String::new(),
         };
         self.backend(protocol).sync_account(&mut cfg);
+        if !cfg.connected {
+            let err = if cfg.status_note.is_empty() {
+                format!("Failed to sign in to {} account", protocol.short_badge())
+            } else {
+                cfg.status_note.clone()
+            };
+            return Err(err);
+        }
         if let Some(existing) = accounts.iter_mut().find(|a| a.id == id) {
             *existing = cfg.clone();
         } else {
@@ -625,6 +649,8 @@ impl UnifiedMessagingService {
         }
         if account_id.starts_with("matrix-") {
             matrix::logout_account(account_id);
+        } else if account_id.starts_with("mattermost-") {
+            mattermost::logout_account(account_id);
         }
         let mut accounts = self.list_accounts();
         accounts.retain(|a| a.id != account_id);
@@ -711,7 +737,12 @@ impl UnifiedMessagingService {
     ) -> Vec<UnifiedThread> {
         let accounts = self.list_accounts();
         let mut all = Vec::new();
-        for backend in [&self.sms as &dyn ProtocolBackend, &self.xmpp, &self.matrix] {
+        for backend in [
+            &self.sms as &dyn ProtocolBackend,
+            &self.xmpp,
+            &self.matrix,
+            &self.mattermost,
+        ] {
             if protocol_filter.is_none_or(|p| p == backend.protocol()) {
                 all.extend(backend.list_threads(&accounts));
             }
@@ -922,6 +953,9 @@ impl UnifiedMessagingService {
                 let (sid, _stanza) = xmpp::calls::build_jingle_propose_stanza(&peer, is_video);
                 Ok(sid)
             }
+            ProtocolKind::Mattermost => {
+                Err("Calls are not supported for Mattermost channels".to_string())
+            }
         }
     }
 
@@ -934,7 +968,7 @@ impl UnifiedMessagingService {
                 ProtocolKind::Xmpp => {
                     let _ = xmpp::calls::build_jingle_retract_stanza(&peer, call_id);
                 }
-                ProtocolKind::Sms => {}
+                ProtocolKind::Sms | ProtocolKind::Mattermost => {}
             }
         }
     }
@@ -995,5 +1029,7 @@ mod tests {
         assert_eq!(ProtocolKind::from_filter("SMS"), Some(ProtocolKind::Sms));
         assert_eq!(ProtocolKind::from_filter("XMPP"), Some(ProtocolKind::Xmpp));
         assert_eq!(ProtocolKind::from_filter("Matrix"), Some(ProtocolKind::Matrix));
+        assert_eq!(ProtocolKind::from_filter("Mattermost"), Some(ProtocolKind::Mattermost));
+        assert_eq!(ProtocolKind::from_filter("MM"), Some(ProtocolKind::Mattermost));
     }
 }

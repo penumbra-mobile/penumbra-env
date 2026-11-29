@@ -1,0 +1,111 @@
+import { MsgIcon } from "../../icons.slint";
+
+export component MattermostAccountSettings inherits VerticalLayout {
+    in property <string> account-id;
+    in property <string> address;
+    in-out property <string> display-name;
+    in-out property <string> server;
+    in-out property <string> password;
+    in-out property <bool> enabled;
+
+    in property <color> surface-low;
+    in property <color> surface-high;
+    in property <color> primary;
+    in property <color> on-primary;
+    in property <color> on-surface;
+    in property <color> on-surface-variant;
+
+    callback close();
+    callback save();
+    callback remove-account();
+
+    spacing: 12px;
+
+    HorizontalLayout {
+        alignment: space-between;
+        height: 44px;
+        Text {
+            text: @tr("Mattermost Account");
+            font-size: 17px;
+            font-weight: 700;
+            color: root.on-surface;
+            vertical-alignment: center;
+        }
+        Rectangle {
+            width: 44px; height: 44px; border-radius: 22px; background: root.surface-high;
+            MsgIcon { name: "close"; icon-size: 16px; icon-color: root.on-surface; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
+            TouchArea { mouse-cursor: pointer; clicked => { root.close(); } }
+        }
+    }
+
+    Flickable {
+        vertical-stretch: 1;
+        content-height: mm-acc-col.min-height + 8px;
+        mm-acc-col := VerticalLayout {
+            width: parent.width;
+            spacing: 10px;
+
+            Text { text: @tr("Login ID / Username: ") + root.address; font-size: 13px; font-weight: 600; color: root.primary; }
+
+            Text { text: @tr("Display Name"); font-size: 12px; color: root.on-surface-variant; }
+            Rectangle {
+                height: 44px; border-radius: 10px; background: root.surface-high;
+                HorizontalLayout {
+                    padding-left: 12px; padding-right: 12px;
+                    TextInput { text <=> root.display-name; font-size: 14px; color: root.on-surface; vertical-alignment: center; }
+                }
+            }
+
+            Text { text: @tr("Server URL (https://chat.example.com)"); font-size: 12px; color: root.on-surface-variant; }
+            Rectangle {
+                height: 44px; border-radius: 10px; background: root.surface-high;
+                HorizontalLayout {
+                    padding-left: 12px; padding-right: 12px;
+                    TextInput { text <=> root.server; font-size: 14px; color: root.on-surface; vertical-alignment: center; }
+                }
+            }
+
+            Text { text: @tr("Update Password or Personal Access Token"); font-size: 12px; color: root.on-surface-variant; }
+            Rectangle {
+                height: 44px; border-radius: 10px; background: root.surface-high;
+                HorizontalLayout {
+                    padding-left: 12px; padding-right: 12px;
+                    TextInput { text <=> root.password; input-type: InputType.password; font-size: 14px; color: root.on-surface; vertical-alignment: center; }
+                }
+            }
+
+            Rectangle {
+                height: 46px; border-radius: 14px; background: root.surface-low;
+                HorizontalLayout {
+                    padding-left: 12px; padding-right: 12px; alignment: space-between;
+                    Text { text: @tr("Account enabled"); font-size: 13px; color: root.on-surface; vertical-alignment: center; }
+                    Rectangle {
+                        width: 44px; height: 24px; border-radius: 12px;
+                        background: root.enabled ? root.primary : root.surface-high;
+                        y: (parent.height - self.height) / 2;
+                        Rectangle {
+                            width: 18px; height: 18px; border-radius: 9px;
+                            background: root.enabled ? root.on-primary : root.on-surface-variant;
+                            x: root.enabled ? 23px : 3px; y: 3px;
+                        }
+                    }
+                }
+                TouchArea { mouse-cursor: pointer; clicked => { root.enabled = !root.enabled; } }
+            }
+
+            HorizontalLayout {
+                spacing: 8px;
+                Rectangle {
+                    height: 44px; border-radius: 22px; background: #5a1f28; horizontal-stretch: 1;
+                    Text { text: @tr("Remove"); font-size: 13px; font-weight: 700; color: #ffb4ab; horizontal-alignment: center; vertical-alignment: center; }
+                    TouchArea { mouse-cursor: pointer; clicked => { root.remove-account(); } }
+                }
+                Rectangle {
+                    height: 44px; border-radius: 22px; background: root.primary; horizontal-stretch: 2;
+                    Text { text: @tr("Save"); font-size: 14px; font-weight: 700; color: root.on-primary; horizontal-alignment: center; vertical-alignment: center; }
+                    TouchArea { mouse-cursor: pointer; clicked => { root.save(); } }
+                }
+            }
+        }
+    }
+}

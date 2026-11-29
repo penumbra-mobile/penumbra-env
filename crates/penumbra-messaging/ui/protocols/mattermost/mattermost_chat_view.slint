@@ -1,0 +1,334 @@
+import { ChatBubble } from "../../types.slint";
+import { MsgIcon } from "../../icons.slint";
+import { ListView } from "std-widgets.slint";
+
+export component MattermostChatView inherits VerticalLayout {
+    in property <bool> wide-layout;
+    in property <string> active-thread-id;
+    in property <string> active-peer;
+    in property <string> active-peer-name;
+    in property <string> active-peer-initials;
+    in property <bool> active-has-avatar;
+    in property <image> active-peer-avatar;
+    in property <string> active-topic;
+    in property <string> active-typing-label;
+    in property <bool> active-can-load-older;
+    in property <[ChatBubble]> messages: [];
+    in property <string> status-banner;
+    in property <bool> sending;
+
+    in-out property <bool> show-chat-search: false;
+    in-out property <string> chat-search: "";
+    in-out property <string> reply-to-id: "";
+    in-out property <string> reply-preview: "";
+    in-out property <string> edit-msg-id: "";
+    in-out property <string> pending-attachment-name: "";
+    in-out property <string> pending-attachment-path: "";
+    in-out property <string> draft-text: "";
+
+    in property <color> bg-color;
+    in property <color> surface-low;
+    in property <color> surface-high;
+    in property <color> primary;
+    in property <color> on-primary;
+    in property <color> primary-container;
+    in property <color> on-primary-container;
+    in property <color> on-surface;
+    in property <color> on-surface-variant;
+
+    callback back-to-threads();
+    callback inspect-user-profile(string, string, string, string);
+    callback filter-changed();
+    callback load-older();
+    callback delete-conversation();
+    callback pick-attachment();
+    callback clear-attachment();
+    callback download-attachment(string, string);
+    callback open-image-viewer(image, string, string, string, string);
+    callback send-message(string);
+    callback typing-changed(string);
+    callback open-message-actions(string, string, bool);
+
+    padding-left: 14px;
+    padding-right: 14px;
+    padding-top: 10px;
+    padding-bottom: 12px;
+    spacing: 8px;
+
+    HorizontalLayout {
+        spacing: 8px;
+        height: 44px;
+
+        if !root.wide-layout: Rectangle {
+            width: 44px; height: 44px; border-radius: 22px; background: root.surface-high;
+            MsgIcon { name: "back"; icon-size: 18px; icon-color: root.on-surface; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
+            TouchArea { mouse-cursor: pointer; clicked => { root.back-to-threads(); } }
+        }
+
+        Rectangle {
+            width: 40px; height: 40px; y: 2px; border-radius: 20px; background: root.primary-container; clip: true;
+            if root.active-has-avatar: Image { source: root.active-peer-avatar; width: 100%; height: 100%; image-fit: cover; }
+            if !root.active-has-avatar: Text { text: root.active-peer-initials; font-size: 13px; font-weight: 700; color: root.on-primary-container; horizontal-alignment: center; vertical-alignment: center; }
+        }
+
+        Rectangle {
+            horizontal-stretch: 1; height: 44px; background: transparent;
+            HorizontalLayout {
+                width: 100%; height: 100%;
+                VerticalLayout {
+                    horizontal-stretch: 1; alignment: center; spacing: 2px;
+                    Text {
+                        text: root.active-peer-name != "" ? root.active-peer-name : root.active-peer;
+                        font-size: 16px; font-weight: 700; color: root.on-surface; overflow: elide;
+                    }
+                    Text {
+                        text: root.active-typing-label != "" ? root.active-typing-label : (root.active-topic != "" ? root.active-topic : @tr("Mattermost Channel"));
+                        font-size: 11px; font-weight: 600;
+                        color: root.active-typing-label != "" ? root.primary : root.on-surface-variant;
+                        overflow: elide;
+                    }
+                }
+            }
+            TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.inspect-user-profile("mattermost", "", root.active-peer, root.active-peer-name); }
+            }
+        }
+
+        Rectangle {
+            width: 44px; height: 44px; border-radius: 22px; background: root.surface-high;
+            MsgIcon { name: "search"; icon-size: 16px; icon-color: root.on-surface; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
+            TouchArea { mouse-cursor: pointer; clicked => { root.show-chat-search = !root.show-chat-search; if (!root.show-chat-search) { root.chat-search = ""; root.filter-changed(); } } }
+        }
+
+        Rectangle {
+            width: 44px; height: 44px; border-radius: 22px; background: root.surface-high;
+            MsgIcon { name: "delete"; icon-size: 16px; icon-color: root.on-surface; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
+            TouchArea { mouse-cursor: pointer; clicked => { root.delete-conversation(); } }
+        }
+    }
+
+    if root.show-chat-search: Rectangle {
+        height: 40px; border-radius: 14px; background: root.surface-low; border-width: 1px; border-color: #ffffff14;
+        HorizontalLayout {
+            padding-left: 12px; padding-right: 12px; spacing: 8px;
+            MsgIcon { name: "search"; icon-size: 14px; icon-color: root.on-surface-variant; y: (parent.height - self.height) / 2; }
+            Rectangle {
+                horizontal-stretch: 1;
+                if root.chat-search == "": Text { text: @tr("Search posts..."); font-size: 13px; color: root.on-surface-variant.with-alpha(0.55); vertical-alignment: center; }
+                TextInput { width: 100%; height: 100%; text <=> root.chat-search; font-size: 13px; color: root.on-surface; vertical-alignment: center; single-line: true; edited => { root.filter-changed(); } }
+            }
+        }
+    }
+
+    if root.active-can-load-older: Rectangle {
+        height: 36px; border-radius: 18px; background: root.surface-low;
+        Text { text: @tr("Load older posts"); font-size: 12px; font-weight: 600; color: root.primary; horizontal-alignment: center; vertical-alignment: center; }
+        TouchArea { mouse-cursor: pointer; clicked => { root.load-older(); } }
+    }
+
+    if root.status-banner != "": Rectangle {
+        min-height: 36px; border-radius: 12px; background: #93000a;
+        HorizontalLayout {
+            padding-left: 12px; padding-right: 12px; padding-top: 8px; padding-bottom: 8px;
+            Text { text: root.status-banner; font-size: 12px; font-weight: 600; color: #ffdad6; horizontal-alignment: center; vertical-alignment: center; wrap: word-wrap; }
+        }
+    }
+
+    Rectangle {
+        vertical-stretch: 1;
+        background: transparent;
+        mm-flick := Flickable {
+            width: 100%;
+            height: 100%;
+            content-width: self.width;
+            content-height: mm-col.min-height + 16px;
+            init => {
+                self.content-y = Math.min(0px, self.height - self.content-height);
+            }
+            mm-col := VerticalLayout {
+                width: mm-flick.width;
+                spacing: 8px;
+
+                if root.messages.length == 0: Rectangle {
+                    height: 96px;
+                    border-radius: 16px;
+                    background: root.surface-low;
+                    Text {
+                        text: @tr("No messages yet");
+                        font-size: 14px;
+                        color: root.on-surface-variant;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+
+                for msg in root.messages: VerticalLayout {
+                    padding-top: msg.date-separator != "" ? 8px : 2px;
+                    padding-bottom: 2px;
+                    spacing: 4px;
+
+                    if msg.date-separator != "": Rectangle {
+                        height: 24px;
+                        Rectangle {
+                            width: ds-txt.width + 20px; height: 22px; border-radius: 11px; background: root.surface-low;
+                            x: (parent.width - self.width) / 2;
+                            ds-txt := Text { text: msg.date-separator; font-size: 11px; font-weight: 600; color: root.on-surface-variant; horizontal-alignment: center; vertical-alignment: center; }
+                        }
+                    }
+
+                    HorizontalLayout {
+                        alignment: msg.outgoing ? end : start;
+                        spacing: 8px;
+
+                        if !msg.outgoing: Rectangle {
+                            width: 30px; height: 30px; border-radius: 15px; background: root.surface-high; clip: true;
+                            opacity: msg.show-sender-header ? 1.0 : 0.0;
+                            if msg.has-sender-avatar: Image { source: msg.sender-avatar; width: 100%; height: 100%; image-fit: cover; }
+                            if !msg.has-sender-avatar: Text { text: msg.sender-initials; font-size: 11px; font-weight: 700; color: root.on-surface; horizontal-alignment: center; vertical-alignment: center; }
+                            TouchArea { mouse-cursor: pointer; clicked => { if (msg.show-sender-header) { root.inspect-user-profile("mattermost", "", msg.sender-id, msg.sender-name); } } }
+                        }
+
+                        Rectangle {
+                            width: Math.min(mm-bubble-hl.preferred-width, root.wide-layout ? 440px : Math.max(160px, root.width - 74px));
+                            clip: true;
+                            border-radius: 16px;
+                            background: msg.outgoing ? root.primary-container : root.surface-low;
+                            mm-bubble-hl := HorizontalLayout {
+                                padding-left: 12px; padding-right: 12px; padding-top: 8px; padding-bottom: 8px;
+                                VerticalLayout {
+                                    min-width: 0px;
+                                    spacing: 4px;
+                                    if !msg.outgoing && msg.show-sender-header: Text {
+                                        text: msg.sender-name;
+                                        font-size: 11px; font-weight: 700;
+                                        color: root.primary;
+                                    }
+                                    if msg.reply-preview != "": Rectangle {
+                                        border-radius: 8px; background: #00000024;
+                                        HorizontalLayout {
+                                            padding: 6px;
+                                            Text { text: msg.reply-preview; font-size: 11px; color: root.on-surface-variant; wrap: word-wrap; }
+                                        }
+                                    }
+                                    if msg.has-image: Rectangle {
+                                        width: 220px; height: 160px; border-radius: 12px; clip: true; background: #00000033;
+                                        Image { source: msg.image; width: 100%; height: 100%; image-fit: cover; }
+                                        TouchArea {
+                                            mouse-cursor: pointer;
+                                            clicked => { root.open-image-viewer(msg.image, msg.attachment-name, msg.attachment-url, msg.sender-name, msg.time-label); }
+                                        }
+                                    }
+                                    if !msg.has-image && msg.attachment-name != "": Rectangle {
+                                        height: 34px; border-radius: 10px; background: #00000022;
+                                        HorizontalLayout {
+                                            padding-left: 10px; padding-right: 10px; spacing: 6px;
+                                            MsgIcon { name: "add"; icon-size: 14px; icon-color: root.on-surface; y: (parent.height - self.height) / 2; }
+                                            Text { text: msg.attachment-name; font-size: 12px; color: root.on-surface; vertical-alignment: center; overflow: elide; }
+                                        }
+                                        TouchArea { mouse-cursor: pointer; clicked => { if (msg.attachment-url != "") { root.download-attachment(msg.attachment-url, msg.attachment-name); } } }
+                                    }
+                                    if msg.text != "": Text {
+                                        text: msg.text;
+                                        font-size: 14px;
+                                        color: msg.outgoing ? root.on-primary-container : root.on-surface;
+                                        wrap: word-wrap;
+                                    }
+                                    HorizontalLayout {
+                                        alignment: end; spacing: 6px;
+                                        if msg.edited: Text { text: @tr("edited"); font-size: 10px; color: root.on-surface-variant; }
+                                        Text { text: msg.time-label; font-size: 10px; color: root.on-surface-variant; }
+                                    }
+                                    if msg.reactions-text != "": Text {
+                                        text: msg.reactions-text;
+                                        font-size: 12px;
+                                        color: root.on-surface;
+                                    }
+                                }
+                            }
+                            TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.open-message-actions(msg.id, msg.text, msg.outgoing); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if root.reply-preview != "" || root.edit-msg-id != "" || root.pending-attachment-name != "": Rectangle {
+        height: 40px; border-radius: 12px; background: root.surface-high;
+        HorizontalLayout {
+            padding-left: 12px; padding-right: 8px; spacing: 8px;
+            Text {
+                horizontal-stretch: 1;
+                text: root.edit-msg-id != "" ? @tr("Editing post") : (root.pending-attachment-name != "" ? root.pending-attachment-name : root.reply-preview);
+                font-size: 12px; color: root.on-surface; vertical-alignment: center; overflow: elide;
+            }
+            Rectangle {
+                width: 32px; height: 32px; border-radius: 16px; y: 4px;
+                MsgIcon { name: "close"; icon-size: 14px; icon-color: root.on-surface; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
+                TouchArea { mouse-cursor: pointer; clicked => { root.reply-to-id = ""; root.reply-preview = ""; root.edit-msg-id = ""; root.clear-attachment(); } }
+            }
+        }
+    }
+
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: stretch;
+
+        VerticalLayout {
+            alignment: end;
+            Rectangle {
+                width: 44px; height: 44px; border-radius: 22px; background: root.surface-high;
+                MsgIcon { name: "add"; icon-size: 18px; icon-color: root.on-surface; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
+                TouchArea { mouse-cursor: pointer; clicked => { root.pick-attachment(); } }
+            }
+        }
+
+        Rectangle {
+            horizontal-stretch: 1; min-width: 0px; min-height: 44px; clip: true;
+            border-radius: 22px; background: root.surface-low; border-width: 1px; border-color: #ffffff14;
+            HorizontalLayout {
+                padding-left: 14px; padding-right: 14px; padding-top: 9px; padding-bottom: 9px;
+                Flickable {
+                    horizontal-stretch: 1;
+                    min-width: 0px;
+                    height: Math.min(104px, Math.max(24px, mm-input.preferred-height));
+                    content-height: mm-input.preferred-height;
+                    if root.draft-text == "": Text { width: parent.width; height: 24px; text: @tr("Message channel..."); font-size: 14px; color: root.on-surface-variant.with-alpha(0.55); vertical-alignment: center; overflow: elide; }
+                    mm-input := TextInput {
+                        width: parent.width; height: Math.max(24px, self.preferred-height);
+                        text <=> root.draft-text; font-size: 14px; color: root.on-surface;
+                        vertical-alignment: center; single-line: false; wrap: word-wrap;
+                        edited => { root.typing-changed(self.text); }
+                        key-pressed(event) => {
+                            if (event.text == Key.Return && !event.modifiers.shift) {
+                                if (root.draft-text != "" || root.pending-attachment-path != "") {
+                                    root.send-message(root.draft-text);
+                                }
+                                return accept;
+                            }
+                            reject
+                        }
+                    }
+                }
+            }
+        }
+
+        VerticalLayout {
+            alignment: end;
+            Rectangle {
+                width: 44px; height: 44px; border-radius: 22px;
+                background: (root.draft-text == "" && root.pending-attachment-path == "") ? root.surface-high : root.primary;
+                MsgIcon {
+                    name: "send"; icon-size: 18px;
+                    icon-color: (root.draft-text == "" && root.pending-attachment-path == "") ? root.on-surface-variant : root.on-primary;
+                    x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
+                }
+                TouchArea { mouse-cursor: pointer; clicked => { root.send-message(root.draft-text); } }
+            }
+        }
+    }
+}
