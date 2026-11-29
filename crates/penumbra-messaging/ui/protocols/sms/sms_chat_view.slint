@@ -90,12 +90,15 @@ export component SmsChatView inherits VerticalLayout {
         Text { text: root.status-banner; font-size: 12px; font-weight: 600; color: #ffdad6; horizontal-alignment: center; vertical-alignment: center; }
     }
 
-    Flickable {
+    sms-flick := Flickable {
         vertical-stretch: 1;
+        content-width: self.width;
         content-height: sms-col.min-height + 16px;
-        content-y: Math.min(0px, self.height - self.content-height);
+        init => {
+            self.content-y = Math.min(0px, self.height - self.content-height);
+        }
         sms-col := VerticalLayout {
-            width: parent.width;
+            width: sms-flick.width;
             spacing: 10px;
             for m in root.messages: VerticalLayout {
                 spacing: 6px;
@@ -109,12 +112,14 @@ export component SmsChatView inherits VerticalLayout {
                 HorizontalLayout {
                 alignment: m.outgoing ? end : start;
                 Rectangle {
-                    max-width: root.wide-layout ? 460px : 300px;
+                    width: Math.min(sms-bubble-vl.preferred-width, root.wide-layout ? 460px : Math.max(160px, root.width - 56px));
+                    clip: true;
                     border-radius: 20px;
                     background: m.outgoing ? root.primary-container : root.surface-low;
                     border-width: 1px;
                     border-color: m.delivery-status == "failed" ? #ffb4ab : #ffffff14;
-                    VerticalLayout {
+                    sms-bubble-vl := VerticalLayout {
+                        min-width: 0px;
                         padding-left: 14px; padding-right: 14px; padding-top: 10px; padding-bottom: 8px; spacing: 4px;
                         Text { text: m.text; font-size: 15px; color: m.outgoing ? root.on-primary-container : root.on-surface; wrap: word-wrap; }
                         HorizontalLayout {
@@ -146,23 +151,33 @@ export component SmsChatView inherits VerticalLayout {
 
     HorizontalLayout {
         spacing: 8px;
-        min-height: 48px;
+        alignment: stretch;
         Rectangle {
-            horizontal-stretch: 1; min-height: 48px; border-radius: 24px; background: root.surface-low;
+            horizontal-stretch: 1; min-width: 0px; min-height: 48px; clip: true;
+            border-radius: 24px; background: root.surface-low;
             border-width: 1px; border-color: #ffffff14;
             HorizontalLayout {
-                padding-left: 16px; padding-right: 12px; spacing: 8px;
-                Rectangle {
-                    horizontal-stretch: 1; background: transparent;
-                    if root.draft-text == "": Text { text: @tr("Text message (SMS)"); font-size: 15px; color: root.on-surface-variant.with-alpha(0.55); vertical-alignment: center; }
-                    TextInput {
-                        width: 100%; height: 100%; text <=> root.draft-text; font-size: 15px; color: root.on-surface;
-                        vertical-alignment: center; single-line: true;
-                        accepted => { if (root.draft-text != "" && !root.sending) { root.send-message(root.draft-text); } }
+                padding-left: 16px; padding-right: 12px; padding-top: 10px; padding-bottom: 10px; spacing: 8px;
+                Flickable {
+                    horizontal-stretch: 1; min-width: 0px;
+                    height: Math.min(104px, Math.max(26px, sms-input.preferred-height));
+                    content-height: sms-input.preferred-height;
+                    if root.draft-text == "": Text { width: parent.width; height: 26px; text: @tr("Text message (SMS)"); font-size: 15px; color: root.on-surface-variant.with-alpha(0.55); vertical-alignment: center; overflow: elide; }
+                    sms-input := TextInput {
+                        width: parent.width; height: Math.max(26px, self.preferred-height);
+                        text <=> root.draft-text; font-size: 15px; color: root.on-surface;
+                        vertical-alignment: center; single-line: false; wrap: word-wrap;
+                        key-pressed(event) => {
+                            if (event.text == Key.Return && !event.modifiers.shift) {
+                                if (root.draft-text != "" && !root.sending) { root.send-message(root.draft-text); }
+                                return accept;
+                            }
+                            reject
+                        }
                     }
                 }
                 if root.draft-text != "": VerticalLayout {
-                    alignment: center;
+                    alignment: end;
                     Text {
                         text: root.draft-text.character-count > 160
                             ? root.draft-text.character-count + " (" + Math.ceil(root.draft-text.character-count / 153) + " SMS)"
@@ -173,13 +188,16 @@ export component SmsChatView inherits VerticalLayout {
                 }
             }
         }
-        Rectangle {
-            width: 48px; height: 48px; border-radius: 24px;
-            background: (root.draft-text == "" || root.sending) ? root.primary-container.with-alpha(0.35) : root.primary-container;
-            MsgIcon { name: "send"; icon-size: 20px; icon-color: root.on-primary-container; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
-            TouchArea {
-                mouse-cursor: pointer;
-                clicked => { if (root.draft-text != "" && !root.sending) { root.send-message(root.draft-text); } }
+        VerticalLayout {
+            alignment: end;
+            Rectangle {
+                width: 48px; height: 48px; border-radius: 24px;
+                background: (root.draft-text == "" || root.sending) ? root.primary-container.with-alpha(0.35) : root.primary-container;
+                MsgIcon { name: "send"; icon-size: 20px; icon-color: root.on-primary-container; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
+                TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { if (root.draft-text != "" && !root.sending) { root.send-message(root.draft-text); } }
+                }
             }
         }
     }

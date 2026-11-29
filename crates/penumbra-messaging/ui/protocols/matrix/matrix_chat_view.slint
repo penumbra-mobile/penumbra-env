@@ -295,10 +295,13 @@ export component MatrixChatView inherits VerticalLayout {
         mtx-flick := Flickable {
             width: 100%;
             height: 100%;
+            content-width: self.width;
             content-height: mtx-col.min-height + 16px;
-            content-y: Math.min(0px, self.height - self.content-height);
+            init => {
+                self.content-y = Math.min(0px, self.height - self.content-height);
+            }
             mtx-col := VerticalLayout {
-                width: parent.width;
+                width: mtx-flick.width;
                 spacing: 8px;
 
                 if root.active-can-load-older: Rectangle {
@@ -397,14 +400,16 @@ export component MatrixChatView inherits VerticalLayout {
                         VerticalLayout {
                             spacing: 4px;
                             Rectangle {
-                                max-width: root.wide-layout ? 440px : 284px;
+                                width: Math.min(mtx-bubble-vl.preferred-width, root.wide-layout ? 440px : Math.max(160px, root.width - 74px));
+                                clip: true;
                                 border-radius: 12px;
                                 background: m.outgoing
                                     ? (m-ta.pressed ? root.primary : root.primary-container)
                                     : (m-ta.pressed ? root.surface-high : root.surface-low);
                                 border-width: 1px;
                                 border-color: m.delivery-status == "failed" ? #ffb4ab : #ffffff12;
-                                VerticalLayout {
+                                mtx-bubble-vl := VerticalLayout {
+                                    min-width: 0px;
                                     padding-left: 12px;
                                     padding-right: 12px;
                                     padding-top: 8px;
@@ -630,51 +635,76 @@ export component MatrixChatView inherits VerticalLayout {
 
     if root.active-can-send: HorizontalLayout {
         spacing: 8px;
-        min-height: 48px;
-        if root.edit-msg-id == "": Rectangle {
-            width: 48px; height: 48px; border-radius: 24px; background: root.surface-low;
-            border-width: 1px; border-color: #ffffff14;
-            MsgIcon { name: "add"; icon-size: 20px; icon-color: root.on-surface-variant; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
-            TouchArea { mouse-cursor: pointer; clicked => { root.pick-attachment(); } }
-        }
-        Rectangle {
-            horizontal-stretch: 1; min-height: 48px; border-radius: 24px; background: root.surface-low;
-            border-width: 1px; border-color: #ffffff14;
-            HorizontalLayout {
-                padding-left: 16px; padding-right: 8px; spacing: 6px;
-                Rectangle {
-                    horizontal-stretch: 1; background: transparent;
-                    if root.draft-text == "": Text {
-                        text: root.edit-msg-id != "" ? @tr("Edit message") : @tr("Message");
-                        font-size: 15px; color: root.on-surface-variant.with-alpha(0.55); vertical-alignment: center;
-                    }
-                    TextInput {
-                        width: 100%; height: 100%; text <=> root.draft-text; font-size: 15px; color: root.on-surface;
-                        vertical-alignment: center; single-line: true;
-                        accepted => {
-                            if ((root.draft-text != "" || root.pending-attachment-path != "") && !root.sending) {
-                                root.send-message(root.draft-text);
-                            }
-                        }
-                    }
-                }
-                Rectangle {
-                    width: 44px; height: 44px; background: transparent;
-                    MsgIcon { name: "emoji"; icon-size: 20px; icon-color: root.show-composer-emoji ? root.primary : root.on-surface-variant; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
-                    TouchArea { mouse-cursor: pointer; clicked => { root.show-composer-emoji = !root.show-composer-emoji; } }
-                }
+        alignment: stretch;
+        if root.edit-msg-id == "": VerticalLayout {
+            alignment: end;
+            Rectangle {
+                width: 48px; height: 48px; border-radius: 24px; background: root.surface-low;
+                border-width: 1px; border-color: #ffffff14;
+                MsgIcon { name: "add"; icon-size: 20px; icon-color: root.on-surface-variant; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
+                TouchArea { mouse-cursor: pointer; clicked => { root.pick-attachment(); } }
             }
         }
         Rectangle {
-            width: 48px; height: 48px; border-radius: 24px;
-            background: ((root.draft-text == "" && root.pending-attachment-path == "") || root.sending)
-                ? root.primary-container.with-alpha(0.35) : root.primary-container;
-            MsgIcon { name: "send"; icon-size: 20px; icon-color: root.on-primary-container; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
-            TouchArea {
-                mouse-cursor: pointer;
-                clicked => {
-                    if ((root.draft-text != "" || root.pending-attachment-path != "") && !root.sending) {
-                        root.send-message(root.draft-text);
+            horizontal-stretch: 1;
+            min-width: 0px;
+            min-height: 48px;
+            clip: true;
+            border-radius: 24px; background: root.surface-low;
+            border-width: 1px; border-color: #ffffff14;
+            HorizontalLayout {
+                padding-left: 16px; padding-right: 6px; padding-top: 10px; padding-bottom: 10px; spacing: 6px;
+                Flickable {
+                    horizontal-stretch: 1;
+                    min-width: 0px;
+                    height: Math.min(104px, Math.max(26px, mtx-input.preferred-height));
+                    content-height: mtx-input.preferred-height;
+                    if root.draft-text == "": Text {
+                        width: parent.width;
+                        height: 26px;
+                        text: root.edit-msg-id != "" ? @tr("Edit message") : @tr("Message");
+                        font-size: 15px; color: root.on-surface-variant.with-alpha(0.55); vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    mtx-input := TextInput {
+                        width: parent.width;
+                        height: Math.max(26px, self.preferred-height);
+                        text <=> root.draft-text; font-size: 15px; color: root.on-surface;
+                        vertical-alignment: center; single-line: false; wrap: word-wrap;
+                        key-pressed(event) => {
+                            if (event.text == Key.Return && !event.modifiers.shift) {
+                                if ((root.draft-text != "" || root.pending-attachment-path != "") && !root.sending) {
+                                    root.send-message(root.draft-text);
+                                }
+                                return accept;
+                            }
+                            reject
+                        }
+                    }
+                }
+                VerticalLayout {
+                    alignment: end;
+                    Rectangle {
+                        width: 44px; height: 28px; background: transparent;
+                        MsgIcon { name: "emoji"; icon-size: 20px; icon-color: root.show-composer-emoji ? root.primary : root.on-surface-variant; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
+                        TouchArea { mouse-cursor: pointer; clicked => { root.show-composer-emoji = !root.show-composer-emoji; } }
+                    }
+                }
+            }
+        }
+        VerticalLayout {
+            alignment: end;
+            Rectangle {
+                width: 48px; height: 48px; border-radius: 24px;
+                background: ((root.draft-text == "" && root.pending-attachment-path == "") || root.sending)
+                    ? root.primary-container.with-alpha(0.35) : root.primary-container;
+                MsgIcon { name: "send"; icon-size: 20px; icon-color: root.on-primary-container; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
+                TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        if ((root.draft-text != "" || root.pending-attachment-path != "") && !root.sending) {
+                            root.send-message(root.draft-text);
+                        }
                     }
                 }
             }

@@ -167,6 +167,7 @@ export component XmppChatView inherits VerticalLayout {
                     }
                     VerticalLayout {
                         horizontal-stretch: 1;
+                        min-width: 0px;
                         spacing: 4px;
                         HorizontalLayout {
                             spacing: 6px;
@@ -228,41 +229,56 @@ export component XmppChatView inherits VerticalLayout {
     // Dino ChatInput with OMEMO badge
     HorizontalLayout {
         spacing: 8px;
-        min-height: 48px;
-        Rectangle {
-            width: 48px; height: 48px; border-radius: 24px; background: root.surface-low;
-            border-width: 1px; border-color: root.primary.with-alpha(0.5);
-            MsgIcon { name: "shield"; icon-size: 18px; icon-color: root.primary; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
-            TouchArea { mouse-cursor: pointer; clicked => { root.open-verify(); } }
+        alignment: stretch;
+        VerticalLayout {
+            alignment: end;
+            Rectangle {
+                width: 48px; height: 48px; border-radius: 24px; background: root.surface-low;
+                border-width: 1px; border-color: root.primary.with-alpha(0.5);
+                MsgIcon { name: "shield"; icon-size: 18px; icon-color: root.primary; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
+                TouchArea { mouse-cursor: pointer; clicked => { root.open-verify(); } }
+            }
         }
         Rectangle {
-            horizontal-stretch: 1; min-height: 48px; border-radius: 24px; background: root.surface-low;
+            horizontal-stretch: 1; min-width: 0px; min-height: 48px; clip: true;
+            border-radius: 24px; background: root.surface-low;
             border-width: 1px; border-color: #ffffff14;
             HorizontalLayout {
-                padding-left: 16px; padding-right: 12px;
-                Rectangle {
-                    horizontal-stretch: 1; background: transparent;
+                padding-left: 16px; padding-right: 12px; padding-top: 10px; padding-bottom: 10px;
+                Flickable {
+                    horizontal-stretch: 1; min-width: 0px;
+                    height: Math.min(104px, Math.max(26px, xmpp-input.preferred-height));
+                    content-height: xmpp-input.preferred-height;
                     if root.draft-text == "": Text {
+                        width: parent.width; height: 26px;
                         text: root.edit-msg-id != "" ? @tr("Edit XMPP message") : @tr("OMEMO encrypted message");
-                        font-size: 15px; color: root.on-surface-variant.with-alpha(0.55); vertical-alignment: center;
+                        font-size: 15px; color: root.on-surface-variant.with-alpha(0.55); vertical-alignment: center; overflow: elide;
                     }
-                    TextInput {
-                        width: 100%; height: 100%; text <=> root.draft-text; font-size: 15px; color: root.on-surface;
-                        vertical-alignment: center; single-line: true;
-                        accepted => {
-                            if (root.draft-text != "" && !root.sending) { root.send-message(root.draft-text); }
+                    xmpp-input := TextInput {
+                        width: parent.width; height: Math.max(26px, self.preferred-height);
+                        text <=> root.draft-text; font-size: 15px; color: root.on-surface;
+                        vertical-alignment: center; single-line: false; wrap: word-wrap;
+                        key-pressed(event) => {
+                            if (event.text == Key.Return && !event.modifiers.shift) {
+                                if (root.draft-text != "" && !root.sending) { root.send-message(root.draft-text); }
+                                return accept;
+                            }
+                            reject
                         }
                     }
                 }
             }
         }
-        Rectangle {
-            width: 48px; height: 48px; border-radius: 24px;
-            background: (root.draft-text == "" || root.sending) ? root.primary-container.with-alpha(0.35) : root.primary-container;
-            MsgIcon { name: "send"; icon-size: 20px; icon-color: root.on-primary-container; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
-            TouchArea {
-                mouse-cursor: pointer;
-                clicked => { if (root.draft-text != "" && !root.sending) { root.send-message(root.draft-text); } }
+        VerticalLayout {
+            alignment: end;
+            Rectangle {
+                width: 48px; height: 48px; border-radius: 24px;
+                background: (root.draft-text == "" || root.sending) ? root.primary-container.with-alpha(0.35) : root.primary-container;
+                MsgIcon { name: "send"; icon-size: 20px; icon-color: root.on-primary-container; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
+                TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { if (root.draft-text != "" && !root.sending) { root.send-message(root.draft-text); } }
+                }
             }
         }
     }
