@@ -815,6 +815,7 @@ pub(crate) fn handle(
                 && !in_osk_region
                 && !server.shell_state.is_locked
                 && !server.shell_state.drawer_open
+                && server.shell_state.mode == PhoneMode::App
                 && focus.is_some()
             {
                 let now = std::time::Instant::now();
