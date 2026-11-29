@@ -22,9 +22,14 @@ It delivers a complete Material 3 Expressive mobile shell (home screen, app draw
 <div align="center">
 
 ### Mobile Shell
-| Greeter / Login | Home Screen |
-|:---:|:---:|
-| <img src="assets/screenshots/greeter.png" width="220" alt="Penumbra Greeter"> | <img src="assets/screenshots/homescreen.png" width="220" alt="Home Screen"> |
+| Greeter / Login | Home Screen | App Drawer |
+|:---:|:---:|:---:|
+| <img src="assets/screenshots/greeter.png" width="200" alt="Penumbra Greeter"> | <img src="assets/screenshots/homescreen.png" width="200" alt="Home Screen"> | <img src="assets/screenshots/app_drawer.png" width="200" alt="App Drawer"> |
+
+### Desktop & Convergence Mode
+| Asymmetric Phone + Desktop Shell (`1692×915`) |
+|:---:|
+| <img src="assets/screenshots/desktop_convergence.png" width="720" alt="Desktop Convergence Mode"> |
 
 ### Native Applications
 | Messaging (`penumbra-messaging`) | Settings (`penumbra-settings`) | Calls (`penumbra-calls`) | Contacts (`penumbra-contacts`) | Clock (`penumbra-clock`) |

@@ -3829,33 +3829,75 @@ impl PenumbraCompositor {
                 // LAYER 5: Overlay (e.g. popups / lock / overview overlay, QuickSettings tiles)
                 draw_render_elements(&mut frame, 1.0, &overlay_elements, &[damage])?;
 
+                let _ = frame.finish()?;
+                drop(framebuffer);
+
                 if state.pending_phone_screenshot
                     || std::path::Path::new("/tmp/take_screenshot").exists()
                 {
                     state.pending_phone_screenshot = false;
                     let _ = std::fs::remove_file("/tmp/take_screenshot");
-                    let (w, h) = (window_size.w, window_size.h);
-                    let mut pixels = vec![0u8; (w * h * 4) as usize];
-                    let _ = frame.with_context(|gl| unsafe {
+                    let full_w = if state.is_convergence_active {
+                        PHONE_W + 1280
+                    } else {
+                        PHONE_W
+                    };
+                    let full_h = PHONE_H;
+                    let full_size: smithay::utils::Size<i32, smithay::utils::Physical> =
+                        (full_w, full_h).into();
+                    let full_damage = Rectangle::from_size(full_size);
+                    let mut shot_tex: smithay::backend::renderer::gles::GlesTexture =
+                        smithay::backend::renderer::Offscreen::create_buffer(
+                            renderer,
+                            smithay::backend::allocator::Fourcc::Abgr8888,
+                            (full_w, full_h).into(),
+                        )?;
+                    let mut shot_target = renderer.bind(&mut shot_tex)?;
+                    let mut shot_frame =
+                        renderer.render(&mut shot_target, full_size, Transform::Flipped180)?;
+                    shot_frame.clear(Color32F::new(0.038, 0.030, 0.055, 1.0), &[full_damage])?;
+                    if state.is_convergence_active {
+                        let divider = Rectangle::new((412, 0).into(), (2, full_h).into());
+                        shot_frame.clear(Color32F::new(0.35, 0.25, 0.50, 1.0), &[divider])?;
+                    }
+                    draw_render_elements(&mut shot_frame, 1.0, &bg_elements, &[full_damage])?;
+                    draw_render_elements(&mut shot_frame, 1.0, &bottom_elements, &[full_damage])?;
+                    draw_render_elements(&mut shot_frame, 1.0, &shell_base, &[full_damage])?;
+                    draw_render_elements(&mut shot_frame, 1.0, &desktop_elements, &[full_damage])?;
+                    draw_render_elements::<GlesRenderer, _, _>(
+                        &mut shot_frame,
+                        1.0,
+                        &scrim_elements,
+                        &[full_damage],
+                    )?;
+                    draw_render_elements(&mut shot_frame, 1.0, &app_elements, &[full_damage])?;
+                    draw_render_elements(&mut shot_frame, 1.0, &overview_elements, &[full_damage])?;
+                    draw_render_elements(&mut shot_frame, 1.0, &chrome_elements, &[full_damage])?;
+                    draw_render_elements(&mut shot_frame, 1.0, &top_elements, &[full_damage])?;
+                    draw_render_elements(&mut shot_frame, 1.0, &overlay_elements, &[full_damage])?;
+
+                    let mut pixels = vec![0u8; (full_w * full_h * 4) as usize];
+                    let _ = shot_frame.with_context(|gl| unsafe {
                         use smithay::backend::renderer::gles::ffi;
                         gl.Finish();
                         gl.ReadPixels(
                             0,
                             0,
-                            w,
-                            h,
+                            full_w,
+                            full_h,
                             ffi::RGBA,
                             ffi::UNSIGNED_BYTE,
                             pixels.as_mut_ptr() as *mut _,
                         );
                     });
-                    if let Some(mut img) = image::RgbaImage::from_raw(w as u32, h as u32, pixels) {
+                    let _ = shot_frame.finish()?;
+                    if let Some(mut img) =
+                        image::RgbaImage::from_raw(full_w as u32, full_h as u32, pixels)
+                    {
                         image::imageops::flip_vertical_in_place(&mut img);
                         let _ = img.save("/tmp/penumbra_screenshot.png");
                     }
                 }
-
-                let _ = frame.finish()?;
 
                 // Send frame callbacks for smooth animation
                 let elapsed = start_time.elapsed().as_millis() as u32;
