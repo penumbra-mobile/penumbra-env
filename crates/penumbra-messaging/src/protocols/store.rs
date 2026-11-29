@@ -158,9 +158,12 @@ impl LocalTimelineStore {
     }
 
     pub fn list_threads(&self, _accounts: &[AccountConfig]) -> Vec<UnifiedThread> {
-        let msgs = self.load();
+        let mut cache = store_cache().lock().unwrap_or_else(|e| e.into_inner());
+        let msgs = cache
+            .entry(self.path.clone())
+            .or_insert_with(|| ensure_migrated_and_load(self.protocol, &self.path));
         let mut threads: Vec<UnifiedThread> = Vec::new();
-        for m in &msgs {
+        for m in msgs.iter() {
             let is_unread = !m.outgoing && !m.read;
             if let Some(existing) = threads.iter_mut().find(|t| t.id == m.thread_id) {
                 if is_unread {
@@ -207,24 +210,48 @@ impl LocalTimelineStore {
     }
 
     pub fn messages_for_thread(&self, thread_id: &str) -> Vec<UnifiedMessage> {
-        self.load()
-            .into_iter()
+        let mut cache = store_cache().lock().unwrap_or_else(|e| e.into_inner());
+        let msgs = cache
+            .entry(self.path.clone())
+            .or_insert_with(|| ensure_migrated_and_load(self.protocol, &self.path));
+        msgs.iter()
             .filter(|m| m.thread_id == thread_id)
+            .cloned()
             .collect()
     }
 
     pub fn mark_thread_read(&self, thread_id: &str) {
-        let mut store = self.load();
-        let mut changed = false;
-        for m in &mut store {
-            if m.thread_id == thread_id && !m.read {
-                m.read = true;
-                changed = true;
+        let updated: Vec<UnifiedMessage> = {
+            let mut cache = store_cache().lock().unwrap_or_else(|e| e.into_inner());
+            let msgs = cache
+                .entry(self.path.clone())
+                .or_insert_with(|| ensure_migrated_and_load(self.protocol, &self.path));
+            let mut changed = Vec::new();
+            for m in msgs.iter_mut() {
+                if m.thread_id == thread_id && !m.read {
+                    m.read = true;
+                    changed.push(m.clone());
+                }
             }
+            changed
+        };
+        if updated.is_empty() {
+            return;
         }
-        if changed {
-            self.save(&store);
-        }
+        let proto_str = self.protocol.as_str();
+        let conn = db_conn().lock().unwrap_or_else(|e| e.into_inner());
+        if let Ok(tx) = conn.unchecked_transaction() {
+            if let Ok(mut stmt) = tx.prepare(
+                "UPDATE messages SET read = 1, payload = ?1 WHERE protocol = ?2 AND id = ?3",
+            ) {
+                for m in &updated {
+                    if let Ok(payload) = serde_json::to_string(m) {
+                        let _ = stmt.execute(params![payload, proto_str, m.id]);
+                    }
+                }
+            }
+            let _ = tx.commit();
+        };
     }
 
     #[allow(clippy::too_many_arguments)]

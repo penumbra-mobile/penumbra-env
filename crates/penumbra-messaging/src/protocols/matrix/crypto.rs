@@ -309,12 +309,42 @@ pub fn process_to_device_events(account_id: &str, events: &[Value]) -> Option<St
                         .pointer("/content/session_key")
                         .and_then(|s| s.as_str());
                     if let (Some(rid), Some(sid), Some(sk_b64)) = (room_id, sess_id, sess_key_b64) {
-                        if let Ok(sk) = SessionKey::from_base64(sk_b64) {
-                            let igs = InboundGroupSession::new(&sk, MegolmConfig::version_1());
-                            state
-                                .inbound_megolm
-                                .insert(format!("{rid}|{sid}"), igs.pickle());
-                            dirty = true;
+                        let igs = if inner_type == "m.forwarded_room_key" {
+                            ExportedSessionKey::from_base64(sk_b64)
+                                .ok()
+                                .map(|esk| InboundGroupSession::import(&esk, MegolmConfig::version_1()))
+                                .or_else(|| {
+                                    SessionKey::from_base64(sk_b64)
+                                        .ok()
+                                        .map(|sk| InboundGroupSession::new(&sk, MegolmConfig::version_1()))
+                                })
+                        } else {
+                            SessionKey::from_base64(sk_b64)
+                                .ok()
+                                .map(|sk| InboundGroupSession::new(&sk, MegolmConfig::version_1()))
+                                .or_else(|| {
+                                    ExportedSessionKey::from_base64(sk_b64)
+                                        .ok()
+                                        .map(|esk| InboundGroupSession::import(&esk, MegolmConfig::version_1()))
+                                })
+                        };
+                        if let Some(new_igs) = igs {
+                            let map_key = format!("{rid}|{sid}");
+                            let new_idx = new_igs.first_known_index();
+                            if let Some(existing_pickle) = state.inbound_megolm.remove(&map_key) {
+                                let existing = InboundGroupSession::from_pickle(existing_pickle);
+                                if new_idx < existing.first_known_index() {
+                                    state.inbound_megolm.insert(map_key.clone(), new_igs.pickle());
+                                    dirty = true;
+                                    evict_inbound_megolm_cache(account_id, &map_key);
+                                } else {
+                                    state.inbound_megolm.insert(map_key, existing.pickle());
+                                }
+                            } else {
+                                state.inbound_megolm.insert(map_key.clone(), new_igs.pickle());
+                                dirty = true;
+                                evict_inbound_megolm_cache(account_id, &map_key);
+                            }
                         }
                     }
                 } else if inner_type == "m.secret.send" {
@@ -336,6 +366,21 @@ pub fn process_to_device_events(account_id: &str, events: &[Value]) -> Option<St
     received_backup_secret
 }
 
+static INBOUND_MEGOLM_CACHE: std::sync::OnceLock<
+    std::sync::Mutex<HashMap<String, Option<InboundGroupSession>>>,
+> = std::sync::OnceLock::new();
+
+fn megolm_cache() -> &'static std::sync::Mutex<HashMap<String, Option<InboundGroupSession>>> {
+    INBOUND_MEGOLM_CACHE.get_or_init(|| std::sync::Mutex::new(HashMap::new()))
+}
+
+fn evict_inbound_megolm_cache(account_id: &str, room_sid: &str) {
+    let full_key = format!("{account_id}|{room_sid}");
+    if let Ok(mut guard) = megolm_cache().lock() {
+        guard.remove(&full_key);
+    }
+}
+
 pub fn decrypt_room_event(account_id: &str, room_id: &str, content: &Value) -> Option<Value> {
     if content["algorithm"].as_str() != Some("m.megolm.v1.aes-sha2") {
         return None;
@@ -344,14 +389,19 @@ pub fn decrypt_room_event(account_id: &str, room_id: &str, content: &Value) -> O
     let ct = content["ciphertext"].as_str()?;
     let msg = MegolmMessage::from_base64(ct).ok()?;
 
-    let mut state = load_or_init(account_id);
-    let key = format!("{room_id}|{sid}");
-    let pickle = state.inbound_megolm.remove(&key)?;
-    let mut igs = InboundGroupSession::from_pickle(pickle);
-    let dec = igs.decrypt(&msg);
-    state.inbound_megolm.insert(key, igs.pickle());
-    save_state(account_id, &state);
-    let ok = dec.ok()?;
+    let full_key = format!("{account_id}|{room_id}|{sid}");
+    let mut guard = megolm_cache().lock().unwrap_or_else(|e| e.into_inner());
+    if !guard.contains_key(&full_key) {
+        let mut state = load_or_init(account_id);
+        let key = format!("{room_id}|{sid}");
+        let session = state
+            .inbound_megolm
+            .remove(&key)
+            .map(InboundGroupSession::from_pickle);
+        guard.insert(full_key.clone(), session);
+    }
+    let igs = guard.get_mut(&full_key).and_then(|opt| opt.as_mut())?;
+    let ok = igs.decrypt(&msg).ok()?;
     serde_json::from_slice(&ok.plaintext).ok()
 }
 
@@ -682,6 +732,9 @@ pub fn sync_own_devices(
     }
 }
 
+static KEY_REQ_CACHE: std::sync::OnceLock<std::sync::Mutex<HashMap<String, u64>>> =
+    std::sync::OnceLock::new();
+
 #[allow(clippy::too_many_arguments)]
 pub fn request_room_key(
     agent: &ureq::Agent,
@@ -693,6 +746,23 @@ pub fn request_room_key(
     sender_key: &str,
     session_id: &str,
 ) {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let cache_key = format!("{room_id}|{session_id}");
+    {
+        let mut guard = KEY_REQ_CACHE
+            .get_or_init(|| std::sync::Mutex::new(HashMap::new()))
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        if let Some(&last) = guard.get(&cache_key) {
+            if now.saturating_sub(last) < 60 {
+                return;
+            }
+        }
+        guard.insert(cache_key, now);
+    }
     let url = format!("{homeserver}/_matrix/client/v3/sendToDevice/m.room_key_request/{}", Uuid::new_v4());
     let _ = agent
         .put(&url)
@@ -732,7 +802,8 @@ pub fn import_megolm_backup_sessions(
         }
         if let Ok(exported) = ExportedSessionKey::from_base64(session_key_b64) {
             let igs = InboundGroupSession::import(&exported, MegolmConfig::version_1());
-            state.inbound_megolm.insert(map_key, igs.pickle());
+            state.inbound_megolm.insert(map_key.clone(), igs.pickle());
+            evict_inbound_megolm_cache(account_id, &map_key);
             imported += 1;
         }
     }

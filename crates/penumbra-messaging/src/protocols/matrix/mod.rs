@@ -57,6 +57,10 @@ struct MatrixRoomMeta {
     can_send: bool,
     prev_batch: String,
     typing_users: Vec<String>,
+    #[serde(default)]
+    read_receipts: HashMap<String, String>,
+    #[serde(default)]
+    is_direct: bool,
     last_ts: u64,
     last_preview: String,
     unread_count: usize,
@@ -75,6 +79,8 @@ impl Default for MatrixRoomMeta {
             can_send: true,
             prev_batch: String::new(),
             typing_users: Vec::new(),
+            read_receipts: HashMap::new(),
+            is_direct: false,
             last_ts: 0,
             last_preview: String::new(),
             unread_count: 0,
@@ -545,7 +551,14 @@ fn ingest_events(
 }
 
 fn apply_state_events(meta: &mut MatrixRoomMeta, state_events: &[Value], my_user_id: &str) {
+    let mut joined_or_invited = 0usize;
     for ev in state_events {
+        if ev["type"].as_str() == Some("m.room.member") {
+            let mship = ev.pointer("/content/membership").and_then(|s| s.as_str()).unwrap_or("");
+            if mship == "join" || mship == "invite" {
+                joined_or_invited += 1;
+            }
+        }
         match ev["type"].as_str().unwrap_or("") {
             "m.room.name" => {
                 if let Some(n) = ev.pointer("/content/name").and_then(|s| s.as_str()) {
@@ -641,6 +654,11 @@ fn apply_state_events(meta: &mut MatrixRoomMeta, state_events: &[Value], my_user
             _ => {}
         }
     }
+    if joined_or_invited == 2 {
+        meta.is_direct = true;
+    } else if joined_or_invited > 2 {
+        meta.is_direct = false;
+    }
 }
 
 fn try_sliding_sync(agent: &ureq::Agent, sess: &mut MatrixSession) -> Result<Option<Value>, String> {
@@ -725,15 +743,17 @@ fn sync_remote_timeline(sess: &mut MatrixSession) -> Result<(), String> {
             sess.to_device_since = td_next.to_string();
         }
         if let Some(td_events) = v.pointer("/extensions/to_device/events").and_then(|e| e.as_array()) {
-            if let Some(secret_b64) =
-                matrix_crypto::process_to_device_events(&sess.account_id, td_events)
-            {
-                match backup::restore_backup_with_secret_b64(&sess.account_id, &secret_b64) {
-                    Ok(msg) => eprintln!("Matrix backup restore via m.secret.send: {msg}"),
-                    Err(e) => eprintln!("Matrix backup restore via m.secret.send failed: {e}"),
+            if !td_events.is_empty() {
+                if let Some(secret_b64) =
+                    matrix_crypto::process_to_device_events(&sess.account_id, td_events)
+                {
+                    match backup::restore_backup_with_secret_b64(&sess.account_id, &secret_b64) {
+                        Ok(msg) => eprintln!("Matrix backup restore via m.secret.send: {msg}"),
+                        Err(e) => eprintln!("Matrix backup restore via m.secret.send failed: {e}"),
+                    }
                 }
+                redecrypt_waiting_messages(&sess.account_id);
             }
-            redecrypt_waiting_messages(&sess.account_id);
         }
         if let Some(pos) = v["pos"].as_str() {
             sess.next_batch = pos.to_string();
@@ -803,15 +823,17 @@ fn sync_remote_timeline(sess: &mut MatrixSession) -> Result<(), String> {
             sess.next_batch = nb.to_string();
         }
         if let Some(td_events) = v.pointer("/to_device/events").and_then(|e| e.as_array()) {
-            if let Some(secret_b64) =
-                matrix_crypto::process_to_device_events(&sess.account_id, td_events)
-            {
-                match backup::restore_backup_with_secret_b64(&sess.account_id, &secret_b64) {
-                    Ok(msg) => eprintln!("Matrix backup restore via m.secret.send: {msg}"),
-                    Err(e) => eprintln!("Matrix backup restore via m.secret.send failed: {e}"),
+            if !td_events.is_empty() {
+                if let Some(secret_b64) =
+                    matrix_crypto::process_to_device_events(&sess.account_id, td_events)
+                {
+                    match backup::restore_backup_with_secret_b64(&sess.account_id, &secret_b64) {
+                        Ok(msg) => eprintln!("Matrix backup restore via m.secret.send: {msg}"),
+                        Err(e) => eprintln!("Matrix backup restore via m.secret.send failed: {e}"),
+                    }
                 }
+                redecrypt_waiting_messages(&sess.account_id);
             }
-            redecrypt_waiting_messages(&sess.account_id);
         }
 
         if let Some(rooms) = v.pointer("/rooms/join").and_then(|r| r.as_object()) {
@@ -857,10 +879,33 @@ fn sync_remote_timeline(sess: &mut MatrixSession) -> Result<(), String> {
                                     arr.iter()
                                         .filter_map(|x| x.as_str())
                                         .filter(|u| *u != sess.user_id)
-                                        .map(|s| s.to_string())
+                                        .map(|uid| {
+                                            crate::protocols::profiles::get_cached_profile(ProtocolKind::Matrix, uid)
+                                                .map(|p| p.display_name)
+                                                .filter(|n| !n.is_empty())
+                                                .unwrap_or_else(|| {
+                                                    uid.trim_start_matches('@')
+                                                        .split(':')
+                                                        .next()
+                                                        .unwrap_or(uid)
+                                                        .to_string()
+                                                })
+                                        })
                                         .collect()
                                 })
                                 .unwrap_or_default();
+                        } else if ev["type"].as_str() == Some("m.receipt") {
+                            if let Some(rc_map) = ev["content"].as_object() {
+                                for (event_id, receipts) in rc_map {
+                                    if let Some(m_read) = receipts.get("m.read").and_then(|r| r.as_object()) {
+                                        for uid in m_read.keys() {
+                                            if uid != &sess.user_id {
+                                                meta.read_receipts.insert(uid.clone(), event_id.clone());
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -1550,6 +1595,7 @@ impl ProtocolBackend for MatrixBackend {
                     t.initials = compute_initials(&m.name);
                 }
                 t.topic = m.topic.clone();
+                t.is_group = !m.is_direct;
                 t.is_invite = m.is_invite;
                 t.can_send = m.can_send;
                 t.can_load_older = !m.prev_batch.is_empty();
@@ -1586,7 +1632,7 @@ impl ProtocolBackend for MatrixBackend {
                     } else {
                         EncryptionState::None
                     },
-                    is_group: true,
+                    is_group: !m.is_direct,
                     is_invite: m.is_invite,
                     can_send: m.can_send,
                     topic: m.topic,
@@ -1974,6 +2020,20 @@ pub fn request_backup_from_verified_devices(account_id: &str) -> usize {
     sent
 }
 
+static FAILED_EVENT_FETCHES: std::sync::OnceLock<std::sync::Mutex<std::collections::HashSet<String>>> =
+    std::sync::OnceLock::new();
+
+pub fn read_receipts_for_thread(thread_id: &str) -> HashMap<String, Vec<String>> {
+    let metas: Vec<MatrixRoomMeta> = load_json_vec(&rooms_meta_path());
+    let mut by_event: HashMap<String, Vec<String>> = HashMap::new();
+    if let Some(m) = metas.iter().find(|m| m.thread_id == thread_id) {
+        for (uid, ev_id) in &m.read_receipts {
+            by_event.entry(ev_id.clone()).or_default().push(uid.clone());
+        }
+    }
+    by_event
+}
+
 /// Re-attempt Megolm decryption on cached messages that previously lacked a room key.
 pub fn redecrypt_waiting_messages(account_id: &str) -> usize {
     let store = matrix_store();
@@ -1994,24 +2054,41 @@ pub fn redecrypt_waiting_messages(account_id: &str) -> usize {
         if m.raw_encrypted_json.is_empty()
             && m.text.starts_with("[Encrypted Megolm event")
         {
-            if let Some(ref sess) = sess_opt {
-                let url = format!(
-                    "{}/_matrix/client/v3/rooms/{}/event/{}",
-                    sess.homeserver,
-                    encode_path_component(&m.peer_id),
-                    encode_path_component(&m.id)
-                );
-                if let Ok(resp) = agent
-                    .get(&url)
-                    .header("Authorization", &format!("Bearer {}", sess.access_token))
-                    .call()
-                {
-                    if let Ok(ev) = parse_matrix_response(resp, "Fetch encrypted event") {
-                        if ev["type"].as_str() == Some("m.room.encrypted") {
-                            if let Ok(raw) = serde_json::to_string(&ev["content"]) {
-                                m.raw_encrypted_json = raw;
-                                store_dirty = true;
+            let already_failed = FAILED_EVENT_FETCHES
+                .get_or_init(|| std::sync::Mutex::new(std::collections::HashSet::new()))
+                .lock()
+                .map(|s| s.contains(&m.id))
+                .unwrap_or(false);
+            if !already_failed {
+                if let Some(ref sess) = sess_opt {
+                    let url = format!(
+                        "{}/_matrix/client/v3/rooms/{}/event/{}",
+                        sess.homeserver,
+                        encode_path_component(&m.peer_id),
+                        encode_path_component(&m.id)
+                    );
+                    let mut fetched = false;
+                    if let Ok(resp) = agent
+                        .get(&url)
+                        .header("Authorization", &format!("Bearer {}", sess.access_token))
+                        .call()
+                    {
+                        if let Ok(ev) = parse_matrix_response(resp, "Fetch encrypted event") {
+                            if ev["type"].as_str() == Some("m.room.encrypted") {
+                                if let Ok(raw) = serde_json::to_string(&ev["content"]) {
+                                    m.raw_encrypted_json = raw;
+                                    store_dirty = true;
+                                    fetched = true;
+                                }
                             }
+                        }
+                    }
+                    if !fetched {
+                        if let Ok(mut s) = FAILED_EVENT_FETCHES
+                            .get_or_init(|| std::sync::Mutex::new(std::collections::HashSet::new()))
+                            .lock()
+                        {
+                            s.insert(m.id.clone());
                         }
                     }
                 }
