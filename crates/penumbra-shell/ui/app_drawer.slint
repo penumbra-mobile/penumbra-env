@@ -5,7 +5,6 @@ import { Icon } from "icon.slint";
 export component DrawerAppTile inherits Rectangle {
     in property <AppItem> app;
     in property <length> base-x: 0px;
-    in property <float> drawer-progress: 1.0;
     in property <bool> is-list-at-top: true;
 
     callback clicked();
@@ -58,9 +57,6 @@ export component DrawerAppTile inherits Rectangle {
             background: Theme.icon-is-path-shape ? transparent : (Theme.themed-icons ? Theme.primary-container : ((root.is-down && !root.is-dragging && !root.is-drawer-grabbing) ? Theme.surface-bright : Theme.surface-container.with-alpha(0.92)));
             border-width: Theme.icon-is-path-shape ? 0px : 1px;
             border-color: Theme.themed-icons ? Theme.primary.with-alpha(0.45) : Theme.specular-rim-active;
-            drop-shadow-blur: 8px;
-            drop-shadow-offset-y: 2px;
-            drop-shadow-color: #00000055;
             x: (parent.width - self.width) / 2;
 
             animate width, height { duration: 110ms; easing: cubic-bezier(0.2, 0.9, 0.3, 1.0); }
@@ -160,7 +156,7 @@ export component DrawerAppTile inherits Rectangle {
                 } else if (root.is-down) {
                     let abs-dy = Math.abs(total-dy);
                     let abs-dx = Math.abs(total-dx);
-                    if (abs-dy > 14.0 || abs-dx > 14.0) {
+                    if (abs-dy > 8.0 || abs-dx > 8.0) {
                         lp-timer.running = false;
                         if (abs-dy > abs-dx * 0.8) {
                             if (root.started-at-top && total-dy > 0.0) {
@@ -595,7 +591,7 @@ export component AppDrawer inherits Rectangle {
                             } else {
                                 let abs-dy = Math.abs(total-dy);
                                 let abs-dx = Math.abs(total-dx);
-                                if (abs-dy > 14.0 || abs-dx > 14.0) {
+                                if (abs-dy > 8.0 || abs-dx > 8.0) {
                                     if (abs-dy > abs-dx * 0.8) {
                                         if (self.started-at-top && total-dy > 0.0) {
                                             self.is-drawer-grabbing = true;
@@ -646,7 +642,6 @@ export component AppDrawer inherits Rectangle {
                     y: Math.floor(idx / 4) * 116px;
                     app: app;
                     base-x: 16px + Math.mod(idx, 4) * list-content.col-w + (list-content.col-w - self.width) / 2;
-                    drawer-progress: root.drawer-progress;
                     is-list-at-top: root.scroll-y >= -1px;
                     clicked => {
                         root.app-clicked(app.id);
