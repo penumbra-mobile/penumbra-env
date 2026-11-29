@@ -406,7 +406,7 @@ export component MatrixChatView inherits VerticalLayout {
                                 background: m.outgoing
                                     ? (m-ta.pressed ? root.primary : root.primary-container)
                                     : (m-ta.pressed ? root.surface-high : root.surface-low);
-                                border-width: 1px;
+                                border-width: m.delivery-status == "failed" ? 1px : 0px;
                                 border-color: m.delivery-status == "failed" ? #ffb4ab : #ffffff12;
                                 mtx-bubble-vl := VerticalLayout {
                                     min-width: 0px;
@@ -519,20 +519,10 @@ export component MatrixChatView inherits VerticalLayout {
                                         }
                                     }
                                 }
-                                m-lp := Timer {
-                                    interval: 450ms;
-                                    running: m-ta.pressed;
-                                    triggered => {
-                                        self.running = false;
-                                        root.open-message-actions(m.id, m.text, m.outgoing);
-                                    }
-                                }
                                 m-ta := TouchArea {
                                     mouse-cursor: pointer;
-                                    pointer-event(ev) => {
-                                        if (ev.kind == PointerEventKind.down && ev.button == PointerEventButton.right) {
-                                            root.open-message-actions(m.id, m.text, m.outgoing);
-                                        }
+                                    clicked => {
+                                        root.open-message-actions(m.id, m.text, m.outgoing);
                                     }
                                 }
                             }
@@ -545,7 +535,7 @@ export component MatrixChatView inherits VerticalLayout {
                                     height: 26px;
                                     border-radius: 13px;
                                     background: root.surface-high;
-                                    border-width: 1px;
+                                    border-width: m.delivery-status == "failed" ? 1px : 0px;
                                     border-color: #ffffff1a;
                                     rx-txt := Text {
                                         text: m.reactions-text;

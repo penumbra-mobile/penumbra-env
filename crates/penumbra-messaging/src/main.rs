@@ -65,6 +65,27 @@ fn format_reactions(m: &UnifiedMessage) -> String {
 }
 
 fn apply_accounts_to_ui(ui: &MessagingWindow, accounts: &[AccountConfig]) {
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    accounts.len().hash(&mut hasher);
+    for a in accounts {
+        a.id.hash(&mut hasher);
+        a.protocol.as_str().hash(&mut hasher);
+        a.display_name.hash(&mut hasher);
+        a.address.hash(&mut hasher);
+        a.server.hash(&mut hasher);
+        a.enabled.hash(&mut hasher);
+        a.connected.hash(&mut hasher);
+        a.status_note.hash(&mut hasher);
+    }
+    let sig = hasher.finish();
+    let unchanged = LAST_ACCOUNTS_SIG.with(|c| {
+        let prev = c.get();
+        c.set(Some(sig));
+        prev == Some(sig)
+    });
+    if unchanged {
+        return;
+    }
     let rows: Vec<AccountItem> = accounts
         .iter()
         .map(|a| AccountItem {
@@ -151,11 +172,12 @@ fn apply_settings_to_ui(ui: &MessagingWindow, s: &AppSettings, cache_bytes: u64)
 }
 
 const MAX_CACHED_IMAGES: usize = 256;
-const MAX_UI_MESSAGES: usize = 80;
+const MAX_UI_MESSAGES: usize = 50;
 
 thread_local! {
     static IMAGE_CACHE: RefCell<(VecDeque<String>, HashMap<String, slint::Image>)> =
         RefCell::new((VecDeque::new(), HashMap::new()));
+    static LAST_ACCOUNTS_SIG: Cell<Option<u64>> = const { Cell::new(None) };
     static LAST_THREADS_SIG: Cell<Option<(u64, String)>> = const { Cell::new(None) };
     static LAST_MESSAGES_SIG: Cell<Option<(u64, String)>> = const { Cell::new(None) };
     static LAST_DEVICES_SIG: Cell<Option<u64>> = const { Cell::new(None) };
@@ -2436,7 +2458,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
 
         tick_count = tick_count.wrapping_add(1);
-        let sync_due = tick_count % 4 == 0;
+        let sync_due = tick_count.is_multiple_of(42);
         if sync_due && !sync_in_flight {
             sync_in_flight = true;
             let (pf, af, q, cs) = current_filters(&w);
