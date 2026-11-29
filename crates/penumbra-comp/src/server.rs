@@ -3829,6 +3829,32 @@ impl PenumbraCompositor {
                 // LAYER 5: Overlay (e.g. popups / lock / overview overlay, QuickSettings tiles)
                 draw_render_elements(&mut frame, 1.0, &overlay_elements, &[damage])?;
 
+                if state.pending_phone_screenshot
+                    || std::path::Path::new("/tmp/take_screenshot").exists()
+                {
+                    state.pending_phone_screenshot = false;
+                    let _ = std::fs::remove_file("/tmp/take_screenshot");
+                    let (w, h) = (window_size.w, window_size.h);
+                    let mut pixels = vec![0u8; (w * h * 4) as usize];
+                    let _ = frame.with_context(|gl| unsafe {
+                        use smithay::backend::renderer::gles::ffi;
+                        gl.Finish();
+                        gl.ReadPixels(
+                            0,
+                            0,
+                            w,
+                            h,
+                            ffi::RGBA,
+                            ffi::UNSIGNED_BYTE,
+                            pixels.as_mut_ptr() as *mut _,
+                        );
+                    });
+                    if let Some(mut img) = image::RgbaImage::from_raw(w as u32, h as u32, pixels) {
+                        image::imageops::flip_vertical_in_place(&mut img);
+                        let _ = img.save("/tmp/penumbra_screenshot.png");
+                    }
+                }
+
                 let _ = frame.finish()?;
 
                 // Send frame callbacks for smooth animation
