@@ -1819,21 +1819,21 @@ export component MessagingWindow inherits Window {
         }
     }
 
-    // Direct 1-tap device verification sheet (OMEMO / Megolm)
+    // Direct 1-tap device verification page (full-screen on mobile, centered card on wide)
     if root.show-verify-sheet: Rectangle {
         width: 100%;
         height: 100%;
-        background: #000000a6;
-        TouchArea { clicked => { root.show-verify-sheet = false; } }
+        background: root.wide-layout ? #000000a6 : root.surface-low;
+        TouchArea { clicked => { if (root.wide-layout) { root.show-verify-sheet = false; } } }
 
         Rectangle {
-            width: Math.min(440px, parent.width - 32px);
-            height: Math.min(440px, parent.height - 64px);
+            width: root.wide-layout ? Math.min(480px, parent.width - 48px) : parent.width;
+            height: root.wide-layout ? Math.min(540px, parent.height - 48px) : parent.height;
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
-            border-radius: 28px;
+            border-radius: root.wide-layout ? 24px : 0px;
             background: root.surface-low;
-            border-width: 1px;
+            border-width: root.wide-layout ? 1px : 0px;
             border-color: #ffffff1f;
             TouchArea {}
 
@@ -2140,20 +2140,21 @@ export component MessagingWindow inherits Window {
     }
 
     // Matrix Room Details & Invite Sheet
+    // Matrix Room Details & Members page (full-screen on mobile, centered card on wide)
     if root.show-room-info-sheet: Rectangle {
         width: 100%;
         height: 100%;
-        background: #000000a6;
-        TouchArea { clicked => { root.show-room-info-sheet = false; } }
+        background: root.wide-layout ? #000000a6 : root.surface-low;
+        TouchArea { clicked => { if (root.wide-layout) { root.show-room-info-sheet = false; } } }
 
         Rectangle {
-            width: Math.min(440px, parent.width - 28px);
-            height: Math.min(580px, parent.height - 44px);
+            width: root.wide-layout ? Math.min(480px, parent.width - 48px) : parent.width;
+            height: root.wide-layout ? Math.min(640px, parent.height - 48px) : parent.height;
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
-            border-radius: 28px;
+            border-radius: root.wide-layout ? 24px : 0px;
             background: root.surface-low;
-            border-width: 1px;
+            border-width: root.wide-layout ? 1px : 0px;
             border-color: #ffffff1f;
             TouchArea {}
 
@@ -2340,20 +2341,21 @@ export component MessagingWindow inherits Window {
     }
 
     // Matrix Public Room Directory Sheet
+    // Matrix Room Directory & Create Room page (full-screen on mobile, centered card on wide)
     if root.show-directory-sheet: Rectangle {
         width: 100%;
         height: 100%;
-        background: #000000a6;
-        TouchArea { clicked => { root.show-directory-sheet = false; } }
+        background: root.wide-layout ? #000000a6 : root.surface-low;
+        TouchArea { clicked => { if (root.wide-layout) { root.show-directory-sheet = false; } } }
 
         Rectangle {
-            width: Math.min(460px, parent.width - 32px);
-            height: Math.min(580px, parent.height - 48px);
+            width: root.wide-layout ? Math.min(480px, parent.width - 48px) : parent.width;
+            height: root.wide-layout ? Math.min(640px, parent.height - 48px) : parent.height;
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
-            border-radius: 28px;
+            border-radius: root.wide-layout ? 24px : 0px;
             background: root.surface-low;
-            border-width: 1px;
+            border-width: root.wide-layout ? 1px : 0px;
             border-color: #ffffff1f;
             TouchArea {}
 

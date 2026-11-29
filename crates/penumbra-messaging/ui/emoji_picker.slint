@@ -1,0 +1,83 @@
+import { EmojiAssets } from "emoji_assets.slint";
+
+export component EmojiPickerPanel inherits Rectangle {
+    in property <color> surface-low;
+    in property <color> surface-high;
+    in property <color> primary;
+    in property <color> primary-container;
+    in property <color> on-primary-container;
+    in property <color> on-surface;
+    in property <color> on-surface-variant;
+
+    in-out property <int> active-tab: 0;
+    callback emoji-picked(string);
+    callback close-picker();
+
+    height: 224px;
+    border-radius: 20px;
+    background: root.surface-low;
+    border-width: 1px;
+    border-color: #ffffff14;
+    clip: true;
+
+    VerticalLayout {
+        padding: 8px;
+        spacing: 6px;
+
+        HorizontalLayout {
+            height: 36px;
+            spacing: 6px;
+            for cat[idx] in [@tr("Smileys"), @tr("Gestures"), @tr("Symbols")]: Rectangle {
+                horizontal-stretch: 1;
+                height: 36px;
+                border-radius: 18px;
+                background: root.active-tab == idx ? root.primary-container : root.surface-high;
+                Text {
+                    text: cat;
+                    font-size: 12px;
+                    font-weight: root.active-tab == idx ? 700 : 600;
+                    color: root.active-tab == idx ? root.on-primary-container : root.on-surface-variant;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+                TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.active-tab = idx; }
+                }
+            }
+        }
+
+        Flickable {
+            vertical-stretch: 1;
+            content-width: self.width;
+            content-height: grid-col.min-height;
+            grid-col := VerticalLayout {
+                width: parent.width;
+                spacing: 4px;
+                for row in [0, 1, 2, 3]: HorizontalLayout {
+                    height: 44px;
+                    spacing: 2px;
+                    for col in [0, 1, 2, 3, 4]: Rectangle {
+                        property <int> item-idx: root.active-tab * 20 + row * 5 + col;
+                        horizontal-stretch: 1;
+                        height: 44px;
+                        border-radius: 12px;
+                        background: cell-ta.pressed ? root.surface-high : transparent;
+                        Image {
+                            source: EmojiAssets.picker-icons[item-idx];
+                            width: 28px;
+                            height: 28px;
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                            image-fit: contain;
+                        }
+                        cell-ta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.emoji-picked(EmojiAssets.picker-chars[item-idx]); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

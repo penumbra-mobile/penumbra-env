@@ -1,6 +1,7 @@
 import { ChatBubble } from "../../types.slint";
 import { MsgIcon } from "../../icons.slint";
 import { EmojiAssets } from "../../emoji_assets.slint";
+import { EmojiPickerPanel } from "../../emoji_picker.slint";
 
 export component MatrixChatView inherits VerticalLayout {
     in property <bool> wide-layout;
@@ -410,6 +411,12 @@ export component MatrixChatView inherits VerticalLayout {
                                     : (m-ta.pressed ? root.surface-high : root.surface-low);
                                 border-width: m.delivery-status == "failed" ? 1px : 0px;
                                 border-color: m.delivery-status == "failed" ? #ffb4ab : #ffffff12;
+                                m-ta := TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => {
+                                        root.open-message-actions(m.id, m.text, m.outgoing);
+                                    }
+                                }
                                 mtx-bubble-vl := VerticalLayout {
                                     min-width: 0px;
                                     padding-left: 12px;
@@ -527,12 +534,6 @@ export component MatrixChatView inherits VerticalLayout {
                                         }
                                     }
                                 }
-                                m-ta := TouchArea {
-                                    mouse-cursor: pointer;
-                                    clicked => {
-                                        root.open-message-actions(m.id, m.text, m.outgoing);
-                                    }
-                                }
                             }
 
                             // Element X: Reaction pills sit OUTSIDE & BELOW the bubble
@@ -623,37 +624,6 @@ export component MatrixChatView inherits VerticalLayout {
         }
     }
 
-    if !root.active-can-send: Rectangle {
-        height: 48px;
-        border-radius: 24px;
-        background: root.surface-low;
-        Text {
-            text: @tr("Read-only channel (insufficient permissions to post)");
-            font-size: 13px; color: root.on-surface-variant; horizontal-alignment: center; vertical-alignment: center;
-        }
-    }
-
-    if root.show-composer-emoji && root.active-can-send: Rectangle {
-        height: 48px;
-        border-radius: 18px;
-        background: root.surface-low;
-        HorizontalLayout {
-            padding-left: 8px; padding-right: 8px; spacing: 4px;
-            for ce[idx] in ["😀", "😂", "🥰", "😎", "👍", "❤️", "🔥", "🎉", "🙏", "🤔"]: Rectangle {
-                horizontal-stretch: 1; height: 44px; border-radius: 12px;
-                Image {
-                    source: EmojiAssets.rx-icons[idx];
-                    width: 24px;
-                    height: 24px;
-                    x: (parent.width - self.width) / 2;
-                    y: (parent.height - self.height) / 2;
-                    image-fit: contain;
-                }
-                TouchArea { mouse-cursor: pointer; clicked => { root.draft-text = root.draft-text + ce; } }
-            }
-        }
-    }
-
     if root.active-typing-label != "": HorizontalLayout {
         padding-left: 8px;
         padding-right: 8px;
@@ -663,6 +633,20 @@ export component MatrixChatView inherits VerticalLayout {
             font-size: 12px;
             font-italic: true;
             color: root.primary;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+
+    if !root.active-can-send && !root.active-is-invite: Rectangle {
+        height: 44px;
+        border-radius: 22px;
+        background: root.surface-low;
+        Text {
+            text: @tr("You don't have permission to send messages here");
+            font-size: 13px;
+            color: root.on-surface-variant;
+            horizontal-alignment: center;
             vertical-alignment: center;
             overflow: elide;
         }
@@ -744,5 +728,17 @@ export component MatrixChatView inherits VerticalLayout {
                 }
             }
         }
+    }
+
+    if root.show-composer-emoji && root.active-can-send: EmojiPickerPanel {
+        surface-low: root.surface-low;
+        surface-high: root.surface-high;
+        primary: root.primary;
+        primary-container: root.primary-container;
+        on-primary-container: root.on-primary-container;
+        on-surface: root.on-surface;
+        on-surface-variant: root.on-surface-variant;
+        emoji-picked(e) => { root.draft-text = root.draft-text + e; }
+        close-picker => { root.show-composer-emoji = false; }
     }
 }

@@ -196,6 +196,10 @@ export component MattermostChatView inherits VerticalLayout {
                             clip: true;
                             border-radius: 16px;
                             background: msg.outgoing ? root.primary-container : root.surface-low;
+                            TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.open-message-actions(msg.id, msg.text, msg.outgoing); }
+                            }
                             mm-bubble-hl := HorizontalLayout {
                                 padding-left: 12px; padding-right: 12px; padding-top: 8px; padding-bottom: 8px;
                                 VerticalLayout {
@@ -263,10 +267,6 @@ export component MattermostChatView inherits VerticalLayout {
                                         color: root.on-surface;
                                     }
                                 }
-                            }
-                            TouchArea {
-                                mouse-cursor: pointer;
-                                clicked => { root.open-message-actions(msg.id, msg.text, msg.outgoing); }
                             }
                         }
                     }
