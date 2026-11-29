@@ -46,16 +46,34 @@ pub fn avatar_cache_path(key: &str, ext: &str) -> PathBuf {
     avatar_cache_dir().join(format!("{}.{}", &digest[..24], ext))
 }
 
+static PROFILE_MEM_CACHE: std::sync::OnceLock<std::sync::Mutex<Option<HashMap<String, CachedUserProfile>>>> =
+    std::sync::OnceLock::new();
+
+fn cache_lock() -> &'static std::sync::Mutex<Option<HashMap<String, CachedUserProfile>>> {
+    PROFILE_MEM_CACHE.get_or_init(|| std::sync::Mutex::new(None))
+}
+
 pub fn load_profiles_map() -> HashMap<String, CachedUserProfile> {
-    if let Ok(raw) = fs::read_to_string(profiles_file_path()) {
-        if let Ok(map) = serde_json::from_str::<HashMap<String, CachedUserProfile>>(&raw) {
-            return map;
+    if let Ok(guard) = cache_lock().lock() {
+        if let Some(map) = guard.as_ref() {
+            return map.clone();
         }
     }
-    HashMap::new()
+    let map = if let Ok(raw) = fs::read_to_string(profiles_file_path()) {
+        serde_json::from_str::<HashMap<String, CachedUserProfile>>(&raw).unwrap_or_default()
+    } else {
+        HashMap::new()
+    };
+    if let Ok(mut guard) = cache_lock().lock() {
+        *guard = Some(map.clone());
+    }
+    map
 }
 
 pub fn save_profiles_map(map: &HashMap<String, CachedUserProfile>) {
+    if let Ok(mut guard) = cache_lock().lock() {
+        *guard = Some(map.clone());
+    }
     let path = profiles_file_path();
     if let Some(parent) = path.parent() {
         let _ = fs::create_dir_all(parent);

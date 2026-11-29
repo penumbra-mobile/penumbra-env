@@ -11,7 +11,7 @@ name = "penumbra-messaging"
 path = "src/main.rs"
 
 [dependencies]
-slint = { version = "1.18", default-features = false, features = ["backend-winit", "compat-1-2", "image-default-formats", "renderer-software", "std"] }
+slint = { version = "1.18", default-features = false, features = ["backend-winit", "compat-1-2", "image-default-formats", "renderer-femtovg", "renderer-software", "std"] }
 i-slint-common = { version = "1.18", features = ["fontconfig-dlopen"] }
 clap = { version = "4.5", features = ["derive"] }
 serde = { version = "1.0", features = ["derive"] }
@@ -31,6 +31,8 @@ sha2 = "0.11"
 hex = "0.4"
 tracing = "0.1"
 tracing-subscriber = "0.3"
+rusqlite = { version = "0.32", features = ["bundled"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif"] }
 
 [build-dependencies]
 slint-build = "1.18"

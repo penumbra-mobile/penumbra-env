@@ -4,13 +4,15 @@
 mod platform;
 mod protocols;
 
-use std::collections::VecDeque;
+use std::cell::{Cell, RefCell};
+use std::collections::{HashMap, VecDeque};
+use std::hash::{Hash, Hasher};
 use std::rc::Rc;
 use std::sync::mpsc;
 use std::time::Duration;
 
 use clap::Parser;
-use slint::{ComponentHandle, ModelRc, Timer, TimerMode, VecModel};
+use slint::{ComponentHandle, Model, ModelRc, Timer, TimerMode, VecModel};
 
 use protocols::{
     self as messaging, profiles::{self, CachedUserProfile}, AccountConfig, AppSettings,
@@ -87,6 +89,22 @@ fn apply_accounts_to_ui(ui: &MessagingWindow, accounts: &[AccountConfig]) {
         })
         .collect();
     ui.set_accounts(ModelRc::from(Rc::new(VecModel::from(rows))));
+    let mut avail: Vec<slint::SharedString> = vec!["All".into()];
+    for (label, proto) in [
+        ("SMS", ProtocolKind::Sms),
+        ("XMPP", ProtocolKind::Xmpp),
+        ("Matrix", ProtocolKind::Matrix),
+        ("Mattermost", ProtocolKind::Mattermost),
+    ] {
+        if accounts.iter().any(|a| a.protocol == proto && a.enabled) {
+            avail.push(label.into());
+        }
+    }
+    let cur_pf: String = ui.get_protocol_filter().into();
+    if !avail.iter().any(|p| p.as_str() == cur_pf) {
+        ui.set_protocol_filter("All".into());
+    }
+    ui.set_available_protocols(ModelRc::from(Rc::new(VecModel::from(avail))));
     refresh_filtered_accounts(ui);
 }
 
@@ -132,10 +150,93 @@ fn apply_settings_to_ui(ui: &MessagingWindow, s: &AppSettings, cache_bytes: u64)
     ui.set_media_cache_label(format_cache_bytes(cache_bytes).into());
 }
 
+const MAX_CACHED_IMAGES: usize = 256;
+const MAX_UI_MESSAGES: usize = 80;
+
+thread_local! {
+    static IMAGE_CACHE: RefCell<(VecDeque<String>, HashMap<String, slint::Image>)> =
+        RefCell::new((VecDeque::new(), HashMap::new()));
+    static LAST_THREADS_SIG: Cell<Option<(u64, String)>> = const { Cell::new(None) };
+    static LAST_MESSAGES_SIG: Cell<Option<(u64, String)>> = const { Cell::new(None) };
+    static LAST_DEVICES_SIG: Cell<Option<u64>> = const { Cell::new(None) };
+}
+
+fn cache_slint_image_insert(key: String, img: slint::Image) {
+    IMAGE_CACHE.with(|c| {
+        let mut guard = c.borrow_mut();
+        if !guard.1.contains_key(&key) {
+            if guard.0.len() >= MAX_CACHED_IMAGES {
+                if let Some(evicted) = guard.0.pop_front() {
+                    guard.1.remove(&evicted);
+                }
+            }
+            guard.0.push_back(key.clone());
+            guard.1.insert(key, img);
+        }
+    });
+}
+
+fn load_cached_thumb_image(path: &str, max_dim: u32) -> Option<slint::Image> {
+    if path.is_empty() {
+        return None;
+    }
+    let cache_key = format!("{max_dim}:{path}");
+    if let Some(hit) = IMAGE_CACHE.with(|c| c.borrow().1.get(&cache_key).cloned()) {
+        return Some(hit);
+    }
+
+    let src_path = std::path::Path::new(path);
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    path.hash(&mut h);
+    max_dim.hash(&mut h);
+    if let Ok(meta) = std::fs::metadata(src_path) {
+        if let Ok(mtime) = meta.modified() {
+            if let Ok(dur) = mtime.duration_since(std::time::UNIX_EPOCH) {
+                dur.as_secs().hash(&mut h);
+            }
+        }
+    }
+    let thumb_dir = messaging::messaging_dir().join("media_cache").join("thumbs");
+    let _ = std::fs::create_dir_all(&thumb_dir);
+    let thumb_path = thumb_dir.join(format!("{:x}_{max_dim}.png", h.finish()));
+
+    if !thumb_path.exists() {
+        if let Ok(reader) = image::ImageReader::open(src_path).and_then(|r| Ok(r.with_guessed_format())) {
+            if let Ok(r) = reader {
+                if let Ok(decoded) = r.decode() {
+                    if decoded.width() > max_dim || decoded.height() > max_dim {
+                        let resized = decoded.thumbnail(max_dim, max_dim);
+                        let _ = resized.save(&thumb_path);
+                    }
+                }
+            }
+        }
+    }
+
+    let load_target = if thumb_path.exists() { thumb_path.as_path() } else { src_path };
+    let loaded = slint::Image::load_from_path(load_target).ok()?;
+    cache_slint_image_insert(cache_key, loaded.clone());
+    Some(loaded)
+}
+
+fn load_cached_slint_image(path: &str) -> Option<slint::Image> {
+    load_cached_thumb_image(path, 720)
+}
+
+fn clear_cached_slint_images() {
+    IMAGE_CACHE.with(|c| {
+        let mut guard = c.borrow_mut();
+        guard.0.clear();
+        guard.1.clear();
+    });
+    LAST_THREADS_SIG.with(|c| c.set(None));
+    LAST_MESSAGES_SIG.with(|c| c.set(None));
+}
+
 fn load_avatar_slint_image(protocol: ProtocolKind, user_id: &str) -> (bool, slint::Image, String) {
     if let Some(mut prof) = profiles::get_cached_profile(protocol, user_id) {
         let mut img = if !prof.local_avatar_path.is_empty() {
-            slint::Image::load_from_path(std::path::Path::new(&prof.local_avatar_path)).ok()
+            load_cached_thumb_image(&prof.local_avatar_path, 128)
         } else {
             None
         };
@@ -156,7 +257,7 @@ fn load_avatar_slint_image(protocol: ProtocolKind, user_id: &str) -> (bool, slin
                         let _ = std::fs::remove_file(&prof.local_avatar_path);
                         prof.local_avatar_path = fixed_path.to_string_lossy().to_string();
                         profiles::upsert_cached_profile(prof.clone());
-                        img = slint::Image::load_from_path(&fixed_path).ok();
+                        img = load_cached_thumb_image(&prof.local_avatar_path, 128);
                     }
                 }
             }
@@ -166,8 +267,41 @@ fn load_avatar_slint_image(protocol: ProtocolKind, user_id: &str) -> (bool, slin
     (false, slint::Image::default(), String::new())
 }
 
+fn threads_signature(threads: &[UnifiedThread]) -> u64 {
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    threads.len().hash(&mut h);
+    for t in threads {
+        t.id.hash(&mut h);
+        t.display_name.hash(&mut h);
+        t.last_message.hash(&mut h);
+        format_rel(t.last_timestamp_secs).hash(&mut h);
+        t.unread_count.hash(&mut h);
+        t.encryption.as_str().hash(&mut h);
+        t.is_invite.hash(&mut h);
+        t.topic.hash(&mut h);
+        t.typing_label.hash(&mut h);
+        t.can_load_older.hash(&mut h);
+        t.can_send.hash(&mut h);
+        if let Some(p) = profiles::get_cached_profile(t.protocol, &t.peer_id) {
+            p.local_avatar_path.hash(&mut h);
+            p.display_name.hash(&mut h);
+        }
+    }
+    h.finish()
+}
+
 fn apply_threads_to_ui(ui: &MessagingWindow, threads: &[UnifiedThread]) {
     let active_tid: String = ui.get_active_thread_id().into();
+    let sig = threads_signature(threads);
+    let unchanged = LAST_THREADS_SIG.with(|c| {
+        let prev = c.take();
+        let same = prev.as_ref().is_some_and(|(s, tid)| *s == sig && *tid == active_tid);
+        c.set(Some((sig, active_tid.clone())));
+        same
+    });
+    if unchanged {
+        return;
+    }
     let rows: Vec<ThreadRow> = threads
         .iter()
         .map(|t| {
@@ -179,6 +313,7 @@ fn apply_threads_to_ui(ui: &MessagingWindow, threads: &[UnifiedThread]) {
             } else {
                 t.display_name.clone()
             };
+            let preview: String = t.last_message.split_whitespace().collect::<Vec<_>>().join(" ");
             ThreadRow {
                 thread_id: t.id.clone().into(),
                 protocol: t.protocol.short_badge().into(),
@@ -188,7 +323,7 @@ fn apply_threads_to_ui(ui: &MessagingWindow, threads: &[UnifiedThread]) {
                 initials: t.initials.clone().into(),
                 has_avatar,
                 avatar_image,
-                last_message: t.last_message.clone().into(),
+                last_message: preview.into(),
                 time_label: format_rel(t.last_timestamp_secs).into(),
                 unread_count: t.unread_count as i32,
                 encryption: t.encryption.as_str().into(),
@@ -213,6 +348,15 @@ fn apply_threads_to_ui(ui: &MessagingWindow, threads: &[UnifiedThread]) {
         ui.set_active_can_load_older(cur.can_load_older);
         ui.set_active_can_send(cur.can_send);
     }
+    let cur_threads = ui.get_threads();
+    if let Some(vec_model) = cur_threads.as_any().downcast_ref::<VecModel<ThreadRow>>() {
+        if vec_model.row_count() == rows.len() {
+            for (i, r) in rows.into_iter().enumerate() {
+                vec_model.set_row_data(i, r);
+            }
+            return;
+        }
+    }
     ui.set_threads(ModelRc::from(Rc::new(VecModel::from(rows))));
 }
 
@@ -229,14 +373,52 @@ fn format_date_sep(ts: u64) -> String {
     }
 }
 
+fn messages_signature(msgs: &[UnifiedMessage]) -> u64 {
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    msgs.len().hash(&mut h);
+    for m in msgs {
+        m.id.hash(&mut h);
+        m.text.hash(&mut h);
+        m.edited.hash(&mut h);
+        m.delivery_status.as_str().hash(&mut h);
+        m.local_image_path.hash(&mut h);
+        m.reactions.len().hash(&mut h);
+        for r in &m.reactions {
+            r.emoji.hash(&mut h);
+            r.count.hash(&mut h);
+            r.by_me.hash(&mut h);
+        }
+        let sender_key = if m.sender_name.is_empty() { &m.peer_id } else { &m.sender_name };
+        if let Some(p) = profiles::get_cached_profile(m.protocol, sender_key) {
+            p.local_avatar_path.hash(&mut h);
+            p.display_name.hash(&mut h);
+        }
+    }
+    h.finish()
+}
+
 fn apply_messages_to_ui(ui: &MessagingWindow, msgs: &[UnifiedMessage]) {
+    let window_start = msgs.len().saturating_sub(MAX_UI_MESSAGES);
+    let windowed = &msgs[window_start..];
+    let active_tid: String = ui.get_active_thread_id().into();
+    let sig = messages_signature(windowed);
+    let unchanged = LAST_MESSAGES_SIG.with(|c| {
+        let prev = c.take();
+        let same = prev.as_ref().is_some_and(|(s, tid)| *s == sig && *tid == active_tid);
+        c.set(Some((sig, active_tid)));
+        same
+    });
+    if unchanged {
+        return;
+    }
+
     let mut prev_day: Option<u64> = None;
     let mut prev_sender: Option<(bool, String, u64)> = None;
-    let bubbles: Vec<ChatBubble> = msgs
+    let bubbles: Vec<ChatBubble> = windowed
         .iter()
         .map(|m| {
             let loaded_img = if !m.local_image_path.is_empty() {
-                slint::Image::load_from_path(std::path::Path::new(&m.local_image_path)).ok()
+                load_cached_slint_image(&m.local_image_path)
             } else {
                 None
             };
@@ -362,10 +544,46 @@ fn apply_messages_to_ui(ui: &MessagingWindow, msgs: &[UnifiedMessage]) {
             }
         })
         .collect();
+    let cur_msgs = ui.get_messages();
+    if let Some(vec_model) = cur_msgs.as_any().downcast_ref::<VecModel<ChatBubble>>() {
+        let old_len = vec_model.row_count();
+        if old_len == bubbles.len() {
+            for (i, b) in bubbles.into_iter().enumerate() {
+                vec_model.set_row_data(i, b);
+            }
+            return;
+        } else if old_len + 1 == bubbles.len()
+            && old_len > 0
+            && vec_model
+                .row_data(old_len - 1)
+                .is_some_and(|last| last.id == bubbles[old_len - 1].id)
+        {
+            vec_model.push(bubbles.into_iter().last().expect("non-empty"));
+            return;
+        }
+    }
     ui.set_messages(ModelRc::from(Rc::new(VecModel::from(bubbles))));
 }
 
 fn apply_devices_to_ui(ui: &MessagingWindow, devs: &[DeviceIdentity]) {
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    devs.len().hash(&mut h);
+    for d in devs {
+        d.device_id.hash(&mut h);
+        d.label.hash(&mut h);
+        d.fingerprint.hash(&mut h);
+        d.verified.hash(&mut h);
+    }
+    let sig = h.finish();
+    let unchanged = LAST_DEVICES_SIG.with(|c| {
+        let same = c.get() == Some(sig);
+        c.set(Some(sig));
+        same
+    });
+    if unchanged {
+        return;
+    }
+
     let rows: Vec<DeviceRow> = devs
         .iter()
         .map(|d| DeviceRow {
@@ -635,7 +853,26 @@ fn open_thread_state(ui: &MessagingWindow, thread_id: &str) {
     let display = if proto == ProtocolKind::Sms {
         platform::resolve_contact_name(&peer).unwrap_or_default()
     } else {
-        String::new()
+        let model = ui.get_threads();
+        if let Some(r) = (0..model.row_count())
+            .filter_map(|i| model.row_data(i))
+            .find(|r| r.thread_id.as_str() == thread_id)
+        {
+            ui.set_active_peer_initials(r.initials.clone());
+            ui.set_active_has_avatar(r.has_avatar);
+            ui.set_active_peer_avatar(r.avatar_image.clone());
+            ui.set_active_topic(r.topic.clone());
+            ui.set_active_can_load_older(r.can_load_older);
+            r.display_name.to_string()
+        } else {
+            ui.set_active_peer_initials(
+                peer.chars().take(2).collect::<String>().to_uppercase().into(),
+            );
+            ui.set_active_has_avatar(false);
+            ui.set_active_topic("".into());
+            ui.set_active_can_load_older(false);
+            String::new()
+        }
     };
     ui.set_active_peer_name(display.into());
     ui.set_composing_new(false);
@@ -658,6 +895,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let _ = slint::select_bundled_translation(if lang == "en" { "" } else { &lang });
 
     let ui = MessagingWindow::new()?;
+    let low_fx = std::env::var("PENUMBRA_LOW_FX").as_deref() == Ok("1")
+        || std::env::var("SLINT_BACKEND")
+            .map(|b| b.to_ascii_lowercase().contains("software"))
+            .unwrap_or(false);
+    ui.set_low_fx(low_fx);
     apply_palette(&ui);
     reload_contact_suggestions(&ui, "");
 
@@ -691,7 +933,58 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     let (cmd_tx, cmd_rx) = mpsc::channel::<WorkerCmd>();
+    let (sync_tx, sync_rx) = mpsc::channel::<WorkerCmd>();
     let (evt_tx, evt_rx) = mpsc::channel::<WorkerEvt>();
+
+    // Dedicated background sync thread so user actions (send, open chat, reactions) never block behind /sync
+    {
+        let sync_evt_tx = evt_tx.clone();
+        std::thread::spawn(move || {
+            let service = UnifiedMessagingService::new();
+            while let Ok(cmd) = sync_rx.recv() {
+                if let WorkerCmd::Sync {
+                    protocol_filter,
+                    account_filter,
+                    query,
+                    active_thread,
+                    chat_search,
+                } = cmd
+                {
+                    if !active_thread.is_empty() {
+                        let _ = service.sync_all_accounts();
+                        service.mark_thread_read(&active_thread);
+                        let msgs = service.messages_for_thread(&active_thread, &chat_search);
+                        let mut devs = messaging::list_devices_for_thread(&active_thread);
+                        if let Some((ProtocolKind::Matrix, acc_id, _)) =
+                            messaging::parse_thread_id(&active_thread)
+                        {
+                            let own =
+                                messaging::list_devices_for_thread(&format!("matrix-own:{acc_id}"));
+                            for d in own {
+                                if !devs.iter().any(|x| x.device_id == d.device_id) {
+                                    devs.push(d);
+                                }
+                            }
+                        }
+                        let threads =
+                            service.list_threads(protocol_filter, Some(&account_filter), &query);
+                        let _ = sync_evt_tx.send(WorkerEvt::ThreadLoaded {
+                            thread_id: active_thread,
+                            messages: msgs,
+                            devices: devs,
+                            threads,
+                        });
+                    } else {
+                        let accounts = service.sync_all_accounts();
+                        let threads =
+                            service.list_threads(protocol_filter, Some(&account_filter), &query);
+                        let _ = sync_evt_tx.send(WorkerEvt::InboxSnapshot { accounts, threads });
+                    }
+                    let _ = sync_evt_tx.send(WorkerEvt::SasUpdated(service.pending_sas_verification()));
+                }
+            }
+        });
+    }
 
     std::thread::spawn(move || {
         let service = UnifiedMessagingService::new();
@@ -741,7 +1034,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     chat_search,
                 } => {
                     service.mark_thread_read(&thread_id);
-                    let _ = messaging::matrix::backfill_thread_images(&thread_id);
+                    let tid_bg = thread_id.clone();
+                    std::thread::spawn(move || {
+                        let _ = messaging::matrix::backfill_thread_images(&tid_bg);
+                    });
                     let messages = service.messages_for_thread(&thread_id, &chat_search);
                     let mut devices = messaging::list_devices_for_thread(&thread_id);
                     if let Some((ProtocolKind::Matrix, acc_id, _)) =
@@ -950,7 +1246,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     query,
                     chat_search,
                 } => {
-                    if let Err(e) = service.load_older_matrix_messages(&thread_id) {
+                    let res = if thread_id.starts_with("mm:") {
+                        messaging::mattermost::load_older_posts(&thread_id).map(|_| ())
+                    } else {
+                        service.load_older_matrix_messages(&thread_id).map(|_| ())
+                    };
+                    if let Err(e) = res {
                         let _ = evt_tx.send(WorkerEvt::InfoOrError(e));
                     }
                     let messages = service.messages_for_thread(&thread_id, &chat_search);
@@ -965,7 +1266,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     });
                 }
                 WorkerCmd::SendTyping { thread_id, typing } => {
-                    service.send_matrix_typing(&thread_id, typing);
+                    if thread_id.starts_with("mm:") {
+                        if typing {
+                            messaging::mattermost::send_typing(&thread_id);
+                        }
+                    } else {
+                        service.send_matrix_typing(&thread_id, typing);
+                    }
                 }
                 WorkerCmd::DownloadMedia { mxc_url, filename } => {
                     match service.download_matrix_attachment(&mxc_url, &filename) {
@@ -1218,20 +1525,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     });
 
     {
-        let tx = cmd_tx.clone();
         let weak = ui.as_weak();
+        let svc_filter = UnifiedMessagingService::new();
         ui.on_filter_changed(move || {
             if let Some(w) = weak.upgrade() {
                 refresh_filtered_accounts(&w);
                 let (pf, af, q, cs) = current_filters(&w);
+                let threads = svc_filter.list_threads(pf, Some(&af), &q);
+                apply_threads_to_ui(&w, &threads);
                 let active_tid: String = w.get_active_thread_id().into();
-                let _ = tx.send(WorkerCmd::Sync {
-                    protocol_filter: pf,
-                    account_filter: af,
-                    query: q,
-                    active_thread: active_tid,
-                    chat_search: cs,
-                });
+                if !active_tid.is_empty() {
+                    let msgs = svc_filter.messages_for_thread(&active_tid, &cs);
+                    apply_messages_to_ui(&w, &msgs);
+                }
             }
         });
     }
@@ -1300,7 +1606,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     .find(|a| a.protocol == proto)
                     .map(|a| a.id)
                     .unwrap_or_else(|| format!("{}-default", proto.as_str()));
-                let tid = messaging::make_thread_id(proto, &acc_id, &peer);
+                let tid = if proto == ProtocolKind::Mattermost {
+                    match messaging::mattermost::create_or_join_channel(&acc_id, &peer) {
+                        Ok(t) => t,
+                        Err(e) => {
+                            w.set_status_banner(e.into());
+                            return;
+                        }
+                    }
+                } else {
+                    messaging::make_thread_id(proto, &acc_id, &peer)
+                };
                 open_thread_state(&w, &tid);
                 let (pf, af, q, cs) = current_filters(&w);
                 let _ = tx.send(WorkerCmd::OpenThread {
@@ -1591,7 +1907,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 .unwrap_or("")
                                 .to_ascii_lowercase();
                             let loaded = if matches!(ext.as_str(), "png" | "jpg" | "jpeg" | "gif" | "webp") {
-                                slint::Image::load_from_path(std::path::Path::new(&path)).ok()
+                                load_cached_thumb_image(&path, 128)
                             } else {
                                 None
                             };
@@ -1651,7 +1967,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     {
         let tx = cmd_tx.clone();
+        let weak = ui.as_weak();
         ui.on_save_account(move |proto, address, server, password| {
+            if let Some(w) = weak.upgrade() {
+                w.set_add_acc_error("".into());
+                w.set_add_acc_loading(true);
+            }
             let p = ProtocolKind::from_filter(&proto).unwrap_or(ProtocolKind::Xmpp);
             let _ = tx.send(WorkerCmd::UpsertAccount {
                 protocol: p,
@@ -1850,9 +2171,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let evt_queue = Rc::new(std::cell::RefCell::new(VecDeque::new()));
     let ui_timer = Timer::default();
     let weak_poll = ui.as_weak();
-    let tx_poll = cmd_tx.clone();
+    let tx_poll = sync_tx.clone();
     let mut tick_count: u32 = 0;
     let mut sync_in_flight = false;
+    let mut last_theme_mtime = platform::penumbra_theme_mtime();
 
     ui_timer.start(TimerMode::Repeated, Duration::from_millis(120), move || {
         while let Ok(evt) = evt_rx.try_recv() {
@@ -1861,21 +2183,58 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let Some(w) = weak_poll.upgrade() else {
             return;
         };
+        if tick_count.is_multiple_of(10) {
+            let cur_mtime = platform::penumbra_theme_mtime();
+            if cur_mtime != last_theme_mtime {
+                last_theme_mtime = cur_mtime;
+                apply_palette(&w);
+            }
+        }
 
         while let Some(evt) = evt_queue.borrow_mut().pop_front() {
             match evt {
-                WorkerEvt::InboxSnapshot { accounts, threads } => {
+                WorkerEvt::InboxSnapshot { accounts, mut threads } => {
                     sync_in_flight = false;
                     apply_accounts_to_ui(&w, &accounts);
+                    let (pf, af, q, _) = current_filters(&w);
+                    if let Some(p) = pf {
+                        threads.retain(|t| t.protocol == p);
+                    }
+                    if !af.is_empty() && af != "all" {
+                        threads.retain(|t| t.account_id == af);
+                    }
+                    let ql = q.trim().to_lowercase();
+                    if !ql.is_empty() {
+                        threads.retain(|t| {
+                            t.display_name.to_lowercase().contains(&ql)
+                                || t.peer_id.to_lowercase().contains(&ql)
+                                || t.last_message.to_lowercase().contains(&ql)
+                        });
+                    }
                     apply_threads_to_ui(&w, &threads);
                 }
                 WorkerEvt::ThreadLoaded {
                     thread_id,
                     messages,
                     devices,
-                    threads,
+                    mut threads,
                 } => {
                     sync_in_flight = false;
+                    let (pf, af, q, _) = current_filters(&w);
+                    if let Some(p) = pf {
+                        threads.retain(|t| t.protocol == p);
+                    }
+                    if !af.is_empty() && af != "all" {
+                        threads.retain(|t| t.account_id == af);
+                    }
+                    let ql = q.trim().to_lowercase();
+                    if !ql.is_empty() {
+                        threads.retain(|t| {
+                            t.display_name.to_lowercase().contains(&ql)
+                                || t.peer_id.to_lowercase().contains(&ql)
+                                || t.last_message.to_lowercase().contains(&ql)
+                        });
+                    }
                     apply_threads_to_ui(&w, &threads);
                     let cur: String = w.get_active_thread_id().into();
                     if cur == thread_id {
@@ -1925,8 +2284,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 WorkerEvt::AccountSaved { accounts, error } => {
                     apply_accounts_to_ui(&w, &accounts);
+                    let was_adding = w.get_add_acc_loading();
+                    w.set_add_acc_loading(false);
                     if !error.is_empty() {
+                        if was_adding {
+                            w.set_add_acc_error(error.clone().into());
+                        }
                         w.set_status_banner(error.into());
+                    } else if was_adding {
+                        w.set_add_acc_error("".into());
+                        w.set_add_acc_address("".into());
+                        w.set_add_acc_server("".into());
+                        w.set_add_acc_password("".into());
+                        w.set_show_add_account_page(false);
                     }
                 }
                 WorkerEvt::PublicRoomsLoaded(rooms) => {
@@ -1943,6 +2313,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     w.set_public_rooms(ModelRc::from(Rc::new(VecModel::from(rows))));
                 }
                 WorkerEvt::CacheCleared(size_label) => {
+                    clear_cached_slint_images();
                     w.set_media_cache_label(size_label.into());
                 }
                 WorkerEvt::UserProfileLoaded(prof) => {
@@ -2065,12 +2436,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
 
         tick_count = tick_count.wrapping_add(1);
-        let fast_sas_poll = w.get_show_verify_sheet() || !w.get_sas_txn_id().is_empty();
-        let sync_due = if fast_sas_poll {
-            tick_count % 10 == 0
-        } else {
-            tick_count % 50 == 0
-        };
+        let sync_due = tick_count % 4 == 0;
         if sync_due && !sync_in_flight {
             sync_in_flight = true;
             let (pf, af, q, cs) = current_filters(&w);

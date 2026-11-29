@@ -11,6 +11,7 @@ pub mod verification;
 use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
+use std::sync::OnceLock;
 use std::time::Duration;
 
 use aes::cipher::{BlockCipherEncrypt, KeyInit};
@@ -110,14 +111,20 @@ pub(crate) fn encode_path_component(s: &str) -> String {
         .replace(' ', "%20")
 }
 
+static SHARED_HTTP_AGENT: OnceLock<ureq::Agent> = OnceLock::new();
+
 pub(crate) fn http_agent() -> ureq::Agent {
-    ureq::Agent::config_builder()
-        .http_status_as_error(false)
-        .timeout_connect(Some(Duration::from_secs(15)))
-        .timeout_recv_response(Some(Duration::from_secs(90)))
-        .timeout_recv_body(Some(Duration::from_secs(120)))
-        .build()
-        .into()
+    SHARED_HTTP_AGENT
+        .get_or_init(|| {
+            ureq::Agent::config_builder()
+                .http_status_as_error(false)
+                .timeout_connect(Some(Duration::from_secs(15)))
+                .timeout_recv_response(Some(Duration::from_secs(90)))
+                .timeout_recv_body(Some(Duration::from_secs(120)))
+                .build()
+                .into()
+        })
+        .clone()
 }
 
 pub(crate) fn parse_matrix_response(mut resp: ureq::http::Response<ureq::Body>, action: &str) -> Result<Value, String> {
@@ -774,10 +781,11 @@ fn sync_remote_timeline(sess: &mut MatrixSession) -> Result<(), String> {
         }
     } else {
         let base_url = format!("{}/_matrix/client/v3/sync", sess.homeserver);
+        let sync_timeout = if sess.next_batch.is_empty() { "0" } else { "25000" };
         let mut req = agent
             .get(&base_url)
             .header("Authorization", &format!("Bearer {}", sess.access_token))
-            .query("timeout", "0")
+            .query("timeout", sync_timeout)
             .query(
                 "filter",
                 r#"{"room":{"state":{"lazy_load_members":true},"timeline":{"limit":25}},"presence":{"not_types":["*"]}}"#,
@@ -824,11 +832,17 @@ fn sync_remote_timeline(sess: &mut MatrixSession) -> Result<(), String> {
                 if let Some(state) = room_obj.pointer("/state/events").and_then(|s| s.as_array()) {
                     apply_state_events(meta, state, &sess.user_id);
                 }
+                let limited = room_obj
+                    .pointer("/timeline/limited")
+                    .and_then(|l| l.as_bool())
+                    .unwrap_or(true);
                 if let Some(pb) = room_obj
                     .pointer("/timeline/prev_batch")
                     .and_then(|s| s.as_str())
                 {
-                    meta.prev_batch = pb.to_string();
+                    if limited {
+                        meta.prev_batch = pb.to_string();
+                    }
                 }
                 if let Some(eph) = room_obj
                     .pointer("/ephemeral/events")
@@ -1156,7 +1170,12 @@ pub fn load_older_messages(thread_id: &str) -> Result<usize, String> {
         matrix_store().save(&msgs);
     }
     if let Some(m) = metas.iter_mut().find(|m| m.thread_id == thread_id) {
-        m.prev_batch = v["end"].as_str().unwrap_or("").to_string();
+        let empty_chunk = v["chunk"].as_array().is_none_or(|c| c.is_empty());
+        m.prev_batch = if empty_chunk {
+            String::new()
+        } else {
+            v["end"].as_str().unwrap_or("").to_string()
+        };
         save_json_vec(&rooms_meta_path(), &metas);
     }
     Ok(added)

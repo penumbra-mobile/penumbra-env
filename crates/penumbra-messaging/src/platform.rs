@@ -59,6 +59,79 @@ fn hex_to_color(hex: &str, fallback: Color) -> Color {
     fallback
 }
 
+fn palette_from_accent_rgb(pal: &mut Palette, r: u8, g: u8, b: u8) {
+    let mix = |a: u8, b: u8, t: f32| -> u8 {
+        ((a as f32) * (1.0 - t) + (b as f32) * t).round().clamp(0.0, 255.0) as u8
+    };
+    // Light pastel primary for dark surface, darker saturated container for M3 dark
+    let pr = mix(r, 245, 0.42);
+    let pg = mix(g, 245, 0.42);
+    let pb = mix(b, 245, 0.42);
+    pal.primary = Color::from_rgb_u8(pr, pg, pb);
+    pal.on_primary = Color::from_rgb_u8(mix(r, 0, 0.72), mix(g, 0, 0.72), mix(b, 0, 0.72));
+    pal.primary_container = Color::from_rgb_u8(mix(r, 0, 0.45), mix(g, 0, 0.45), mix(b, 0, 0.45));
+    pal.on_primary_container = Color::from_rgb_u8(mix(r, 255, 0.78), mix(g, 255, 0.78), mix(b, 255, 0.78));
+}
+
+fn detect_portal_accent_rgb() -> Option<(u8, u8, u8)> {
+    if let Ok(conn) = zbus::blocking::Connection::session() {
+        if let Ok(proxy) = zbus::blocking::Proxy::new(
+            &conn,
+            "org.freedesktop.portal.Desktop",
+            "/org/freedesktop/portal/desktop",
+            "org.freedesktop.portal.Settings",
+        ) {
+            if let Ok(val) = proxy.call::<_, _, zbus::zvariant::OwnedValue>(
+                "Read",
+                &("org.freedesktop.appearance", "accent-color"),
+            ) {
+                if let Ok((r, g, b)) = <(f64, f64, f64)>::try_from(val) {
+                    if (0.0..=1.0).contains(&r) && (0.0..=1.0).contains(&g) && (0.0..=1.0).contains(&b) {
+                        return Some(((r * 255.0) as u8, (g * 255.0) as u8, (b * 255.0) as u8));
+                    }
+                }
+            }
+        }
+    }
+    if let Ok(out) = std::process::Command::new("gsettings")
+        .args(["get", "org.gnome.desktop.interface", "accent-color"])
+        .output()
+    {
+        if out.status.success() {
+            let name = String::from_utf8_lossy(&out.stdout).trim().trim_matches('\'').to_string();
+            return match name.as_str() {
+                "blue" => Some((53, 132, 228)),
+                "teal" => Some((33, 144, 164)),
+                "green" => Some((58, 148, 74)),
+                "yellow" => Some((200, 136, 0)),
+                "orange" => Some((237, 91, 0)),
+                "red" => Some((230, 45, 66)),
+                "pink" => Some((213, 97, 153)),
+                "purple" => Some((145, 65, 172)),
+                "slate" => Some((111, 131, 150)),
+                _ => None,
+            };
+        }
+    }
+    None
+}
+
+pub fn penumbra_theme_mtime() -> Option<std::time::SystemTime> {
+    let runtime = std::env::var("XDG_RUNTIME_DIR").ok().map(PathBuf::from);
+    let paths = [
+        runtime.as_ref().map(|r| r.join("penumbra-theme.json")),
+        runtime.as_ref().map(|r| r.join("penumbra-monet-palette.json")),
+    ];
+    for p in paths.into_iter().flatten() {
+        if let Ok(meta) = fs::metadata(&p) {
+            if let Ok(m) = meta.modified() {
+                return Some(m);
+            }
+        }
+    }
+    None
+}
+
 pub fn load_palette() -> Palette {
     let mut pal = Palette {
         bg: Color::from_rgb_u8(11, 10, 14),
@@ -72,10 +145,15 @@ pub fn load_palette() -> Palette {
         on_surface_variant: Color::from_rgb_u8(202, 196, 208),
     };
 
+    let runtime = std::env::var("XDG_RUNTIME_DIR").ok().map(PathBuf::from);
+    let config_dir = std::env::var("XDG_CONFIG_HOME")
+        .ok()
+        .map(PathBuf::from)
+        .or_else(|| std::env::var("HOME").ok().map(|h| PathBuf::from(h).join(".config")));
     let candidates = [
-        std::env::var("XDG_RUNTIME_DIR")
-            .ok()
-            .map(|r| PathBuf::from(r).join("penumbra-monet-palette.json")),
+        runtime.as_ref().map(|r| r.join("penumbra-theme.json")),
+        runtime.as_ref().map(|r| r.join("penumbra-monet-palette.json")),
+        config_dir.as_ref().map(|c| c.join("penumbra/theme.json")),
         Some(data_dir().join("monet_palette.json")),
     ];
 
@@ -93,9 +171,13 @@ pub fn load_palette() -> Palette {
                 pal.on_surface = hex_to_color(&m.on_surface, pal.on_surface);
                 pal.on_surface_variant =
                     hex_to_color(&m.on_surface_variant, pal.on_surface_variant);
-                break;
+                return pal;
             }
         }
+    }
+
+    if let Some((r, g, b)) = detect_portal_accent_rgb() {
+        palette_from_accent_rgb(&mut pal, r, g, b);
     }
     pal
 }
