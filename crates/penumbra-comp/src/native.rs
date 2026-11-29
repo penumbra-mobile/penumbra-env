@@ -1333,6 +1333,11 @@ pub fn run(_compositor: &mut PenumbraCompositor) -> Result<(), Box<dyn Error>> {
                 || candidate.render_device_path().ok().as_deref() == Some(path)
         })
         .ok_or("no EGL device matches the DRM node")?;
+    let dmabuf_render_node = egl_device
+        .render_device_path()
+        .ok()
+        .and_then(|p| smithay::backend::drm::DrmNode::from_path(p).ok())
+        .or_else(|| smithay::backend::drm::DrmNode::from_path(path).ok());
     let egl_display = unsafe { EGLDisplay::new(egl_device)? };
     let egl_context = EGLContext::new(&egl_display)?;
     let renderer = unsafe { GlesRenderer::new(egl_context)? };
@@ -1356,6 +1361,37 @@ pub fn run(_compositor: &mut PenumbraCompositor) -> Result<(), Box<dyn Error>> {
     let dh = display.handle();
     let compositor_state = CompositorState::new::<PenumbraServerState>(&dh);
     let shm_state = ShmState::new::<PenumbraServerState>(&dh, vec![]);
+    let mut dmabuf_state = smithay::wayland::dmabuf::DmabufState::new();
+    let _dmabuf_global = if let Some(node) = dmabuf_render_node {
+        match smithay::wayland::dmabuf::DmabufFeedbackBuilder::new(
+            node.dev_id(),
+            renderer_formats.iter().copied(),
+        )
+        .build()
+        {
+            Ok(feedback) => {
+                tracing::info!(
+                    render_node = ?node,
+                    formats = renderer_formats.len(),
+                    "Advertising zwp_linux_dmabuf_v1 with render node feedback"
+                );
+                dmabuf_state.create_global_with_default_feedback::<PenumbraServerState>(
+                    &dh,
+                    &feedback,
+                )
+            }
+            Err(e) => {
+                tracing::warn!("DmabufFeedbackBuilder failed ({}); using v3 dmabuf global", e);
+                dmabuf_state.create_global::<PenumbraServerState>(&dh, renderer_formats.iter().copied())
+            }
+        }
+    } else {
+        tracing::info!(
+            formats = renderer_formats.len(),
+            "Advertising zwp_linux_dmabuf_v1 global (v3)"
+        );
+        dmabuf_state.create_global::<PenumbraServerState>(&dh, renderer_formats.iter().copied())
+    };
     let mut seat_state = smithay::input::SeatState::new();
     let mut seat = seat_state.new_wl_seat(&dh, "penumbra-seat");
     // The pointer capability carries libinput mouse input and emulated touch.
@@ -1403,6 +1439,7 @@ pub fn run(_compositor: &mut PenumbraCompositor) -> Result<(), Box<dyn Error>> {
         xdg_decoration_state,
         layer_shell_state,
         shm_state,
+        dmabuf_state,
         seat_state,
         data_device_state,
         output_manager_state,

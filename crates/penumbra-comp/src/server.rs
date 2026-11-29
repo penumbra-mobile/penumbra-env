@@ -25,7 +25,7 @@ use smithay::{
         },
         winit::{self, WinitEvent},
     },
-    delegate_compositor, delegate_data_device, delegate_input_method_manager,
+    delegate_compositor, delegate_data_device, delegate_dmabuf, delegate_input_method_manager,
     delegate_layer_shell, delegate_output, delegate_seat, delegate_shm,
     delegate_text_input_manager, delegate_viewporter, delegate_virtual_keyboard_manager,
     delegate_xdg_decoration, delegate_xdg_shell,
@@ -120,6 +120,7 @@ pub struct PenumbraServerState {
     pub xdg_decoration_state: XdgDecorationState,
     pub layer_shell_state: WlrLayerShellState,
     pub shm_state: ShmState,
+    pub dmabuf_state: smithay::wayland::dmabuf::DmabufState,
     pub seat_state: SeatState<Self>,
     pub data_device_state: DataDeviceState,
     pub output_manager_state: OutputManagerState,
@@ -2065,6 +2066,21 @@ impl BufferHandler for PenumbraServerState {
     fn buffer_destroyed(&mut self, _buffer: &wl_buffer::WlBuffer) {}
 }
 
+impl smithay::wayland::dmabuf::DmabufHandler for PenumbraServerState {
+    fn dmabuf_state(&mut self) -> &mut smithay::wayland::dmabuf::DmabufState {
+        &mut self.dmabuf_state
+    }
+
+    fn dmabuf_imported(
+        &mut self,
+        _global: &smithay::wayland::dmabuf::DmabufGlobal,
+        _dmabuf: smithay::backend::allocator::dmabuf::Dmabuf,
+        notifier: smithay::wayland::dmabuf::ImportNotifier,
+    ) {
+        let _ = notifier.successful::<PenumbraServerState>();
+    }
+}
+
 impl XdgShellHandler for PenumbraServerState {
     fn xdg_shell_state(&mut self) -> &mut XdgShellState {
         &mut self.xdg_shell_state
@@ -2685,6 +2701,7 @@ delegate_layer_shell!(PenumbraServerState);
 delegate_compositor!(PenumbraServerState);
 delegate_viewporter!(PenumbraServerState);
 delegate_shm!(PenumbraServerState);
+delegate_dmabuf!(PenumbraServerState);
 delegate_seat!(PenumbraServerState);
 delegate_data_device!(PenumbraServerState);
 delegate_output!(PenumbraServerState);
@@ -2900,6 +2917,7 @@ impl PenumbraCompositor {
             xdg_decoration_state,
             layer_shell_state,
             shm_state,
+            dmabuf_state: smithay::wayland::dmabuf::DmabufState::new(),
             seat_state,
             data_device_state,
             output_manager_state,
@@ -3036,6 +3054,11 @@ impl PenumbraCompositor {
                     .with_title("Penumbra Wayland Compositor (Output A: Phone 412x915 | Output B: External 1280x720)")
                     .with_visible(true),
             )?;
+        let nested_formats =
+            smithay::backend::renderer::ImportDma::dmabuf_formats(backend.renderer());
+        let _nested_dmabuf_global = state
+            .dmabuf_state
+            .create_global::<PenumbraServerState>(&dh, nested_formats);
 
         let mut clients = Vec::new();
         let start_time = Instant::now();
