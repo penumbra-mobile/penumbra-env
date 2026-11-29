@@ -18,6 +18,7 @@
 //! This is an independent community-driven platform backend and is **not** an official
 //! implementation by or affiliated with SixtyFPS GmbH or the official Slint development team.
 
+pub mod egl;
 pub mod error;
 pub mod input;
 pub mod platform;

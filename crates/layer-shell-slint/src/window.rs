@@ -1,6 +1,7 @@
 //! Implements [`slint::platform::WindowAdapter`] for native Wayland layer-shell surfaces.
 
-use log::{debug, error, trace};
+use log::{debug, error, trace, warn};
+use slint::platform::femtovg_renderer::FemtoVGRenderer;
 use slint::platform::software_renderer::SoftwareRenderer;
 use slint::platform::{Renderer, WindowAdapter, WindowEvent};
 use slint::{PhysicalSize, Window};
@@ -10,17 +11,26 @@ use smithay_client_toolkit::shm::slot::SlotPool;
 use std::cell::Cell;
 use std::rc::{Rc, Weak};
 use wayland_client::protocol::wl_shm::Format;
-use wayland_client::QueueHandle;
+use wayland_client::{Proxy, QueueHandle};
 
+use crate::egl::{EglDisplayContext, EglWindowContext, SharedEglWindowContext};
 use crate::shm::{calculate_stride, Argb8888Pixel};
 use crate::state::AppState;
+
+enum ActiveRenderer {
+    FemtoVg {
+        renderer: FemtoVGRenderer,
+        egl_window: Rc<EglWindowContext>,
+    },
+    Software(SoftwareRenderer),
+}
 
 /// The primary window adapter linking a Slint [`Window`] to a Wayland [`LayerSurface`].
 pub struct LayerWindow {
     /// Slint window handle owned by this adapter.
     window: Window,
-    /// Software renderer generating ARGB8888 pixels.
-    renderer: SoftwareRenderer,
+    /// Active Slint renderer (FemtoVG OpenGL ES or CPU SoftwareRenderer fallback).
+    renderer: ActiveRenderer,
     /// SCTK layer surface representing the native Wayland layer shell entity.
     layer_surface: LayerSurface,
     /// Current window dimensions in physical pixels.
@@ -57,8 +67,8 @@ impl LayerWindow {
         ping: calloop::ping::Ping,
         renderer_type: crate::RendererType,
         namespace: String,
+        egl_display: Option<Rc<EglDisplayContext>>,
     ) -> Rc<Self> {
-        let renderer = SoftwareRenderer::new();
         let scale_factor = std::env::var("PENUMBRA_SCALE_FACTOR")
             .ok()
             .and_then(|value| value.parse::<f32>().ok())
@@ -68,6 +78,48 @@ impl LayerWindow {
             ((initial_width as f32) * scale_factor).round() as u32,
             ((initial_height as f32) * scale_factor).round() as u32,
         );
+
+        let (renderer, effective_renderer_type) = match (renderer_type, egl_display) {
+            (crate::RendererType::Gpu, Some(dpy)) => {
+                match EglWindowContext::new(
+                    dpy,
+                    layer_surface.wl_surface().id(),
+                    initial_size.width,
+                    initial_size.height,
+                )
+                .map(|c| SharedEglWindowContext(Rc::new(c)))
+                .and_then(|egl_win| {
+                    FemtoVGRenderer::new(egl_win.clone())
+                        .map(|femto| (femto, egl_win.0))
+                        .map_err(|e| format!("FemtoVGRenderer::new failed: {e}"))
+                }) {
+                    Ok((femto, egl_window)) => {
+                        debug!("LayerWindow '{}' initialized GPU FemtoVGRenderer", namespace);
+                        (
+                            ActiveRenderer::FemtoVg {
+                                renderer: femto,
+                                egl_window,
+                            },
+                            crate::RendererType::Gpu,
+                        )
+                    }
+                    Err(e) => {
+                        warn!(
+                            "GPU FemtoVG init failed for '{}': {}; falling back to CPU SoftwareRenderer",
+                            namespace, e
+                        );
+                        (
+                            ActiveRenderer::Software(SoftwareRenderer::new()),
+                            crate::RendererType::Software,
+                        )
+                    }
+                }
+            }
+            _ => (
+                ActiveRenderer::Software(SoftwareRenderer::new()),
+                crate::RendererType::Software,
+            ),
+        };
 
         Rc::new_cyclic(|weak_adapter: &Weak<Self>| {
             // Slint window requires a Weak<dyn WindowAdapter>
@@ -87,7 +139,7 @@ impl LayerWindow {
                 qh,
                 ping,
                 input_processor: std::cell::RefCell::new(crate::input::InputProcessor::new()),
-                renderer_type: Cell::new(renderer_type),
+                renderer_type: Cell::new(effective_renderer_type),
                 namespace,
             }
         })
@@ -222,52 +274,78 @@ impl LayerWindow {
         }
 
         self.needs_redraw.set(false);
-        let stride = calculate_stride(width);
-
-        // Allocate or reuse a buffer slot from the shared memory pool
-        let (buffer, canvas) =
-            match pool.create_buffer(width as i32, height as i32, stride, Format::Argb8888) {
-                Ok(res) => res,
-                Err(e) => {
-                    error!("Failed to allocate SHM buffer from SlotPool: {:?}", e);
-                    return;
-                }
-            };
-
-        // Safety: Argb8888Pixel is #[repr(C)] with 4 u8 bytes, identical to 32-bit ARGB8888.
-        let pixel_count = (width as usize) * (height as usize);
-        let pixels: &mut [Argb8888Pixel] = unsafe {
-            std::slice::from_raw_parts_mut(
-                canvas.as_mut_ptr() as *mut Argb8888Pixel,
-                pixel_count.min(canvas.len() / 4),
-            )
-        };
-
-        // Zero-fill buffer to ensure regions not painted by Slint remain fully transparent
-        pixels.fill(Argb8888Pixel::default());
-
-        // Render Slint UI elements into the Wayland shared memory buffer
-        self.renderer.render(pixels, width as usize);
-
         let wl_surface = self.layer_surface.wl_surface();
         let buf_scale = self.scale_factor().round().max(1.0) as i32;
-        wl_surface.set_buffer_scale(buf_scale);
 
-        // Attach the rendered SHM buffer
-        if let Err(e) = buffer.attach_to(wl_surface) {
-            error!("Failed to attach SHM buffer to wl_surface: {:?}", e);
-            return;
+        match &self.renderer {
+            ActiveRenderer::FemtoVg {
+                renderer,
+                egl_window,
+            } => {
+                egl_window.ensure_size(width, height);
+                wl_surface.set_buffer_scale(buf_scale);
+                // Register frame callback before eglSwapBuffers commits the Wayland surface.
+                wl_surface.frame(&self.qh, wl_surface.clone());
+                self.frame_callback_pending.set(true);
+
+                if let Err(e) = renderer.render() {
+                    error!("FemtoVG GPU render pass failed: {:?}", e);
+                    self.frame_callback_pending.set(false);
+                    return;
+                }
+            }
+            ActiveRenderer::Software(renderer) => {
+                let stride = calculate_stride(width);
+
+                // Allocate or reuse a buffer slot from the shared memory pool
+                let (buffer, canvas) = match pool.create_buffer(
+                    width as i32,
+                    height as i32,
+                    stride,
+                    Format::Argb8888,
+                ) {
+                    Ok(res) => res,
+                    Err(e) => {
+                        error!("Failed to allocate SHM buffer from SlotPool: {:?}", e);
+                        return;
+                    }
+                };
+
+                // Safety: Argb8888Pixel is #[repr(C)] with 4 u8 bytes, identical to 32-bit ARGB8888.
+                let pixel_count = (width as usize) * (height as usize);
+                let pixels: &mut [Argb8888Pixel] = unsafe {
+                    std::slice::from_raw_parts_mut(
+                        canvas.as_mut_ptr() as *mut Argb8888Pixel,
+                        pixel_count.min(canvas.len() / 4),
+                    )
+                };
+
+                // Zero-fill buffer to ensure regions not painted by Slint remain fully transparent
+                pixels.fill(Argb8888Pixel::default());
+
+                // Render Slint UI elements into the Wayland shared memory buffer
+                renderer.render(pixels, width as usize);
+
+                wl_surface.set_buffer_scale(buf_scale);
+
+                // Attach the rendered SHM buffer
+                if let Err(e) = buffer.attach_to(wl_surface) {
+                    error!("Failed to attach SHM buffer to wl_surface: {:?}", e);
+                    return;
+                }
+
+                // Damage the entire surface region to notify the compositor of updated pixels
+                wl_surface.damage_buffer(0, 0, width as i32, height as i32);
+
+                // Register a frame callback to sync with the display's VBlank / refresh rate
+                wl_surface.frame(&self.qh, wl_surface.clone());
+                self.frame_callback_pending.set(true);
+
+                // Commit pending state changes atomically
+                wl_surface.commit();
+            }
         }
 
-        // Damage the entire surface region to notify the compositor of updated pixels
-        wl_surface.damage_buffer(0, 0, width as i32, height as i32);
-
-        // Register a frame callback to sync with the display's VBlank / refresh rate
-        wl_surface.frame(&self.qh, wl_surface.clone());
-        self.frame_callback_pending.set(true);
-
-        // Commit pending state changes atomically
-        wl_surface.commit();
         trace!("Committed Wayland surface frame ({}x{})", width, height);
     }
 
@@ -332,7 +410,10 @@ impl WindowAdapter for LayerWindow {
     }
 
     fn renderer(&self) -> &dyn Renderer {
-        &self.renderer
+        match &self.renderer {
+            ActiveRenderer::FemtoVg { renderer, .. } => renderer,
+            ActiveRenderer::Software(r) => r,
+        }
     }
 
     fn request_redraw(&self) {

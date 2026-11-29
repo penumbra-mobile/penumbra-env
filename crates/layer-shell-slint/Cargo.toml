@@ -10,10 +10,11 @@ categories = ["gui", "os::unix-apis"]
 
 [dependencies]
 # Slint core without default winit backend
-slint = { version = "1.8", default-features = false, features = ["compat-1-2", "renderer-software", "std"] }
+slint = { version = "1.19", default-features = false, features = ["compat-1-2", "renderer-femtovg", "renderer-software", "std"] }
 
 # Wayland protocol infrastructure
 wayland-client = "0.31"
+wayland-egl = "0.32"
 wayland-protocols = { version = "0.32", features = ["client"] }
 wayland-protocols-wlr = { version = "0.3", features = ["client"] }
 smithay-client-toolkit = { version = "0.19", default-features = false, features = ["calloop", "xkbcommon"] }
@@ -21,6 +22,7 @@ smithay-client-toolkit = { version = "0.19", default-features = false, features 
 # Event loop & utilities
 calloop = "0.13"
 calloop-wayland-source = "0.3"
+libloading = "0.8"
 log = "0.4"
 thiserror = "1.0"
 raw-window-handle = "0.6"

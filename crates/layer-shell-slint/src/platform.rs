@@ -74,6 +74,7 @@ struct PlatformRuntime {
     ping: calloop::ping::Ping,
     default_config: LayerConfig,
     active_windows: Vec<Rc<LayerWindow>>,
+    egl_display: Option<Rc<crate::egl::EglDisplayContext>>,
 }
 
 /// Custom Slint platform backend driver implementing zero-winit layer-shell integration.
@@ -255,6 +256,7 @@ impl LayerShellPlatform {
             ping,
             default_config: config,
             active_windows: Vec::new(),
+            egl_display: None,
         }));
 
         Ok(Self { runtime })
@@ -322,35 +324,67 @@ impl Platform for LayerShellPlatform {
         layer_surface.commit();
 
         // 5. Determine effective renderer strategy with universal CPU fallback
+        let force_software = matches!(
+            std::env::var("PENUMBRA_FORCE_SOFTWARE").as_deref(),
+            Ok("1") | Ok("true")
+        ) || matches!(std::env::var("SLINT_BACKEND").as_deref(), Ok("software"));
+
         let is_dri_available = std::path::Path::new("/dev/dri/renderD128").exists()
             || std::path::Path::new("/dev/dri/card0").exists();
 
-        let effective_renderer = match config.renderer {
-            crate::RendererType::Software => crate::RendererType::Software,
-            crate::RendererType::Gpu => {
-                if is_dri_available {
-                    crate::RendererType::Gpu
-                } else {
-                    log::warn!(
-                        "GPU acceleration requested for '{}' but no DRI device found; falling back to CPU SoftwareRenderer",
-                        config.namespace
-                    );
-                    crate::RendererType::Software
+        let effective_renderer = if force_software {
+            crate::RendererType::Software
+        } else {
+            match config.renderer {
+                crate::RendererType::Software => crate::RendererType::Software,
+                crate::RendererType::Gpu => {
+                    if is_dri_available {
+                        crate::RendererType::Gpu
+                    } else {
+                        log::warn!(
+                            "GPU acceleration requested for '{}' but no DRI device found; falling back to CPU SoftwareRenderer",
+                            config.namespace
+                        );
+                        crate::RendererType::Software
+                    }
+                }
+                crate::RendererType::Auto => {
+                    if is_dri_available {
+                        crate::RendererType::Gpu
+                    } else {
+                        crate::RendererType::Software
+                    }
                 }
             }
-            crate::RendererType::Auto => {
-                if is_dri_available {
-                    crate::RendererType::Gpu
-                } else {
-                    crate::RendererType::Software
+        };
+
+        let egl_display = if effective_renderer == crate::RendererType::Gpu {
+            if rt.egl_display.is_none() {
+                match crate::egl::EglDisplayContext::new(
+                    rt.connection.backend().display_ptr() as *mut std::ffi::c_void,
+                ) {
+                    Ok(ctx) => rt.egl_display = Some(ctx),
+                    Err(e) => {
+                        log::warn!(
+                            "Wayland EGL display initialization failed ({}); falling back to CPU SoftwareRenderer",
+                            e
+                        );
+                    }
                 }
             }
+            rt.egl_display.clone()
+        } else {
+            None
         };
 
         log::info!(
             "LayerWindow '{}' active renderer: {:?} (configured: {:?}, VBlank dynamic refresh: 60Hz/90Hz/120Hz)",
             config.namespace,
-            effective_renderer,
+            if egl_display.is_some() {
+                crate::RendererType::Gpu
+            } else {
+                crate::RendererType::Software
+            },
             config.renderer
         );
 
@@ -363,6 +397,7 @@ impl Platform for LayerShellPlatform {
             rt.ping.clone(),
             effective_renderer,
             config.namespace.clone(),
+            egl_display,
         );
 
         // 7. Connect window reference to SCTK state handlers
