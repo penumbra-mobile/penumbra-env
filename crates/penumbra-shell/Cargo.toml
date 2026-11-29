@@ -30,9 +30,9 @@ path = "src/bin/nav_bar.rs"
 layer-shell-slint = { path = "../layer-shell-slint" }
 penumbra-gestures = { path = "../penumbra-gestures" }
 penumbra-services = { path = "../penumbra-services" }
-slint = { version = "1.18", default-features = false, features = ["compat-1-2", "image-default-formats", "renderer-software", "std"] }
-i-slint-core = { version = "1.18", features = ["image-decoders", "image-default-formats", "svg"] }
-i-slint-common = { version = "1.18", features = ["fontconfig-dlopen"] }
+slint = { version = "1.19", default-features = false, features = ["compat-1-2", "image-default-formats", "renderer-femtovg", "renderer-software", "std"] }
+i-slint-core = { version = "1.19", features = ["image-decoders", "image-default-formats", "svg"] }
+i-slint-common = { version = "1.19", features = ["fontconfig-dlopen"] }
 chrono = "0.4"
 tokio = { version = "1.38", features = ["rt", "rt-multi-thread", "sync", "time"] }
 tracing = "0.1"
@@ -49,4 +49,4 @@ zbus = { version = "5.5", default-features = false, features = ["async-io"] }
 futures-util = "0.3"
 
 [build-dependencies]
-slint-build = "1.18"
+slint-build = "1.19"

@@ -8,10 +8,10 @@ description = "COSMIC-inspired interactive desktop panel applets (Audio, Network
 
 [dependencies]
 penumbra-services = { path = "../penumbra-services" }
-slint = { version = "1.18", default-features = false, features = ["compat-1-2", "std"] }
+slint = { version = "1.19", default-features = false, features = ["compat-1-2", "std"] }
 chrono = "0.4"
 tracing = "0.1"
 
 [build-dependencies]
-slint-build = "1.18"
+slint-build = "1.19"
 
