@@ -14,6 +14,7 @@ export component MatrixChatView inherits VerticalLayout {
     in property <string> active-typing-label;
     in property <string> active-encryption;
     in property <bool> active-is-invite;
+    in property <bool> active-is-group: true;
     in property <bool> active-can-load-older;
     in property <bool> active-can-send;
     in property <[ChatBubble]> messages: [];
@@ -50,6 +51,7 @@ export component MatrixChatView inherits VerticalLayout {
     callback load-older-messages(string);
     callback download-attachment(string, string);
     callback open-image-viewer(image, string, string, string, string);
+    callback open-video-viewer(string, string, string, string);
     callback pick-attachment();
     callback send-message(string);
     callback open-message-actions(string, string, bool);
@@ -126,8 +128,8 @@ export component MatrixChatView inherits VerticalLayout {
                         color: root.on-surface;
                         overflow: elide;
                     }
-                    if root.active-typing-label != "" || root.active-topic != "": Text {
-                        text: root.active-typing-label != "" ? root.active-typing-label : root.active-topic;
+                    if root.active-typing-label != "" || root.active-topic != "" || !root.active-is-group: Text {
+                        text: root.active-typing-label != "" ? root.active-typing-label : (root.active-topic != "" ? root.active-topic : @tr("Direct Message"));
                         font-size: 11px;
                         color: root.active-typing-label != "" ? root.primary : root.on-surface-variant;
                         overflow: elide;
@@ -351,8 +353,8 @@ export component MatrixChatView inherits VerticalLayout {
                             }
                         }
                     }
-                    // Element X: Sender Avatar + Name row sits ABOVE the incoming bubble
-                    if !m.outgoing && m.show-sender-header && m.sender-name != "": Rectangle {
+                    // Element X: Sender Avatar + Name row sits ABOVE the incoming bubble (hidden in 1:1 DMs)
+                    if !m.outgoing && m.show-sender-header && m.sender-name != "" && root.active-is-group: Rectangle {
                         height: 28px;
                         background: transparent;
                         HorizontalLayout {
@@ -396,7 +398,7 @@ export component MatrixChatView inherits VerticalLayout {
                     // Element X MessageEventBubble (12px radius, indented 36px for incoming to align with sender name)
                     HorizontalLayout {
                         alignment: m.outgoing ? end : start;
-                        padding-left: m.outgoing ? 0px : 36px;
+                        padding-left: (m.outgoing || !root.active-is-group) ? 0px : 36px;
                         VerticalLayout {
                             spacing: 4px;
                             Rectangle {
@@ -466,14 +468,14 @@ export component MatrixChatView inherits VerticalLayout {
                                             }
                                         }
                                     }
-                                    if m.attachment-name != "": Rectangle {
+                                    if !m.has-image && m.attachment-name != "": Rectangle {
                                         height: 44px;
                                         border-radius: 10px;
                                         background: #00000030;
                                         HorizontalLayout {
                                             padding-left: 10px; padding-right: 10px;
                                             Text {
-                                                text: m.attachment-url != "" ? ("📎 " + m.attachment-name + " (Save)") : ("📎 " + m.attachment-name);
+                                                text: m.is-video ? ("▶ " + m.attachment-name) : (m.attachment-url != "" ? ("📎 " + m.attachment-name + " (Save)") : ("📎 " + m.attachment-name));
                                                 font-size: 12px;
                                                 font-weight: 600;
                                                 color: m.outgoing ? root.on-primary-container : root.primary;
@@ -483,7 +485,13 @@ export component MatrixChatView inherits VerticalLayout {
                                         }
                                         if m.attachment-url != "": TouchArea {
                                             mouse-cursor: pointer;
-                                            clicked => { root.download-attachment(m.attachment-url, m.attachment-name); }
+                                            clicked => {
+                                                if (m.is-video) {
+                                                    root.open-video-viewer(m.attachment-url, m.attachment-name, m.sender-name, m.time-label);
+                                                } else {
+                                                    root.download-attachment(m.attachment-url, m.attachment-name);
+                                                }
+                                            }
                                         }
                                     }
                                     if m.is-code && m.text != "": Rectangle {
@@ -544,6 +552,29 @@ export component MatrixChatView inherits VerticalLayout {
                                         horizontal-alignment: center;
                                         vertical-alignment: center;
                                     }
+                                }
+                            }
+                            if m.seen-by-1 != "": HorizontalLayout {
+                                alignment: m.outgoing ? end : start;
+                                spacing: 4px;
+                                Rectangle {
+                                    width: 18px; height: 18px; border-radius: 9px; background: root.surface-high;
+                                    Text { text: m.seen-by-1; font-size: 8px; font-weight: 700; color: root.on-surface-variant; horizontal-alignment: center; vertical-alignment: center; }
+                                }
+                                if m.seen-by-2 != "": Rectangle {
+                                    width: 18px; height: 18px; border-radius: 9px; background: root.surface-high;
+                                    Text { text: m.seen-by-2; font-size: 8px; font-weight: 700; color: root.on-surface-variant; horizontal-alignment: center; vertical-alignment: center; }
+                                }
+                                if m.seen-by-3 != "": Rectangle {
+                                    width: 18px; height: 18px; border-radius: 9px; background: root.surface-high;
+                                    Text { text: m.seen-by-3; font-size: 8px; font-weight: 700; color: root.on-surface-variant; horizontal-alignment: center; vertical-alignment: center; }
+                                }
+                                if m.seen-by-extra > 0: Text {
+                                    text: "+" + m.seen-by-extra;
+                                    font-size: 10px;
+                                    font-weight: 600;
+                                    color: root.on-surface-variant;
+                                    vertical-alignment: center;
                                 }
                             }
                         }
@@ -620,6 +651,20 @@ export component MatrixChatView inherits VerticalLayout {
                 }
                 TouchArea { mouse-cursor: pointer; clicked => { root.draft-text = root.draft-text + ce; } }
             }
+        }
+    }
+
+    if root.active-typing-label != "": HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        height: 20px;
+        Text {
+            text: root.active-typing-label;
+            font-size: 12px;
+            font-italic: true;
+            color: root.primary;
+            vertical-alignment: center;
+            overflow: elide;
         }
     }
 

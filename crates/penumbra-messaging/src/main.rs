@@ -43,6 +43,213 @@ fn apply_palette(ui: &MessagingWindow) {
     ui.set_on_surface_variant(pal.on_surface_variant);
 }
 
+fn is_video_filename(name: &str) -> bool {
+    let lower = name.trim().to_ascii_lowercase();
+    lower.ends_with(".mp4")
+        || lower.ends_with(".mov")
+        || lower.ends_with(".webm")
+        || lower.ends_with(".mkv")
+        || lower.ends_with(".avi")
+        || lower.ends_with(".m4v")
+        || lower.ends_with(".3gp")
+}
+
+fn format_mmss(secs: f64) -> String {
+    let s = secs.max(0.0) as u64;
+    format!("{}:{:02}", s / 60, s % 60)
+}
+
+#[derive(Default)]
+struct VideoShared {
+    playing: bool,
+    stop: bool,
+    loading: bool,
+    seek_to: Option<f64>,
+    duration: f64,
+    position: f64,
+    latest_frame: Option<(u32, u32, Vec<u8>)>,
+    error: Option<String>,
+}
+
+fn probe_video_info(path: &str) -> (u32, u32, f64) {
+    let out = std::process::Command::new("ffprobe")
+        .args([
+            "-v",
+            "error",
+            "-select_streams",
+            "v:0",
+            "-show_entries",
+            "stream=width,height:format=duration",
+            "-of",
+            "json",
+            path,
+        ])
+        .output();
+    if let Ok(o) = out {
+        if o.status.success() {
+            if let Ok(v) = serde_json::from_slice::<serde_json::Value>(&o.stdout) {
+                let w = v.pointer("/streams/0/width").and_then(|x| x.as_u64()).unwrap_or(480) as u32;
+                let h = v.pointer("/streams/0/height").and_then(|x| x.as_u64()).unwrap_or(270) as u32;
+                let dur = v
+                    .pointer("/format/duration")
+                    .and_then(|x| x.as_str())
+                    .and_then(|s| s.parse::<f64>().ok())
+                    .unwrap_or(0.0);
+                let scale_w = w.min(480).max(2) & !1;
+                let scale_h = ((h as f64 * scale_w as f64 / w.max(1) as f64).round() as u32).max(2) & !1;
+                return (scale_w, scale_h, dur);
+            }
+        }
+    }
+    (480, 270, 0.0)
+}
+
+fn spawn_video_decoder(shared: std::sync::Arc<std::sync::Mutex<VideoShared>>, url: String, filename: String) {
+    std::thread::spawn(move || {
+        use std::io::Read;
+        let local_path = if std::path::Path::new(&url).exists() {
+            Ok(url.clone())
+        } else if url.starts_with("mxc://") {
+            messaging::matrix::download_media(&url, &filename)
+        } else if url.starts_with("http://") || url.starts_with("https://") {
+            let dest = messaging::messaging_dir().join("media_cache").join(format!("vid_{}", filename));
+            if dest.exists() {
+                Ok(dest.to_string_lossy().to_string())
+            } else {
+                let _ = std::fs::create_dir_all(dest.parent().unwrap_or_else(|| std::path::Path::new(".")));
+                let agent = ureq::Agent::new_with_config(
+                    ureq::config::Config::builder()
+                        .timeout_global(Some(Duration::from_secs(30)))
+                        .build(),
+                );
+                match agent.get(&url).call() {
+                    Ok(mut resp) => match resp.body_mut().read_to_vec() {
+                        Ok(bytes) => {
+                            let _ = std::fs::write(&dest, &bytes);
+                            Ok(dest.to_string_lossy().to_string())
+                        }
+                        Err(e) => Err(format!("Video read failed: {e}")),
+                    },
+                    Err(e) => Err(format!("Video download failed: {e}")),
+                }
+            }
+        } else {
+            Err("Unsupported video source".to_string())
+        };
+
+        let path = match local_path {
+            Ok(p) => p,
+            Err(e) => {
+                if let Ok(mut g) = shared.lock() {
+                    g.loading = false;
+                    g.playing = false;
+                    g.error = Some(e);
+                }
+                return;
+            }
+        };
+
+        let (w, h, dur) = probe_video_info(&path);
+        let frame_bytes = (w as usize) * (h as usize) * 4;
+        if let Ok(mut g) = shared.lock() {
+            g.duration = dur;
+            g.loading = false;
+            g.playing = true;
+        }
+
+        let mut start_pos = 0.0f64;
+        loop {
+            let (stop, playing, seek_req) = {
+                let mut g = shared.lock().unwrap_or_else(|e| e.into_inner());
+                let sq = g.seek_to.take();
+                (g.stop, g.playing, sq)
+            };
+            if stop {
+                break;
+            }
+            if let Some(s) = seek_req {
+                start_pos = s.clamp(0.0, dur.max(0.0));
+                if let Ok(mut g) = shared.lock() {
+                    g.position = start_pos;
+                }
+            }
+            if !playing {
+                std::thread::sleep(Duration::from_millis(40));
+                continue;
+            }
+
+            let mut child = match std::process::Command::new("ffmpeg")
+                .args([
+                    "-v",
+                    "error",
+                    "-ss",
+                    &format!("{start_pos:.3}"),
+                    "-i",
+                    &path,
+                    "-vf",
+                    &format!("scale={w}:{h}"),
+                    "-r",
+                    "20",
+                    "-f",
+                    "rawvideo",
+                    "-pix_fmt",
+                    "rgba",
+                    "-",
+                ])
+                .stdout(std::process::Stdio::piped())
+                .stderr(std::process::Stdio::null())
+                .spawn()
+            {
+                Ok(c) => c,
+                Err(e) => {
+                    if let Ok(mut g) = shared.lock() {
+                        g.playing = false;
+                        g.error = Some(format!("ffmpeg failed: {e}"));
+                    }
+                    break;
+                }
+            };
+
+            let Some(mut stdout) = child.stdout.take() else {
+                let _ = child.kill();
+                break;
+            };
+            let mut buf = vec![0u8; frame_bytes];
+            let mut frame_idx = 0u64;
+            loop {
+                let (stop, playing, seek_req) = {
+                    let g = shared.lock().unwrap_or_else(|e| e.into_inner());
+                    (g.stop, g.playing, g.seek_to.is_some())
+                };
+                if stop || !playing || seek_req {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    break;
+                }
+                if stdout.read_exact(&mut buf).is_err() {
+                    let _ = child.wait();
+                    if let Ok(mut g) = shared.lock() {
+                        g.playing = false;
+                        if dur > 0.0 {
+                            g.position = dur;
+                        }
+                    }
+                    start_pos = 0.0;
+                    break;
+                }
+                frame_idx += 1;
+                let pos = start_pos + (frame_idx as f64) / 20.0;
+                start_pos = pos;
+                if let Ok(mut g) = shared.lock() {
+                    g.position = pos;
+                    g.latest_frame = Some((w, h, buf.clone()));
+                }
+                std::thread::sleep(Duration::from_millis(48));
+            }
+        }
+    });
+}
+
 fn format_rel(ts: u64) -> String {
     let diff = platform::now_epoch_secs().saturating_sub(ts);
     if diff < 60 {
@@ -367,6 +574,7 @@ fn apply_threads_to_ui(ui: &MessagingWindow, threads: &[UnifiedThread]) {
         ui.set_active_topic(cur.topic.clone().into());
         ui.set_active_typing_label(cur.typing_label.clone().into());
         ui.set_active_is_invite(cur.is_invite);
+        ui.set_active_is_group(cur.is_group);
         ui.set_active_can_load_older(cur.can_load_older);
         ui.set_active_can_send(cur.can_send);
     }
@@ -395,7 +603,7 @@ fn format_date_sep(ts: u64) -> String {
     }
 }
 
-fn messages_signature(msgs: &[UnifiedMessage]) -> u64 {
+fn messages_signature(msgs: &[UnifiedMessage], receipts: &HashMap<String, Vec<String>>) -> u64 {
     let mut h = std::collections::hash_map::DefaultHasher::new();
     msgs.len().hash(&mut h);
     for m in msgs {
@@ -410,6 +618,12 @@ fn messages_signature(msgs: &[UnifiedMessage]) -> u64 {
             r.count.hash(&mut h);
             r.by_me.hash(&mut h);
         }
+        if let Some(uids) = receipts.get(&m.id) {
+            uids.len().hash(&mut h);
+            for u in uids {
+                u.hash(&mut h);
+            }
+        }
         let sender_key = if m.sender_name.is_empty() { &m.peer_id } else { &m.sender_name };
         if let Some(p) = profiles::get_cached_profile(m.protocol, sender_key) {
             p.local_avatar_path.hash(&mut h);
@@ -423,7 +637,12 @@ fn apply_messages_to_ui(ui: &MessagingWindow, msgs: &[UnifiedMessage]) {
     let window_start = msgs.len().saturating_sub(MAX_UI_MESSAGES);
     let windowed = &msgs[window_start..];
     let active_tid: String = ui.get_active_thread_id().into();
-    let sig = messages_signature(windowed);
+    let receipts = if active_tid.starts_with("matrix:") {
+        messaging::matrix::read_receipts_for_thread(&active_tid)
+    } else {
+        HashMap::new()
+    };
+    let sig = messages_signature(windowed, &receipts);
     let unchanged = LAST_MESSAGES_SIG.with(|c| {
         let prev = c.take();
         let same = prev.as_ref().is_some_and(|(s, tid)| *s == sig && *tid == active_tid);
@@ -539,6 +758,24 @@ fn apply_messages_to_ui(ui: &MessagingWindow, msgs: &[UnifiedMessage]) {
             } else {
                 (display_text, false)
             };
+            let seen_list: Vec<String> = receipts
+                .get(&m.id)
+                .map(|uids| {
+                    uids.iter()
+                        .map(|uid| {
+                            let label = profiles::get_cached_profile(ProtocolKind::Matrix, uid)
+                                .map(|p| p.display_name)
+                                .filter(|n| !n.is_empty())
+                                .unwrap_or_else(|| uid.trim_start_matches('@').to_string());
+                            label.chars().take(2).collect::<String>().to_uppercase()
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            let seen_by_1 = seen_list.first().cloned().unwrap_or_default();
+            let seen_by_2 = seen_list.get(1).cloned().unwrap_or_default();
+            let seen_by_3 = seen_list.get(2).cloned().unwrap_or_default();
+            let seen_by_extra = seen_list.len().saturating_sub(3) as i32;
             ChatBubble {
                 id: m.id.clone().into(),
                 sender_id: sender_key.clone().into(),
@@ -558,11 +795,16 @@ fn apply_messages_to_ui(ui: &MessagingWindow, msgs: &[UnifiedMessage]) {
                 attachment_name: m.attachment_name.clone().into(),
                 attachment_url: m.attachment_url.clone().into(),
                 has_image: loaded_img.is_some(),
+                is_video: is_video_filename(&m.attachment_name),
                 image: loaded_img.unwrap_or_default(),
                 is_encrypted: m.encryption != EncryptionState::None,
                 reactions_text: format_reactions(m).into(),
                 delivery_status: m.delivery_status.as_str().into(),
                 error_detail: m.error_detail.clone().into(),
+                seen_by_1: seen_by_1.into(),
+                seen_by_2: seen_by_2.into(),
+                seen_by_3: seen_by_3.into(),
+                seen_by_extra,
             }
         })
         .collect();
@@ -884,6 +1126,7 @@ fn open_thread_state(ui: &MessagingWindow, thread_id: &str) {
             ui.set_active_has_avatar(r.has_avatar);
             ui.set_active_peer_avatar(r.avatar_image.clone());
             ui.set_active_topic(r.topic.clone());
+            ui.set_active_is_group(r.is_group);
             ui.set_active_can_load_older(r.can_load_older);
             r.display_name.to_string()
         } else {
@@ -1736,6 +1979,85 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         });
     }
 
+    let active_video: Rc<std::cell::RefCell<Option<std::sync::Arc<std::sync::Mutex<VideoShared>>>>> =
+        Rc::new(std::cell::RefCell::new(None));
+
+    {
+        let weak = ui.as_weak();
+        let vid_slot = active_video.clone();
+        ui.on_open_video_viewer(move |url, title, sender, time| {
+            if let Some(old) = vid_slot.borrow_mut().take() {
+                if let Ok(mut g) = old.lock() {
+                    g.stop = true;
+                }
+            }
+            let shared = std::sync::Arc::new(std::sync::Mutex::new(VideoShared {
+                loading: true,
+                ..Default::default()
+            }));
+            *vid_slot.borrow_mut() = Some(shared.clone());
+            if let Some(w) = weak.upgrade() {
+                let s_str: String = sender.into();
+                let t_str: String = time.into();
+                let sub = if s_str.is_empty() { t_str } else { format!("{s_str} · {t_str}") };
+                w.set_viewer_is_video(true);
+                w.set_viewer_video_loading(true);
+                w.set_viewer_video_playing(false);
+                w.set_viewer_video_progress(0.0);
+                w.set_viewer_video_time("0:00 / 0:00".into());
+                w.set_viewer_title(title.clone());
+                w.set_viewer_subtitle(sub.into());
+                w.set_viewer_mxc_url(url.clone());
+                w.set_viewer_image(slint::Image::default());
+                w.set_viewer_show_header(true);
+                w.set_show_image_viewer(true);
+            }
+            spawn_video_decoder(shared, url.into(), title.into());
+        });
+    }
+
+    {
+        let weak = ui.as_weak();
+        let vid_slot = active_video.clone();
+        ui.on_toggle_video_playback(move || {
+            if let Some(shared) = vid_slot.borrow().as_ref() {
+                let mut g = shared.lock().unwrap_or_else(|e| e.into_inner());
+                g.playing = !g.playing;
+                let playing = g.playing;
+                if let Some(w) = weak.upgrade() {
+                    w.set_viewer_video_playing(playing);
+                }
+            }
+        });
+    }
+
+    {
+        let vid_slot = active_video.clone();
+        ui.on_seek_video(move |frac| {
+            if let Some(shared) = vid_slot.borrow().as_ref() {
+                let mut g = shared.lock().unwrap_or_else(|e| e.into_inner());
+                let target = (frac as f64).clamp(0.0, 1.0) * g.duration;
+                g.seek_to = Some(target);
+            }
+        });
+    }
+
+    {
+        let weak = ui.as_weak();
+        let vid_slot = active_video.clone();
+        ui.on_close_media_viewer(move || {
+            if let Some(old) = vid_slot.borrow_mut().take() {
+                if let Ok(mut g) = old.lock() {
+                    g.stop = true;
+                }
+            }
+            if let Some(w) = weak.upgrade() {
+                w.set_viewer_video_playing(false);
+                w.set_show_image_viewer(false);
+            }
+        });
+    }
+
     {
         let tx = cmd_tx.clone();
         ui.on_download_attachment(move |url, name| {
@@ -2197,6 +2519,45 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut tick_count: u32 = 0;
     let mut sync_in_flight = false;
     let mut last_theme_mtime = platform::penumbra_theme_mtime();
+
+    let video_timer = Timer::default();
+    let weak_vid = ui.as_weak();
+    let vid_poll = active_video.clone();
+    video_timer.start(TimerMode::Repeated, Duration::from_millis(45), move || {
+        let Some(shared) = vid_poll.borrow().clone() else {
+            return;
+        };
+        let Some(w) = weak_vid.upgrade() else {
+            return;
+        };
+        if !w.get_show_image_viewer() || !w.get_viewer_is_video() {
+            return;
+        }
+        let (frame, loading, playing, pos, dur, err) = {
+            let mut g = shared.lock().unwrap_or_else(|e| e.into_inner());
+            (
+                g.latest_frame.take(),
+                g.loading,
+                g.playing,
+                g.position,
+                g.duration,
+                g.error.take(),
+            )
+        };
+        w.set_viewer_video_loading(loading);
+        w.set_viewer_video_playing(playing);
+        if dur > 0.0 {
+            w.set_viewer_video_progress((pos / dur).clamp(0.0, 1.0) as f32);
+            w.set_viewer_video_time(format!("{} / {}", format_mmss(pos), format_mmss(dur)).into());
+        }
+        if let Some((fw, fh, rgba)) = frame {
+            let buf = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(&rgba, fw, fh);
+            w.set_viewer_image(slint::Image::from_rgba8(buf));
+        }
+        if let Some(e) = err {
+            w.set_status_banner(e.into());
+        }
+    });
 
     ui_timer.start(TimerMode::Repeated, Duration::from_millis(120), move || {
         while let Ok(evt) = evt_rx.try_recv() {

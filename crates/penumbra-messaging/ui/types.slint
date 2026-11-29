@@ -59,11 +59,16 @@ export struct ChatBubble {
     attachment-name: string,
     attachment-url: string,
     has-image: bool,
+    is-video: bool,
     image: image,
     is-encrypted: bool,
     reactions-text: string,
     delivery-status: string,
     error-detail: string,
+    seen-by-1: string,
+    seen-by-2: string,
+    seen-by-3: string,
+    seen-by-extra: int,
 }
 
 export struct PublicRoomItem {

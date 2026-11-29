@@ -69,6 +69,7 @@ export component MessagingWindow inherits Window {
     in-out property <string> active-topic: "";
     in-out property <string> active-typing-label: "";
     in-out property <bool> active-is-invite: false;
+    in-out property <bool> active-is-group: true;
     in-out property <bool> active-can-load-older: false;
     in-out property <bool> active-can-send: true;
 
@@ -141,6 +142,12 @@ export component MessagingWindow inherits Window {
     in-out property <string> viewer-title: "";
     in-out property <string> viewer-subtitle: "";
     in-out property <string> viewer-mxc-url: "";
+    in-out property <bool> viewer-is-video: false;
+    in-out property <bool> viewer-video-playing: false;
+    in-out property <bool> viewer-video-loading: false;
+    in-out property <float> viewer-video-progress: 0.0;
+    in-out property <string> viewer-video-time: "0:00 / 0:00";
+    in-out property <bool> viewer-zoomed: false;
     in-out property <string> recovery-key-input: "";
     in-out property <string> verify-account-id: "";
     in-out property <bool> confirm-delete-thread: false;
@@ -171,6 +178,10 @@ export component MessagingWindow inherits Window {
     callback invite-user(string, string);
     callback load-older-messages(string);
     callback send-typing(bool);
+    callback open-video-viewer(string, string, string, string);
+    callback toggle-video-playback();
+    callback seek-video(float);
+    callback close-media-viewer();
     callback search-public-rooms(string);
     callback start-sas-verification(string, string);
     callback confirm-sas-match(string);
@@ -473,8 +484,8 @@ export component MessagingWindow inherits Window {
             }
         }
 
-        // Second-line account filter: shown only when the selected protocol (or All) has >1 account
-        if root.filtered-accounts.length > 1: Flickable {
+        // Second-line account filter: shown only when a specific protocol has >1 account
+        if root.protocol-filter != "All" && root.filtered-accounts.length > 1: Flickable {
             height: 44px;
             content-width: acc-row.preferred-width;
             acc-row := HorizontalLayout {
@@ -1108,6 +1119,7 @@ export component MessagingWindow inherits Window {
         active-typing-label: root.active-typing-label;
         active-encryption: root.active-encryption;
         active-is-invite: root.active-is-invite;
+        active-is-group: root.active-is-group;
         active-can-load-older: root.active-can-load-older;
         active-can-send: root.active-can-send;
         messages: root.messages;
@@ -1144,12 +1156,17 @@ export component MessagingWindow inherits Window {
         load-older-messages(tid) => { root.load-older-messages(tid); }
         download-attachment(u, n) => { root.download-attachment(u, n); }
         open-image-viewer(img, title, url, sender, time) => {
+            root.viewer-is-video = false;
+            root.viewer-zoomed = false;
             root.viewer-image = img;
             root.viewer-title = title;
             root.viewer-mxc-url = url;
             root.viewer-subtitle = sender != "" ? (sender + " · " + time) : time;
             root.viewer-show-header = true;
             root.show-image-viewer = true;
+        }
+        open-video-viewer(url, title, sender, time) => {
+            root.open-video-viewer(url, title, sender, time);
         }
         pick-attachment => { root.pick-attachment(); }
         send-message(t) => { root.send-message(t); }
@@ -1171,6 +1188,7 @@ export component MessagingWindow inherits Window {
         active-peer-avatar: root.active-peer-avatar;
         active-topic: root.active-topic;
         active-typing-label: root.active-typing-label;
+        active-is-group: root.active-is-group;
         active-can-load-older: root.active-can-load-older;
         messages: root.messages;
         status-banner: root.status-banner;
@@ -1201,12 +1219,17 @@ export component MessagingWindow inherits Window {
         clear-attachment => { root.pending-attachment-name = ""; root.pending-attachment-path = ""; }
         download-attachment(url, fname) => { root.download-attachment(url, fname); }
         open-image-viewer(img, title, url, sender, time) => {
+            root.viewer-is-video = false;
+            root.viewer-zoomed = false;
             root.viewer-image = img;
             root.viewer-title = title;
             root.viewer-mxc-url = url;
             root.viewer-subtitle = sender != "" ? (sender + " · " + time) : time;
             root.viewer-show-header = true;
             root.show-image-viewer = true;
+        }
+        open-video-viewer(url, title, sender, time) => {
+            root.open-video-viewer(url, title, sender, time);
         }
         send-message(t) => { root.send-message(t); }
         typing-changed(t) => { }
@@ -3077,11 +3100,45 @@ export component MessagingWindow inherits Window {
         TouchArea {
             clicked => { root.viewer-show-header = !root.viewer-show-header; }
         }
-        Image {
+        if !root.viewer-is-video && !root.viewer-zoomed: Image {
             width: 100%;
             height: 100%;
             source: root.viewer-image;
             image-fit: contain;
+        }
+        if !root.viewer-is-video && root.viewer-zoomed: Flickable {
+            width: 100%;
+            height: 100%;
+            content-width: parent.width * 2;
+            content-height: parent.height * 2;
+            Image {
+                width: parent.width * 2;
+                height: parent.height * 2;
+                source: root.viewer-image;
+                image-fit: contain;
+            }
+        }
+        if root.viewer-is-video: Image {
+            width: 100%;
+            height: 100%;
+            source: root.viewer-image;
+            image-fit: contain;
+        }
+        if root.viewer-is-video && root.viewer-video-loading: Rectangle {
+            width: loading-vid-txt.preferred-width + 32px;
+            height: 40px;
+            border-radius: 20px;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            background: #0b0a0ecc;
+            loading-vid-txt := Text {
+                text: @tr("Loading video...");
+                font-size: 13px;
+                font-weight: 600;
+                color: #ffffff;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
         }
         if root.viewer-show-header: Rectangle {
             x: 0;
@@ -3109,7 +3166,7 @@ export component MessagingWindow inherits Window {
                     }
                     TouchArea {
                         mouse-cursor: pointer;
-                        clicked => { root.show-image-viewer = false; }
+                        clicked => { root.close-media-viewer(); }
                     }
                 }
                 VerticalLayout {
@@ -3128,6 +3185,25 @@ export component MessagingWindow inherits Window {
                         font-size: 11px;
                         color: #ffffffb0;
                         overflow: elide;
+                    }
+                }
+                if !root.viewer-is-video: Rectangle {
+                    width: 44px;
+                    height: 44px;
+                    y: 8px;
+                    border-radius: 22px;
+                    background: root.viewer-zoomed ? root.primary-container : #ffffff14;
+                    Text {
+                        text: root.viewer-zoomed ? "2x" : "1x";
+                        font-size: 12px;
+                        font-weight: 700;
+                        color: #ffffff;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                    TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.viewer-zoomed = !root.viewer-zoomed; }
                     }
                 }
                 if root.viewer-mxc-url != "": Rectangle {
@@ -3151,6 +3227,72 @@ export component MessagingWindow inherits Window {
                         mouse-cursor: pointer;
                         clicked => { root.download-attachment(root.viewer-mxc-url, root.viewer-title); }
                     }
+                }
+            }
+        }
+        if root.viewer-is-video && root.viewer-show-header: Rectangle {
+            x: 0;
+            y: parent.height - 68px;
+            width: 100%;
+            height: 68px;
+            background: #0b0a0ecc;
+            TouchArea {}
+            HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 14px;
+                spacing: 10px;
+                Rectangle {
+                    width: 44px;
+                    height: 44px;
+                    y: 12px;
+                    border-radius: 22px;
+                    background: root.primary;
+                    Text {
+                        text: root.viewer-video-playing ? "❚❚" : "▶";
+                        font-size: 15px;
+                        font-weight: 700;
+                        color: root.on-primary;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                    TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.toggle-video-playback(); }
+                    }
+                }
+                Rectangle {
+                    horizontal-stretch: 1;
+                    height: 44px;
+                    y: 12px;
+                    background: transparent;
+                    Rectangle {
+                        width: 100%;
+                        height: 6px;
+                        y: (parent.height - self.height) / 2;
+                        border-radius: 3px;
+                        background: #ffffff30;
+                        Rectangle {
+                            width: Math.max(0px, Math.min(parent.width, parent.width * root.viewer-video-progress));
+                            height: 100%;
+                            border-radius: 3px;
+                            background: root.primary;
+                        }
+                    }
+                    seek-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            if (self.width > 0px) {
+                                root.seek-video(Math.max(0.0, Math.min(1.0, self.pressed-x / self.width)));
+                            }
+                        }
+                    }
+                }
+                Text {
+                    text: root.viewer-video-time;
+                    font-size: 12px;
+                    font-weight: 600;
+                    color: #ffffff;
+                    vertical-alignment: center;
                 }
             }
         }

@@ -12,6 +12,7 @@ export component MattermostChatView inherits VerticalLayout {
     in property <image> active-peer-avatar;
     in property <string> active-topic;
     in property <string> active-typing-label;
+    in property <bool> active-is-group: true;
     in property <bool> active-can-load-older;
     in property <[ChatBubble]> messages: [];
     in property <string> status-banner;
@@ -45,6 +46,7 @@ export component MattermostChatView inherits VerticalLayout {
     callback clear-attachment();
     callback download-attachment(string, string);
     callback open-image-viewer(image, string, string, string, string);
+    callback open-video-viewer(string, string, string, string);
     callback send-message(string);
     callback typing-changed(string);
     callback open-message-actions(string, string, bool);
@@ -82,7 +84,7 @@ export component MattermostChatView inherits VerticalLayout {
                         font-size: 16px; font-weight: 700; color: root.on-surface; overflow: elide;
                     }
                     Text {
-                        text: root.active-typing-label != "" ? root.active-typing-label : (root.active-topic != "" ? root.active-topic : @tr("Mattermost Channel"));
+                        text: root.active-typing-label != "" ? root.active-typing-label : (root.active-topic != "" ? root.active-topic : (root.active-is-group ? @tr("Mattermost Channel") : @tr("Direct Message")));
                         font-size: 11px; font-weight: 600;
                         color: root.active-typing-label != "" ? root.primary : root.on-surface-variant;
                         overflow: elide;
@@ -181,7 +183,7 @@ export component MattermostChatView inherits VerticalLayout {
                         alignment: msg.outgoing ? end : start;
                         spacing: 8px;
 
-                        if !msg.outgoing: Rectangle {
+                        if !msg.outgoing && root.active-is-group: Rectangle {
                             width: 30px; height: 30px; border-radius: 15px; background: root.surface-high; clip: true;
                             opacity: msg.show-sender-header ? 1.0 : 0.0;
                             if msg.has-sender-avatar: Image { source: msg.sender-avatar; width: 100%; height: 100%; image-fit: cover; }
@@ -199,7 +201,7 @@ export component MattermostChatView inherits VerticalLayout {
                                 VerticalLayout {
                                     min-width: 0px;
                                     spacing: 4px;
-                                    if !msg.outgoing && msg.show-sender-header: Text {
+                                    if !msg.outgoing && msg.show-sender-header && root.active-is-group: Text {
                                         text: msg.sender-name;
                                         font-size: 11px; font-weight: 700;
                                         color: root.primary;
@@ -220,13 +222,29 @@ export component MattermostChatView inherits VerticalLayout {
                                         }
                                     }
                                     if !msg.has-image && msg.attachment-name != "": Rectangle {
-                                        height: 34px; border-radius: 10px; background: #00000022;
+                                        height: 44px; border-radius: 10px; background: #00000022;
                                         HorizontalLayout {
                                             padding-left: 10px; padding-right: 10px; spacing: 6px;
-                                            MsgIcon { name: "add"; icon-size: 14px; icon-color: root.on-surface; y: (parent.height - self.height) / 2; }
-                                            Text { text: msg.attachment-name; font-size: 12px; color: root.on-surface; vertical-alignment: center; overflow: elide; }
+                                            if !msg.is-video: MsgIcon { name: "add"; icon-size: 14px; icon-color: root.on-surface; y: (parent.height - self.height) / 2; }
+                                            Text {
+                                                text: msg.is-video ? ("▶ " + msg.attachment-name) : msg.attachment-name;
+                                                font-size: 12px; font-weight: msg.is-video ? 600 : 400;
+                                                color: msg.is-video ? root.primary : root.on-surface;
+                                                vertical-alignment: center; overflow: elide;
+                                            }
                                         }
-                                        TouchArea { mouse-cursor: pointer; clicked => { if (msg.attachment-url != "") { root.download-attachment(msg.attachment-url, msg.attachment-name); } } }
+                                        TouchArea {
+                                            mouse-cursor: pointer;
+                                            clicked => {
+                                                if (msg.attachment-url != "") {
+                                                    if (msg.is-video) {
+                                                        root.open-video-viewer(msg.attachment-url, msg.attachment-name, msg.sender-name, msg.time-label);
+                                                    } else {
+                                                        root.download-attachment(msg.attachment-url, msg.attachment-name);
+                                                    }
+                                                }
+                                            }
+                                        }
                                     }
                                     if msg.text != "": Text {
                                         text: msg.text;
@@ -254,6 +272,27 @@ export component MattermostChatView inherits VerticalLayout {
                     }
                 }
             }
+        }
+        if mm-flick.content-y > mm-flick.height - mm-flick.content-height + 80px: Rectangle {
+            width: 44px; height: 44px; border-radius: 22px;
+            x: parent.width - self.width - 6px;
+            y: parent.height - self.height - 6px;
+            background: root.surface-high;
+            border-width: 1px; border-color: #ffffff24;
+            Text { text: "↓"; font-size: 18px; font-weight: 700; color: root.primary; horizontal-alignment: center; vertical-alignment: center; }
+            TouchArea {
+                mouse-cursor: pointer;
+                clicked => { mm-flick.content-y = Math.min(0px, mm-flick.height - mm-flick.content-height); }
+            }
+        }
+    }
+
+    if root.active-typing-label != "": HorizontalLayout {
+        padding-left: 8px; padding-right: 8px; height: 20px;
+        Text {
+            text: root.active-typing-label;
+            font-size: 12px; font-italic: true; color: root.primary;
+            vertical-alignment: center; overflow: elide;
         }
     }
 

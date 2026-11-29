@@ -90,55 +90,72 @@ export component SmsChatView inherits VerticalLayout {
         Text { text: root.status-banner; font-size: 12px; font-weight: 600; color: #ffdad6; horizontal-alignment: center; vertical-alignment: center; }
     }
 
-    sms-flick := Flickable {
+    Rectangle {
         vertical-stretch: 1;
-        content-width: self.width;
-        content-height: sms-col.min-height + 16px;
-        init => {
-            self.content-y = Math.min(0px, self.height - self.content-height);
-        }
-        sms-col := VerticalLayout {
-            width: sms-flick.width;
-            spacing: 10px;
-            for m in root.messages: VerticalLayout {
-                spacing: 6px;
-                if m.date-separator != "": HorizontalLayout {
-                    alignment: center;
-                    Rectangle {
-                        width: sds-txt.preferred-width + 24px; height: 24px; border-radius: 12px; background: root.surface-high;
-                        sds-txt := Text { text: m.date-separator; font-size: 11px; font-weight: 600; color: root.on-surface-variant; horizontal-alignment: center; vertical-alignment: center; }
+        background: transparent;
+        sms-flick := Flickable {
+            width: 100%;
+            height: 100%;
+            content-width: self.width;
+            content-height: sms-col.min-height + 16px;
+            init => {
+                self.content-y = Math.min(0px, self.height - self.content-height);
+            }
+            sms-col := VerticalLayout {
+                width: sms-flick.width;
+                spacing: 10px;
+                for m in root.messages: VerticalLayout {
+                    spacing: 6px;
+                    if m.date-separator != "": HorizontalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: sds-txt.preferred-width + 24px; height: 24px; border-radius: 12px; background: root.surface-high;
+                            sds-txt := Text { text: m.date-separator; font-size: 11px; font-weight: 600; color: root.on-surface-variant; horizontal-alignment: center; vertical-alignment: center; }
+                        }
                     }
-                }
-                HorizontalLayout {
-                alignment: m.outgoing ? end : start;
-                Rectangle {
-                    width: Math.min(sms-bubble-vl.preferred-width, root.wide-layout ? 460px : Math.max(160px, root.width - 56px));
-                    clip: true;
-                    border-radius: 20px;
-                    background: m.outgoing ? root.primary-container : root.surface-low;
-                    border-width: m.delivery-status == "failed" ? 1px : 0px;
-                    border-color: m.delivery-status == "failed" ? #ffb4ab : #ffffff14;
-                    sms-bubble-vl := VerticalLayout {
-                        min-width: 0px;
-                        padding-left: 14px; padding-right: 14px; padding-top: 10px; padding-bottom: 8px; spacing: 4px;
-                        Text { text: m.text; font-size: 15px; color: m.outgoing ? root.on-primary-container : root.on-surface; wrap: word-wrap; }
-                        HorizontalLayout {
-                            alignment: end; spacing: 6px;
-                            Text {
-                                text: m.delivery-status == "queued" ? (m.time-label + " · Queued") : m.time-label;
-                                font-size: 10px;
-                                color: m.outgoing ? root.on-primary-container.with-alpha(0.75) : root.on-surface-variant.with-alpha(0.7);
+                    HorizontalLayout {
+                    alignment: m.outgoing ? end : start;
+                    Rectangle {
+                        width: Math.min(sms-bubble-vl.preferred-width, root.wide-layout ? 460px : Math.max(160px, root.width - 56px));
+                        clip: true;
+                        border-radius: 20px;
+                        background: m.outgoing ? root.primary-container : root.surface-low;
+                        border-width: m.delivery-status == "failed" ? 1px : 0px;
+                        border-color: m.delivery-status == "failed" ? #ffb4ab : #ffffff14;
+                        sms-bubble-vl := VerticalLayout {
+                            min-width: 0px;
+                            padding-left: 14px; padding-right: 14px; padding-top: 10px; padding-bottom: 8px; spacing: 4px;
+                            Text { text: m.text; font-size: 15px; color: m.outgoing ? root.on-primary-container : root.on-surface; wrap: word-wrap; }
+                            HorizontalLayout {
+                                alignment: end; spacing: 6px;
+                                Text {
+                                    text: m.delivery-status == "queued" ? (m.time-label + " · Queued") : m.time-label;
+                                    font-size: 10px;
+                                    color: m.outgoing ? root.on-primary-container.with-alpha(0.75) : root.on-surface-variant.with-alpha(0.7);
+                                }
+                            }
+                        }
+                        m-ta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.open-message-actions(m.id, m.text, m.outgoing);
                             }
                         }
                     }
-                    m-ta := TouchArea {
-                        mouse-cursor: pointer;
-                        clicked => {
-                            root.open-message-actions(m.id, m.text, m.outgoing);
-                        }
-                    }
+                }
                 }
             }
+        }
+        if sms-flick.content-y > sms-flick.height - sms-flick.content-height + 80px: Rectangle {
+            width: 44px; height: 44px; border-radius: 22px;
+            x: parent.width - self.width - 6px;
+            y: parent.height - self.height - 6px;
+            background: root.surface-high;
+            border-width: 1px; border-color: #ffffff24;
+            Text { text: "↓"; font-size: 18px; font-weight: 700; color: root.primary; horizontal-alignment: center; vertical-alignment: center; }
+            TouchArea {
+                mouse-cursor: pointer;
+                clicked => { sms-flick.content-y = Math.min(0px, sms-flick.height - sms-flick.content-height); }
             }
         }
     }
