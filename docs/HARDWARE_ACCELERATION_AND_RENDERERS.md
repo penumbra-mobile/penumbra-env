@@ -13,8 +13,8 @@ The shell runtime provides a **dual-backend architecture** that balances state-o
 ```mermaid
 graph TD
     A["penumbra-shell / layer-shell-slint"] --> B{"Probe GPU / DRI Node<br/>(/dev/dri/renderD128 or /dev/dri/card0)"}
-    B -->|Hardware Available & Supported| C["GPU Accelerated Path<br/>- Zero-copy scanout<br/>- &lt; 0.8ms render per frame<br/>- Minimal CPU load (&lt;3%)<br/>- Maximum battery efficiency"]
-    B -->|Missing / Virtual / Failsafe| D["CPU SoftwareRenderer (wl_shm)<br/>- Universal Linux mobile fallback<br/>- Zero external EGL dependencies<br/>- Instant &lt;15ms cold start<br/>- Crash-resilient"]
+    B -->|Hardware Available & Supported| C["GPU Accelerated Path (FemtoVG / Wayland EGL)<br/>- zwp_linux_dmabuf_v1 + RGBA8888 + Stencil8<br/>- &lt; 0.8ms render per frame<br/>- Minimal CPU load (&lt;3%)<br/>- Maximum battery efficiency"]
+    B -->|Missing / Virtual / PENUMBRA_FORCE_SOFTWARE=1| D["CPU SoftwareRenderer (wl_shm)<br/>- Universal Linux mobile fallback<br/>- Zero external EGL dependencies<br/>- Instant &lt;15ms cold start<br/>- Crash-resilient"]
 ```
 
 ### Why CPU Software Rendering is Retained as a Universal Fallback

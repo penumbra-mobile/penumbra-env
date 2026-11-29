@@ -1,16 +1,19 @@
 # Penumbra
 
-**A mobile-first Linux desktop environment, shell, and Wayland compositor for phones, written in Rust.**
+**A mobile-first, convergent Linux desktop environment, shell, and Wayland compositor for phones, tablets, and x86_64 laptops — written in Rust.**
 
 [![Rust](https://img.shields.io/badge/rust-2021_edition-orange.svg)](https://www.rust-lang.org/)
+[![Slint](https://img.shields.io/badge/Slint-1.19-blue.svg)](https://slint.dev/)
 [![License](https://img.shields.io/badge/license-MIT%2FApache--2.0-blue.svg)](#license)
 [![Discord](https://img.shields.io/badge/Discord-Join%20Chat-5865F2?logo=discord&logoColor=white)](https://discord.gg/W6d2ssYN2m)
 [![Matrix](https://img.shields.io/badge/Matrix-%23penumbra--shell-000000?logo=matrix&logoColor=white)](https://matrix.to/#/#penumbra-shell:matrix.org)
 [![Telegram](https://img.shields.io/badge/Telegram-Join%20Group-26A5E4?logo=telegram&logoColor=white)](https://t.me/+X4aVNAk9bEM4ZTU0)
 
-Penumbra is an open-source mobile desktop environment for Linux phones. It provides a touch-first home screen, app drawer, status bar, navigation gestures, notifications shade, quick settings panel, on-screen keyboard, display manager greeter, and settings application, running ordinary Linux applications alongside them. It is built in [Rust](https://www.rust-lang.org/) using the [Smithay](https://smithay.github.io/) Wayland compositor library and the [Slint](https://slint.dev/) declarative UI toolkit.
+Penumbra is an open-source Linux desktop environment built in [Rust](https://www.rust-lang.org/) on top of the [Smithay](https://smithay.github.io/) Wayland compositor library and the [Slint](https://slint.dev/) declarative UI toolkit (`1.19`).
 
-> **Status: early development.** Penumbra runs daily on the maintainer's phone (Fairphone 4 on postmarketOS) but is actively evolving. Expect rapid progress and continuous improvements.
+It delivers a complete Material 3 Expressive mobile shell (home screen, app drawer, status bar, navigation gestures, notifications shade, quick settings, lock screen, and virtual keyboard), a **Desktop Convergence Shell (`penumbra-desktop-shell`)** for external displays and x86_64 laptops/desktops, and a growing suite of native Rust applications (`penumbra-messaging`, `penumbra-calls`, `penumbra-contacts`, `penumbra-clock`, `penumbra-settings`, `penumbra-greeter`).
+
+> **Status: active daily-driver development.** Penumbra runs daily on ARM64 Linux phones (Arch Linux ARM / Kupfer & postmarketOS on Fairphone 4 / Poco X3 NFC) as well as x86_64 desktops/laptops in nested or native DRM/KMS mode.
 
 ---
 
@@ -18,25 +21,15 @@ Penumbra is an open-source mobile desktop environment for Linux phones. It provi
 
 <div align="center">
 
-### Core Shell & Homescreen
-| Greeter / Login | Lock Screen | Home Screen | Open Folder |
-|:---:|:---:|:---:|:---:|
-| <img src="assets/screenshots/greeter.png" width="180" alt="Penumbra Greeter"> | <img src="assets/screenshots/lockscreen.png" width="180" alt="Lock Screen"> | <img src="assets/screenshots/homescreen.png" width="180" alt="Home Screen"> | <img src="assets/screenshots/folder.png" width="180" alt="Folder Dialog"> |
+### Mobile Shell
+| Greeter / Login | Home Screen |
+|:---:|:---:|
+| <img src="assets/screenshots/greeter.png" width="220" alt="Penumbra Greeter"> | <img src="assets/screenshots/homescreen.png" width="220" alt="Home Screen"> |
 
-### App Navigation & Virtual Keyboard
-| App Drawer | On-Screen Keyboard | Quick Settings | Notifications & Media |
-|:---:|:---:|:---:|:---:|
-| <img src="assets/screenshots/app_drawer.png" width="180" alt="App Drawer"> | <img src="assets/screenshots/drawer_keyboard.png" width="180" alt="Virtual Keyboard"> | <img src="assets/screenshots/quick_settings.png" width="180" alt="Quick Settings"> | <img src="assets/screenshots/notifications.png" width="180" alt="Notifications"> |
-
-### System Controls & Dialogs
-| Volume HUD | Power Menu | Settings Main | About Phone |
-|:---:|:---:|:---:|:---:|
-| <img src="assets/screenshots/volume.png" width="180" alt="Volume HUD"> | <img src="assets/screenshots/power_dialog.png" width="180" alt="Power Menu"> | <img src="assets/screenshots/settings.png" width="180" alt="Settings App"> | <img src="assets/screenshots/settings_about.png" width="180" alt="About Phone"> |
-
-### Hardware Settings Subpages
-| Wi-Fi & Networks | Display & Theme | Battery & Power | Physical Hardware |
-|:---:|:---:|:---:|:---:|
-| <img src="assets/screenshots/settings_wifi.png" width="180" alt="Wi-Fi Settings"> | <img src="assets/screenshots/settings_display.png" width="180" alt="Display Settings"> | <img src="assets/screenshots/settings_battery.png" width="180" alt="Battery Settings"> | <img src="assets/screenshots/device.jpg" width="180" alt="Fairphone 4"> |
+### Native Applications
+| Messaging (`penumbra-messaging`) | Settings (`penumbra-settings`) | Calls (`penumbra-calls`) | Contacts (`penumbra-contacts`) | Clock (`penumbra-clock`) |
+|:---:|:---:|:---:|:---:|:---:|
+| <img src="assets/screenshots/messaging.png" width="150" alt="Penumbra Messaging"> | <img src="assets/screenshots/settings.png" width="150" alt="Penumbra Settings"> | <img src="assets/screenshots/calls.png" width="150" alt="Penumbra Calls"> | <img src="assets/screenshots/contacts.png" width="150" alt="Penumbra Contacts"> | <img src="assets/screenshots/clock.png" width="150" alt="Penumbra Clock"> |
 
 </div>
 
@@ -83,22 +76,37 @@ Penumbra is an open-source mobile desktop environment for Linux phones. It provi
 - Built-in on-screen keyboard supporting `zwp_input_method_v2` and `virtual-keyboard-v1`.
 - Fast layer-shell overlay with multiple layouts, auto-capitalization, and numeric modes.
 
+### Desktop & Convergence Shell (`penumbra-desktop-shell`)
+- **Asymmetric Multi-Output Convergence**: Plugging an external monitor into a phone (or running on an x86_64 laptop/desktop) activates a full floating/tiling desktop workspace with a top panel, bottom dock, app launcher, and 4 virtual workspaces.
+- **Native Window Management**: Server-side and client-side decorations (`xdg-decoration`), snap tiling, resize/move handles, and seamless window migration between phone and external displays on hotplug.
+
+### Native Application Suite
+- **Messaging (`penumbra-messaging`)**: Multi-protocol Matrix (with E2EE via `vodozemac`, voice/video calls, media viewer, reactions, threads, and bundled color emoji picker) and Mattermost client.
+- **Calls (`penumbra-calls`) & Contacts (`penumbra-contacts`)**: Cellular dialer, active call UI, call history, and address book.
+- **Clock (`penumbra-clock`)**: World clock, alarms, timers, and stopwatch.
+
 ---
 
 ## Architecture
 
-Penumbra is designed as a modular suite of focused Rust crates:
+Penumbra is designed as a modular workspace of focused Rust crates:
 
 | Crate | Purpose |
 |---|---|
-| [`penumbra-comp`](crates/penumbra-comp) | Wayland compositor powered by Smithay. Enforces phone display policy, manages window lifecycles, and executes the progressive Dual-Kawase blur pipeline. |
-| [`penumbra-shell`](crates/penumbra-shell) | Touch interface: home screen, app drawer, status bar, navigation bar, notifications shade, and quick settings panel built with Slint. |
+| [`penumbra-comp`](crates/penumbra-comp) | Wayland compositor powered by Smithay (`xdg-shell`, `wlr-layer-shell`, `zwp_linux_dmabuf_v1`, Dual-Kawase blur, asymmetric multi-output policy). |
+| [`penumbra-shell`](crates/penumbra-shell) | Consolidated SystemUI (`penumbra-shell --systemui`), `penumbra-homescreen`, `penumbra-top-bar`, and `penumbra-nav-bar`. |
+| [`penumbra-desktop-shell`](crates/penumbra-desktop-shell) | Convergence & x86_64 desktop shell: top panel, dock, desktop app launcher, and workspace switcher. |
 | [`penumbra-gestures`](crates/penumbra-gestures) | Physics-driven touch trackers, spring solvers, and multi-zone gesture arbitration. |
-| [`penumbra-services`](crates/penumbra-services) | System telemetry services interfacing with D-Bus (UPower, NetworkManager, SensorProxy, MPRIS). |
-| [`penumbra-keyboard`](crates/penumbra-keyboard) | Built-in on-screen keyboard and supervisor for 3rd-party Wayland virtual keyboards. |
-| [`penumbra-settings`](crates/penumbra-settings) | Standalone native mobile Settings app with search, network, bluetooth, and display controls. |
+| [`penumbra-services`](crates/penumbra-services) | Headless system telemetry & D-Bus services (UPower, NetworkManager, SensorProxy, MPRIS, Monet theming, security). |
+| [`penumbra-keyboard`](crates/penumbra-keyboard) | Built-in Wayland virtual keyboard (`zwp_input_method_v2` / `virtual-keyboard-v1`) and OSK supervisor. |
+| [`penumbra-messaging`](crates/penumbra-messaging) | Native Matrix (E2EE) & Mattermost messaging client with calls, media viewer, and emoji picker. |
+| [`penumbra-settings`](crates/penumbra-settings) | Native Settings app with search, network, Bluetooth, display/convergence, wallpaper, and security controls. |
+| [`penumbra-calls`](crates/penumbra-calls) | Cellular dialer and active call management UI. |
+| [`penumbra-contacts`](crates/penumbra-contacts) | Native contacts manager. |
+| [`penumbra-clock`](crates/penumbra-clock) | World clock, alarms, timers, and stopwatch. |
 | [`penumbra-greeter`](crates/penumbra-greeter) | Mobile display manager login screen frontend compatible with `greetd`. |
-| [`layer-shell-slint`](crates/layer-shell-slint) | Wayland `wlr-layer-shell` backend integration bridge for Slint with full keyboard protocol support. |
+| [`penumbra-applets`](crates/penumbra-applets) | Shared Slint applets (calendar, telemetry) for shell panels. |
+| [`layer-shell-slint`](crates/layer-shell-slint) | Wayland `wlr-layer-shell` backend for Slint with GPU Wayland EGL (`FemtoVGRenderer`) and CPU `SoftwareRenderer` fallback. |
 
 ---
 
@@ -143,11 +151,15 @@ cd penumbra-env
 cargo build --workspace
 ```
 
-### 3. Run nested on your desktop
+### 3. Run nested on your desktop / laptop (Phone or Convergence Mode)
 ```bash
+# Phone-only nested session (412x915)
 ./run_penumbra.sh
+
+# Convergence Desktop + Phone nested session (launches both phone UI and 1280x720 desktop shell)
+cargo run --release -p penumbra-comp -- --nested --convergence
 ```
-This launches `penumbra-comp` nested inside a Wayland window at phone resolution ($412 \times 915$) and starts the full SystemUI shell inside it.
+Or launch the full session with `penumbra-desktop-shell` and `penumbra-shell` connected to `WAYLAND_DISPLAY=wayland-penumbra-0`. See [Desktop & Laptop Guide](docs/DESKTOP_AND_LAPTOP_GUIDE.md) for running Penumbra as a daily driver on **x86_64 laptops and desktops** (both nested and native DRM/KMS).
 
 ### 4. Run the test suite
 ```bash
@@ -156,24 +168,26 @@ cargo test --workspace
 
 ---
 
+## Documentation
+
+- [Desktop & x86_64 Laptop Guide](docs/DESKTOP_AND_LAPTOP_GUIDE.md) — Running Penumbra in convergence/desktop mode on laptops and desktops
+- [Applications Guide](docs/APPLICATIONS.md) — Overview of `penumbra-messaging`, `penumbra-calls`, `penumbra-contacts`, `penumbra-clock`, `penumbra-settings`, `penumbra-greeter`, and `penumbra-keyboard`
+- [Hardware Acceleration & Renderers](docs/HARDWARE_ACCELERATION_AND_RENDERERS.md) — Wayland EGL `FemtoVGRenderer`, `zwp_linux_dmabuf_v1`, refresh rates, and CPU fallback
+- [M3 Expressive QuickSettings Architecture](docs/M3_EXPRESSIVE_QUICKSETTINGS_ARCHITECTURE.md) — Single-authority gesture pipeline and SystemUI consolidation
+- [Convergence Architecture](docs/convergence/01_architecture.md) — Multi-output policy, [hotplug lifecycle](docs/convergence/02_hotplug_lifecycle.md), [desktop shell](docs/convergence/03_desktop_shell.md), and [display settings](docs/convergence/04_display_settings.md)
+
+---
+
 ## Running on Hardware
 
-Penumbra targets ARM64 Linux phones (tested daily on postmarketOS / Alpine Linux on Fairphone 4). 
-
-The automated deployment script handles cross-compilation in Docker and SSH staging:
+Penumbra targets both **ARM64 Linux phones** (tested on Arch Linux ARM / Kupfer and postmarketOS) and **x86_64 laptops/desktops** with DRM/KMS + Mesa Wayland support.
 
 ```bash
-# Build ARM64 release binaries and deploy to phone
+# Arch Linux ARM / Kupfer cross-compile + deploy
+./scripts/arch-linux-arm64/deploy.sh --build
+
+# Alpine / postmarketOS ARM64 Docker cross-compile + deploy
 DEVICE_PASSWORD=1 ./scripts/alpine-linux-arm64/deploy.sh --build
-
-# Deploy existing release build without recompiling
-DEVICE_PASSWORD=1 ./scripts/alpine-linux-arm64/deploy.sh
-
-# Deploy without restarting the session
-DEVICE_PASSWORD=1 ./scripts/alpine-linux-arm64/deploy.sh --no-restart
-
-# Check phone connection and running status
-./scripts/alpine-linux-arm64/deploy.sh --status
 ```
 
 Options can be customized via CLI flags (e.g., `--ip 172.16.42.1 --user user`) or environment variables (`DEVICE_IP`, `DEVICE_PASSWORD`, `SUDO_PASSWORD`).
