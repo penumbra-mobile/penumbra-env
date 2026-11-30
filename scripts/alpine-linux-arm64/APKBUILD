@@ -1,0 +1,46 @@
+# Maintainer: Penumbra Developers <penumbra@example.invalid>
+pkgname=penumbra
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Penumbra native mobile Wayland desktop environment"
+url="https://github.com/penumbra-mobile/penumbra-env"
+arch="aarch64"
+license="MIT OR Apache-2.0"
+depends="
+	musl mesa-dri-gallium mesa-egl mesa-gles
+	libdrm libinput libseat eudev wayland-libs
+	libxkbcommon fontconfig freetype dbus openssl sqlite-libs zlib
+	greetd cage gtk+3.0
+"
+options="!check !strip !docs !libtool"
+
+prepare() {
+	mkdir -p "$builddir"
+}
+
+build() {
+	:
+}
+
+package() {
+	install -d \
+		"$pkgdir"/usr/local/bin \
+		"$pkgdir"/usr/share/wayland-sessions \
+		"$pkgdir"/usr/share/applications \
+		"$pkgdir"/usr/share/penumbra/assets \
+		"$pkgdir"/usr/share/icons/hicolor/scalable/apps \
+		"$pkgdir"/etc/udev/rules.d
+
+	install -m0755 /workspace/target/cross/aarch64-unknown-linux-musl/release/penumbra-* "$pkgdir"/usr/local/bin/
+	install -m0755 /workspace/scripts/penumbra-session /workspace/scripts/penumbra-nested-session /workspace/scripts/penumbra-native-session "$pkgdir"/usr/local/bin/
+
+	install -m0644 /workspace/data/penumbra.desktop "$pkgdir"/usr/share/wayland-sessions/penumbra.desktop
+	install -m0644 /workspace/data/penumbra-settings.desktop /workspace/data/penumbra-keyboard.desktop /workspace/data/penumbra-calls.desktop /workspace/data/penumbra-messaging.desktop /workspace/data/penumbra-contacts.desktop /workspace/data/penumbra-clock.desktop "$pkgdir"/usr/share/applications/
+	install -m0644 /workspace/data/penumbra-settings.svg /workspace/data/penumbra-calls.svg /workspace/data/penumbra-messaging.svg /workspace/data/penumbra-contacts.svg /workspace/data/penumbra-clock.svg "$pkgdir"/usr/share/icons/hicolor/scalable/apps/
+	cp -a /workspace/assets/. "$pkgdir"/usr/share/penumbra/assets/
+
+	cat > "$pkgdir"/etc/udev/rules.d/90-backlight.rules <<'EOF'
+ACTION=="add", SUBSYSTEM=="backlight", RUN+="/bin/chgrp video /sys/class/backlight/%k/brightness", RUN+="/bin/chmod 0664 /sys/class/backlight/%k/brightness"
+ACTION=="add", SUBSYSTEM=="leds", KERNEL=="*flash*|*torch*", RUN+="/bin/chgrp video /sys/class/leds/%k/brightness", RUN+="/bin/chmod 0664 /sys/class/leds/%k/brightness"
+EOF
+}

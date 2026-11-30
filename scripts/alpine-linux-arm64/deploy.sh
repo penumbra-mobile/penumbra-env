@@ -7,14 +7,15 @@ set -euo pipefail
 TARGET="aarch64-unknown-linux-musl"
 DEVICE_IP="${DEVICE_IP:-172.16.42.1}"
 DEVICE_USER="${DEVICE_USER:-user}"
-DEVICE_PASSWORD="${DEVICE_PASSWORD:-1}"
-SUDO_PASSWORD="${SUDO_PASSWORD:-1}"
-SESSION_MANAGER="${SESSION_MANAGER:-auto}"
+DEVICE_PORT="${DEVICE_PORT:-22}"
+SESSION_MODE="${SESSION_MODE:-native}"
 BUILD_FIRST=false
 DEPLOY_ONLY=true
 RESTART_SESSION=true
 CHECK_STATUS_ONLY=false
 SHOW_LOGS=false
+APK_PACKAGE="${APK_PACKAGE:-}"
+APK_PUBLIC_KEY="${APK_PUBLIC_KEY:-}"
 
 # Terminal colors
 BOLD='\033[1m'
@@ -52,15 +53,17 @@ ${BOLD}Options:${NC}
   --logs                View the recent session log on the phone.
   --ip <ADDRESS>        Device IP address (default: 172.16.42.1 or \$DEVICE_IP).
   --user <USER>         Remote SSH username (default: user or \$DEVICE_USER).
-  --password <PASS>     SSH password (default: 1 or \$DEVICE_PASSWORD).
-  --sudo-pass <PASS>    Sudo password (default: 1 or \$SUDO_PASSWORD).
+  --port <PORT>         Remote SSH port (default: 22 or \$DEVICE_PORT).
+  --session-mode <MODE> Session mode: native (default) or nested.
+  --package <APK>       Install a signed APK package instead of direct binary deployment.
+  --apk-key <PUBKEY>    Copy an APK signing public key to /etc/apk/keys before install.
   -h, --help            Show this help message.
 
 ${BOLD}Environment Variables:${NC}
   DEVICE_IP             Device IP address (default: 172.16.42.1)
   DEVICE_USER           Device SSH user (default: user)
-  DEVICE_PASSWORD       SSH password (default: 1)
-  SUDO_PASSWORD         Sudo password on device (default: 1)
+  DEVICE_PORT           Device SSH port (default: 22)
+  SESSION_MODE          Session mode (default: native)
 
 ${BOLD}Examples:${NC}
   ./scripts/alpine-linux-arm64/deploy.sh                     # Fast deploy & restart session
@@ -99,14 +102,24 @@ while (($# > 0)); do
             DEVICE_USER="$2"
             shift
             ;;
-        --password|--device-password)
+        --port|--device-port)
             (($# >= 2)) || { log_error "Missing value for $1"; exit 2; }
-            DEVICE_PASSWORD="$2"
+            DEVICE_PORT="$2"
             shift
             ;;
-        --sudo-pass|--sudo-password)
+        --session-mode|--mode)
             (($# >= 2)) || { log_error "Missing value for $1"; exit 2; }
-            SUDO_PASSWORD="$2"
+            SESSION_MODE="$2"
+            shift
+            ;;
+        --package)
+            (($# >= 2)) || { log_error "Missing value for $1"; exit 2; }
+            APK_PACKAGE="$2"
+            shift
+            ;;
+        --apk-key)
+            (($# >= 2)) || { log_error "Missing value for $1"; exit 2; }
+            APK_PUBLIC_KEY="$2"
             shift
             ;;
         -h|--help)
@@ -127,19 +140,28 @@ repo_root=$(cd "$script_dir/../.." && pwd)
 release_dir="$repo_root/target/cross/$TARGET/release"
 staging_dir="penumbra-deploy-$(date +%s)"
 remote="${DEVICE_USER}@${DEVICE_IP}"
+local_mode=false
+if [[ -f /etc/alpine-release ]] && [[ "$(uname -m)" == "aarch64" ]] && [[ "$DEVICE_IP" == "127.0.0.1" || "$DEVICE_IP" == "localhost" || "$DEVICE_IP" == "" ]]; then
+    local_mode=true
+fi
 
 # Build SSH / SCP command arrays
-ssh_cmd=(ssh -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5)
-scp_cmd=(scp -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/dev/null)
+case "$SESSION_MODE" in
+    native|nested) ;;
+    *) log_error "Invalid --session-mode: $SESSION_MODE (expected native or nested)"; exit 2 ;;
+esac
 
-if [[ -n "$DEVICE_PASSWORD" ]]; then
-    if ! command -v sshpass >/dev/null 2>&1; then
-        log_error "sshpass is required for password authentication. Install it (e.g. sudo apt install sshpass / apk add sshpass)."
-        exit 1
-    fi
-    ssh_cmd=(sshpass -p "$DEVICE_PASSWORD" ssh -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5)
-    scp_cmd=(sshpass -p "$DEVICE_PASSWORD" scp -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/dev/null)
-fi
+control_dir=$(mktemp -d)
+cleanup() {
+    ssh -p "$DEVICE_PORT" -o ControlPath="$control_dir/%C" -O exit "$remote" >/dev/null 2>&1 || true
+    rm -rf "$control_dir"
+}
+trap cleanup EXIT
+
+ssh_cmd=(ssh -p "$DEVICE_PORT" -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new
+    -o ControlMaster=auto -o ControlPath="$control_dir/%C" -o ControlPersist=120)
+scp_cmd=(scp -P "$DEVICE_PORT" -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new
+    -o ControlMaster=auto -o ControlPath="$control_dir/%C" -o ControlPersist=120)
 
 # Build ARM64 alpine binaries if requested
 if [[ "$BUILD_FIRST" == true ]]; then
@@ -149,12 +171,14 @@ if [[ "$BUILD_FIRST" == true ]]; then
 fi
 
 # Quick connectivity test
-log_info "Testing connectivity to device at ${remote}..."
-if ! "${ssh_cmd[@]}" "$remote" 'true' >/dev/null 2>&1; then
-    log_error "Cannot connect to ${remote}. Ensure the phone is connected via USB and SSH is running."
-    exit 1
+if ! $local_mode; then
+    log_info "Testing connectivity to device at ${remote}..."
+    if ! "${ssh_cmd[@]}" "$remote" 'true' >/dev/null 2>&1; then
+        log_error "Cannot connect to ${remote}. Ensure the phone is connected via USB and SSH is running."
+        exit 1
+    fi
+    log_success "Device reachable at ${DEVICE_IP}"
 fi
-log_success "Device reachable at ${DEVICE_IP}"
 
 # Status-only check
 if [[ "$CHECK_STATUS_ONLY" == true ]]; then
@@ -251,10 +275,41 @@ if [[ -d "$repo_root/assets" ]]; then
 fi
 log_success "Assets and configurations staged."
 
+# Package installation mode
+if [[ -n "$APK_PACKAGE" ]]; then
+    [[ -f "$APK_PACKAGE" ]] || { log_error "APK package not found: $APK_PACKAGE"; exit 1; }
+    package_name=$(basename "$APK_PACKAGE")
+
+    if $local_mode; then
+        install -d /tmp/penumbra-apk
+        cp "$APK_PACKAGE" "/tmp/penumbra-apk/$package_name"
+        if [[ -n "$APK_PUBLIC_KEY" ]]; then
+            [[ -f "$APK_PUBLIC_KEY" ]] || { log_error "APK public key not found: $APK_PUBLIC_KEY"; exit 1; }
+            sudo install -d /etc/apk/keys
+            sudo install -m0644 "$APK_PUBLIC_KEY" /etc/apk/keys/$(basename "$APK_PUBLIC_KEY")
+        fi
+        log_info "Installing Alpine package locally..."
+        sudo apk add --allow-untrusted "/tmp/penumbra-apk/$package_name"
+    else
+        log_info "Preparing package on $remote..."
+        "${scp_cmd[@]}" "$APK_PACKAGE" "$remote:/tmp/$package_name"
+        if [[ -n "$APK_PUBLIC_KEY" ]]; then
+            [[ -f "$APK_PUBLIC_KEY" ]] || { log_error "APK public key not found: $APK_PUBLIC_KEY"; exit 1; }
+            key_name=$(basename "$APK_PUBLIC_KEY")
+            "${scp_cmd[@]}" "$APK_PUBLIC_KEY" "$remote:/tmp/$key_name"
+            "${ssh_cmd[@]}" -t "$remote" "sudo install -d /etc/apk/keys && sudo install -m0644 /tmp/$key_name /etc/apk/keys/$key_name && rm -f /tmp/$key_name"
+        fi
+        "${ssh_cmd[@]}" -t "$remote" "sudo apk add --allow-untrusted /tmp/$package_name && rm -f /tmp/$package_name"
+    fi
+
+    log_success "APK package installed: $package_name"
+    exit 0
+fi
+
 # Installation on device
 log_info "Installing binaries and setting permissions on device..."
-printf -v remote_env 'SESSION_MANAGER=%q PENUMBRA_LOGIN_USER=%q STAGING_DIR=%q RESTART_SESSION=%q' \
-    "$SESSION_MANAGER" "$DEVICE_USER" "$staging_dir" "$RESTART_SESSION"
+printf -v remote_env 'SESSION_MODE=%q PENUMBRA_LOGIN_USER=%q STAGING_DIR=%q RESTART_SESSION=%q' \
+    "$SESSION_MODE" "$DEVICE_USER" "$staging_dir" "$RESTART_SESSION"
 
 sudo_script='
 set -euo pipefail
@@ -270,6 +325,11 @@ install -m 0755 "$STAGING_DIR"/penumbra-native-session /usr/local/bin/penumbra-n
 
 # 3. Install desktop entries and icons
 install -m 0644 "$STAGING_DIR"/penumbra.desktop /usr/share/wayland-sessions/penumbra.desktop
+if [[ "$SESSION_MODE" == "native" ]]; then
+    sed -i 's|^Exec=.*|Exec=/usr/local/bin/penumbra-native-session|' /usr/share/wayland-sessions/penumbra.desktop
+else
+    sed -i 's|^Exec=.*|Exec=/usr/local/bin/penumbra-nested-session|' /usr/share/wayland-sessions/penumbra.desktop
+fi
 install -m 0644 "$STAGING_DIR"/penumbra-settings.desktop "$STAGING_DIR"/penumbra-keyboard.desktop "$STAGING_DIR"/penumbra-calls.desktop "$STAGING_DIR"/penumbra-messaging.desktop "$STAGING_DIR"/penumbra-contacts.desktop "$STAGING_DIR"/penumbra-clock.desktop /usr/share/applications/
 install -d /usr/share/icons/hicolor/scalable/apps
 install -m 0644 "$STAGING_DIR"/penumbra-settings.svg "$STAGING_DIR"/penumbra-calls.svg "$STAGING_DIR"/penumbra-messaging.svg "$STAGING_DIR"/penumbra-contacts.svg "$STAGING_DIR"/penumbra-clock.svg /usr/share/icons/hicolor/scalable/apps/
@@ -321,7 +381,13 @@ fi
 # Clean up staging directory
 rm -rf "$STAGING_DIR"
 
-# 6. Session restart if requested
+# 6. Install core Alpine runtime dependencies
+runtime_packages="greetd cage mesa-dri-gallium mesa-egl mesa-gles libseat libinput wayland-libs libxkbcommon fontconfig dbus gtk+3.0"
+if command -v apk >/dev/null 2>&1; then
+    apk add --no-cache $runtime_packages 2>/dev/null || apk add --no-cache greetd cage libseat libinput wayland-libs libxkbcommon fontconfig dbus 2>/dev/null || true
+fi
+
+# 7. Session restart if requested
 if [[ "$RESTART_SESSION" == true ]]; then
     if systemctl is-active greetd >/dev/null 2>&1; then
         echo "[DEVICE] Restarting greetd service..."
@@ -339,13 +405,11 @@ if [[ "$RESTART_SESSION" == true ]]; then
 fi
 '
 
-if [[ -n "$SUDO_PASSWORD" ]]; then
-    {
-        printf '%s\n' "$SUDO_PASSWORD"
-        echo "$sudo_script"
-    } | "${ssh_cmd[@]}" "$remote" "sudo -S -p '' env $remote_env bash -s"
+if $local_mode; then
+    log_info "Running in local mode, executing installation directly..."
+    sudo env $remote_env bash -c "$sudo_script"
 else
-    "${ssh_cmd[@]}" "$remote" "sudo -n env $remote_env bash -s" <<< "$sudo_script"
+    "${ssh_cmd[@]}" -t "$remote" "sudo env $remote_env bash -s" <<< "$sudo_script"
 fi
 
 log_success "Installation complete!"
@@ -364,9 +428,12 @@ log_success "All shared libraries resolved cleanly."
 if [[ "$RESTART_SESSION" == true ]]; then
     log_info "Waiting for session to initialize..."
     sleep 3
-    active_comp=$("${ssh_cmd[@]}" "$remote" 'pgrep -la penumbra-comp || true')
+    active_comp=$("${ssh_cmd[@]}" "$remote" 'pgrep -af penumbra-comp || true')
     if [[ -n "$active_comp" ]]; then
         log_success "Penumbra compositor is running: $active_comp"
+        if [[ "$SESSION_MODE" == "native" ]] && ! printf '%s' "$active_comp" | grep -q -- '--native'; then
+            log_warn "Native mode was requested, but no penumbra-comp --native process was detected."
+        fi
     else
         log_warn "penumbra-comp not immediately found. It may be starting up or GDM is re-authenticating."
         log_info "Check session status with './scripts/alpine-linux-arm64/deploy.sh --status' or './scripts/alpine-linux-arm64/deploy.sh --logs'."

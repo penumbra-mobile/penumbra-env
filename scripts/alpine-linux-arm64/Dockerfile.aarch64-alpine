@@ -48,6 +48,13 @@ RUN apk add --no-cache \
         mesa-egl \
         mesa-gbm \
         mesa-gles \
+        wayland-dev \
+        fontconfig-dev \
+        freetype-dev \
+        dbus-dev \
+        openssl-dev \
+        sqlite-dev \
+        zlib-dev \
     && for library in gbm seat input drm udev; do \
         soname=$(ls /opt/aarch64-sysroot/usr/lib/lib${library}.so.* 2>/dev/null | head -n 1); \
         soname=${soname##*/}; \

@@ -22,14 +22,6 @@ while (($# > 0)); do
             args+=(--user "$2")
             shift
             ;;
-        --device-password)
-            args+=(--password "$2")
-            shift
-            ;;
-        --sudo-password)
-            args+=(--sudo-pass "$2")
-            shift
-            ;;
         *)
             args+=("$1")
             ;;

@@ -13,7 +13,7 @@
 | Target triple | `aarch64-unknown-linux-musl` |
 | Device IP (USB) | `172.16.42.1` (override: `--ip` or `DEVICE_IP`) |
 | Default SSH user | `user` (override: `--user` or `DEVICE_USER`) |
-| Default SSH / sudo password | `1` (override: `--password` / `--sudo-pass` or `DEVICE_PASSWORD` / `SUDO_PASSWORD`) |
+| Default SSH / sudo authentication | SSH key; `sudo` asks interactively in the SSH TTY |
 | Build script | `./scripts/alpine-linux-arm64/build.sh` (Docker + `cargo-zigbuild`) |
 | Deploy script | `./scripts/alpine-linux-arm64/deploy.sh` |
 | Release output dir | `target/cross/aarch64-unknown-linux-musl/release/` |
@@ -39,7 +39,7 @@ To view recent session or display-manager logs:
 If using non-default credentials or IP:
 
 ```bash
-./scripts/alpine-linux-arm64/deploy.sh --ip <IP> --user <USER> --password <PASS> --status
+./scripts/alpine-linux-arm64/deploy.sh --ip <IP> --user <USER> --status
 ```
 
 ### 2. Cross-Compile Release Binaries (Docker)
@@ -68,7 +68,7 @@ Note: `deploy.sh` requires all 13 binaries in `target/cross/aarch64-unknown-linu
 Full build + deploy (restarts `greetd`, `gdm`, or `tinydm` if active):
 
 ```bash
-./scripts/alpine-linux-arm64/deploy.sh --build
+./scripts/alpine-linux-arm64/deploy.sh --build --session-mode native
 ```
 
 Deploy already-built binaries without rebuilding:
@@ -76,6 +76,16 @@ Deploy already-built binaries without rebuilding:
 ```bash
 ./scripts/alpine-linux-arm64/deploy.sh
 ```
+
+Build and install a release APK:
+
+```bash
+./scripts/alpine-linux-arm64/build.sh
+./scripts/alpine-linux-arm64/package.sh
+./scripts/alpine-linux-arm64/deploy.sh --ip <PHONE_IP> --user <SSH_USER> --package target/cross/alpine-apk/aarch64/penumbra-0.1.0-r1.apk
+```
+
+`package.sh` creates an APK containing the compositor, shell, applications, session wrappers, desktop entries, icons, assets, and udev rule. `--package` installs through `apk`; direct deployment remains available for fast development iteration.
 
 Deploy without restarting the display manager:
 
@@ -89,10 +99,9 @@ When iterating on a single app binary (for example `penumbra-messaging`) after b
 
 ```bash
 APP=penumbra-messaging
-sshpass -p "${DEVICE_PASSWORD:-1}" scp "target/cross/aarch64-unknown-linux-musl/release/$APP" "${DEVICE_USER:-user}@${DEVICE_IP:-172.16.42.1}:/tmp/$APP.new"
-sshpass -p "${DEVICE_PASSWORD:-1}" ssh -tt "${DEVICE_USER:-user}@${DEVICE_IP:-172.16.42.1}" \
-  "echo '${SUDO_PASSWORD:-1}' | sudo -S install -m 0755 /tmp/$APP.new /usr/local/bin/$APP && rm -f /tmp/$APP.new"
-sshpass -p "${DEVICE_PASSWORD:-1}" ssh "${DEVICE_USER:-user}@${DEVICE_IP:-172.16.42.1}" "pkill -f '/usr/local/bin/$APP' || true; sleep 0.3; \
+scp "target/cross/aarch64-unknown-linux-musl/release/$APP" "${DEVICE_USER:-user}@${DEVICE_IP:-172.16.42.1}:/tmp/$APP.new"
+ssh -t "${DEVICE_USER:-user}@${DEVICE_IP:-172.16.42.1}" "sudo install -m 0755 /tmp/$APP.new /usr/local/bin/$APP && rm -f /tmp/$APP.new"
+ssh "${DEVICE_USER:-user}@${DEVICE_IP:-172.16.42.1}" "pkill -f '/usr/local/bin/$APP' || true; sleep 0.3; \
   WDISP=\$(ls /run/user/\$(id -u)/wayland-* 2>/dev/null | grep -v '\.lock$' | head -n 1 | xargs -r basename); \
   WAYLAND_DISPLAY=\${WDISP:-wayland-penumbra-0} XDG_RUNTIME_DIR=/run/user/\$(id -u) \
   nohup /usr/local/bin/$APP >/tmp/$APP.log 2>&1 </dev/null & sleep 1; \
@@ -103,5 +112,32 @@ sshpass -p "${DEVICE_PASSWORD:-1}" ssh "${DEVICE_USER:-user}@${DEVICE_IP:-172.16
 - To capture a compositor screenshot on the phone, trigger `touch /tmp/take_screenshot` on the device and pull `/tmp/penumbra_screenshot.png`.
 
 #### Authentication & Host Prerequisites
-- `sshpass` must be installed on the host when `DEVICE_PASSWORD` is non-empty (default `1`). To use SSH key authentication instead, pass `DEVICE_PASSWORD=""` (and `SUDO_PASSWORD=""` if passwordless `sudo` is configured).
+- Use SSH key authentication. Do not pass passwords in chat, scripts, environment variables, or command arguments.
+- The install step uses interactive `sudo` over `ssh -t`. Never use `sudo -S`, password pipes, or hardcoded credentials.
 - `deploy.sh` stages all 13 binaries, session wrappers (`penumbra-session`, `penumbra-nested-session`, `penumbra-native-session`), `.desktop` entries, `.svg` icons, `assets/`, and `assets/sounds/penumbra`, configures `90-backlight.rules` (`backlight` + `leds`), adds the user to `video`/`input`/`audio`, updates `/etc/greetd/config.toml` if `greetd` exists, verifies `ldd /usr/local/bin/penumbra-comp`, and checks `pgrep -la penumbra-comp`.
+
+## x86_64 Alpine build host
+
+On an x86_64 Alpine workstation, `build.sh` automatically uses Docker and `cargo-zigbuild`. Install and start Docker:
+
+```bash
+sudo apk add docker
+sudo rc-update add docker default
+sudo rc-service docker start
+sudo addgroup "$USER" docker
+newgrp docker
+```
+
+Then build for the ARM64 phone:
+
+```bash
+./scripts/alpine-linux-arm64/build.sh
+```
+
+Deploy to a NuRa/postmarketOS phone over SSH:
+
+```bash
+./scripts/alpine-linux-arm64/deploy.sh --ip <PHONE_IP> --user <SSH_USER> --session-mode native
+```
+
+Docker supplies the musl cross-toolchain and does not replace the phone's native compositor. The target remains `aarch64-unknown-linux-musl`, regardless of the x86_64 host.

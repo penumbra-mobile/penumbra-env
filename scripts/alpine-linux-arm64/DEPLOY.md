@@ -26,12 +26,11 @@ flowchart TD
 
 ### Local Host Workstation
 1. **Docker**: Required when using `--build` to compile `aarch64-unknown-linux-musl` binaries using `scripts/alpine-linux-arm64/Dockerfile.aarch64-alpine`.
-2. **`sshpass`**: Required for automated SSH password authentication (install via `sudo apt install sshpass` or distribution equivalent).
-3. **OpenSSH Client**: `ssh` and `scp` for communication.
+2. **OpenSSH Client**: `ssh` and `scp` with SSH key authentication.
 
 ### Target Phone Device
 1. **Network Connectivity**: Connected via USB networking (RNDIS / CDC-NCM, default IP: `172.16.42.1`) or local Wi-Fi.
-2. **SSH Server**: Running on port 22 with password or key authentication enabled.
+2. **SSH Server**: Running on port 22 with key authentication enabled.
 3. **Sudo Privileges**: User account on the phone requires sudo access for installing binaries to `/usr/local/bin` and updating udev rules.
 
 ---
@@ -51,8 +50,8 @@ flowchart TD
 | | `--logs` | View recent session and display manager logs on the device | N/A |
 | | `--ip <ADDRESS>` | Override target phone IP address | `172.16.42.1` |
 | | `--user <USER>` | Remote SSH username on the phone | `user` |
-| | `--password <PASS>` | Remote SSH password | `1` |
-| | `--sudo-pass <PASS>` | Remote sudo password for installation | `1` |
+| | `--port <PORT>` | SSH port | `22` |
+| | `--session-mode <MODE>` | Select `native` or `nested` | `native` |
 | `-h` | `--help` | Display usage synopsis | N/A |
 
 ---
@@ -65,9 +64,8 @@ All parameters can be configured via environment variables for non-interactive s
 |---|---|---|
 | `DEVICE_IP` | IP address of the target mobile device | `172.16.42.1` |
 | `DEVICE_USER` | SSH user on the target device | `user` |
-| `DEVICE_PASSWORD` | SSH password for the remote user | `1` |
-| `SUDO_PASSWORD` | Sudo password for privilege escalation | `1` |
-| `SESSION_MANAGER` | Display manager behavior (`auto`, `gdm`, `greetd`, `tinydm`) | `auto` |
+| `DEVICE_PORT` | SSH port on the remote device | `22` |
+| `SESSION_MODE` | Session backend (`native` or `nested`) | `native` |
 
 ---
 
@@ -142,7 +140,7 @@ If restart is enabled (default):
 
 ### Deploy to Custom IP
 ```bash
-./scripts/alpine-linux-arm64/deploy.sh --ip 192.168.1.150 --user mobile --password mypass
+./scripts/alpine-linux-arm64/deploy.sh --ip 192.168.1.150 --user mobile
 ```
 
 ---
@@ -151,8 +149,21 @@ If restart is enabled (default):
 
 | Symptom | Root Cause | Fix |
 |---|---|---|
-| `Cannot connect to user@172.16.42.1` | Phone USB networking is disabled or IP differs | Enable USB tethering on phone or check `ip route`. Verify IP with `ping 172.16.42.1`. |
-| `sshpass is required for password authentication` | Tool not installed on host | Install with `sudo apt install sshpass` or `apk add sshpass`. |
+| `Cannot connect to user@172.16.42.1` | SSH key or networking is unavailable | Verify SSH keys, USB networking, and the target IP. |
 | `Missing binary: target/cross/...` | Binaries haven't been cross-compiled yet | Run `./scripts/alpine-linux-arm64/deploy.sh --build` to cross-compile via Docker. |
 | `penumbra-comp has unresolved shared libraries` | Missing system package on phone (e.g. libinput, mesa-gbm) | Check `ldd` output reported by the script and install missing `.so` on device. |
 | Black screen after restart | DRM permissions or display manager issue | Run `./scripts/alpine-linux-arm64/deploy.sh --logs` to check session log and `journalctl -u gdm`. |
+
+---
+
+## APK Release Workflow
+
+For a release package:
+
+```bash
+./scripts/alpine-linux-arm64/build.sh
+./scripts/alpine-linux-arm64/package.sh
+./scripts/alpine-linux-arm64/deploy.sh --package target/cross/alpine-apk/aarch64/penumbra-0.1.0-r1.apk
+```
+
+Use direct deployment for development. Use APK packages for repeatable upgrades and distribution.
