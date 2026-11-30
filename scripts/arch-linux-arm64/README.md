@@ -2,6 +2,8 @@
 
 Cross-compile Penumbra on an x86_64 Arch Linux host and deploy it to an Arch Linux ARM64 device (aarch64) over SSH.
 
+For AI/LLM agents, follow [`LLM_DEPLOY.md`](LLM_DEPLOY.md). It defines build, deployment, TTY, and password-handling procedures.
+
 ## Scripts
 
 | Script | Purpose |
@@ -74,3 +76,10 @@ To return to Phosh on the device:
 ```
 sudo systemctl disable --now greetd && sudo systemctl enable --now phosh
 ```
+
+## Guides
+
+| Guide | Purpose |
+| --- | --- |
+| `LLM_DEPLOY.md` | Step-by-step instructions for coding agents, including interactive password rules. |
+| `AGENTS.md` | Short always-on agent instructions for this directory. |
