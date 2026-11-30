@@ -167,3 +167,12 @@ For a release package:
 ```
 
 Use direct deployment for development. Use APK packages for repeatable upgrades and distribution.
+
+To package only one application:
+
+```bash
+./scripts/alpine-linux-arm64/build.sh -p penumbra-messaging
+./scripts/alpine-linux-arm64/package.sh -p penumbra-messaging
+```
+
+This creates `penumbra-messaging-0.1.0-r1.apk` instead of the complete `penumbra` package.

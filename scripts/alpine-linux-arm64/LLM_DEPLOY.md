@@ -87,6 +87,14 @@ Build and install a release APK:
 
 `package.sh` creates an APK containing the compositor, shell, applications, session wrappers, desktop entries, icons, assets, and udev rule. `--package` installs through `apk`; direct deployment remains available for fast development iteration.
 
+Build only a single application APK:
+
+```bash
+./scripts/alpine-linux-arm64/build.sh -p penumbra-messaging
+./scripts/alpine-linux-arm64/package.sh -p penumbra-messaging
+./scripts/alpine-linux-arm64/deploy.sh --package target/cross/alpine-apk/aarch64/penumbra-messaging-0.1.0-r1.apk
+```
+
 Deploy without restarting the display manager:
 
 ```bash
