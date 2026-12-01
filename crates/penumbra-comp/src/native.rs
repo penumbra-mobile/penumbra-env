@@ -193,6 +193,8 @@ struct NativeState {
     input: InputState,
     started: Instant,
     last_ipc_poll: Instant,
+    last_osk_poll: Instant,
+    last_tmp_poll: Instant,
 }
 
 impl NativeState {
@@ -223,6 +225,8 @@ impl NativeState {
                 self.server.output_b = self.server.external_outputs.values().next().cloned();
                 self.server.is_convergence_active = !self.server.external_outputs.is_empty();
                 self.server.migrate_desktop_surfaces_from_output(&removed_ext.output);
+                self.server.primary_dirty = true;
+                self.server.external_dirty = true;
             }
         }
 
@@ -341,6 +345,7 @@ impl NativeState {
                 surface,
                 mode: drm_mode,
             });
+            self.server.external_dirty = true;
             tracing::info!(connector = %discovered_conn.name, mode = ?mode_ext, pos = ?out_pos, "External desktop output successfully initialized");
         }
     }
@@ -710,6 +715,32 @@ fn overview_elements(
         }
     }
     (cards, expanding_card)
+}
+
+/// Drains pending `wl_surface.frame` callbacks when rendering is skipped (e.g., screen blanked).
+/// Without this, `layer-shell-slint` keeps `frame_callback_pending = true` and stops rendering.
+fn flush_primary_frame_callbacks(server: &PenumbraServerState, started: Instant) {
+    let time = started.elapsed().as_millis() as u32;
+    for window in server.space.elements() {
+        if let Some(toplevel) = window.toplevel() {
+            send_frames_surface_tree(toplevel.wl_surface(), time);
+            for (popup, _) in
+                smithay::desktop::PopupManager::popups_for_surface(toplevel.wl_surface())
+            {
+                send_frames_surface_tree(popup.wl_surface(), time);
+            }
+        }
+    }
+    for layer in layer_map_for_output(&server.output_a).layers() {
+        send_frames_surface_tree(layer.wl_surface(), time);
+    }
+}
+
+fn flush_external_frame_callbacks(ext: &KmsOutputSurface, started: Instant) {
+    let time = started.elapsed().as_millis() as u32;
+    for layer in layer_map_for_output(&ext.output).layers() {
+        send_frames_surface_tree(layer.wl_surface(), time);
+    }
 }
 
 /// Composes one frame in paint order (bottom to top) and queues it on the panel.
@@ -1522,6 +1553,8 @@ pub fn run(_compositor: &mut PenumbraCompositor) -> Result<(), Box<dyn Error>> {
         card_corner_masks: crate::card_rounding::CardCornerMasks::default(),
         qs_backdrop_pipeline: crate::render::QuickSettingsBackdropPipeline::new(),
         app_drawer_progress: 0.0,
+        primary_dirty: true,
+        external_dirty: true,
     };
     let _ = std::fs::remove_file(runtime_path(phone::SHELL_STATE_FILE));
     let _ = std::fs::remove_file(runtime_path(phone::SHELL_CMD_FILE));
@@ -1598,13 +1631,69 @@ pub fn run(_compositor: &mut PenumbraCompositor) -> Result<(), Box<dyn Error>> {
         input: InputState::new(pointer, touch, canvas, panel),
         started: now,
         last_ipc_poll: now,
+        last_osk_poll: now,
+        last_tmp_poll: now,
     };
+
+    // Wake calloop immediately on Wayland client/socket activity and UDS IPC packets.
+    {
+        use std::os::unix::io::AsFd;
+        use smithay::reexports::calloop::{generic::Generic, Interest, Mode, PostAction};
+        if let Ok(fd) = state.listener.as_fd().try_clone_to_owned() {
+            let _ = loop_handle.insert_source(
+                Generic::new(fd, Interest::READ, Mode::Level),
+                |_, _, _| Ok(PostAction::Continue),
+            );
+        }
+        if let Ok(fd) = state.display.backend().poll_fd().try_clone_to_owned() {
+            let _ = loop_handle.insert_source(
+                Generic::new(fd, Interest::READ, Mode::Level),
+                |_, _, _| Ok(PostAction::Continue),
+            );
+        }
+        if let Some(ref sock) = state.server.state_socket {
+            if let Ok(fd) = sock.try_clone_fd() {
+                let _ = loop_handle.insert_source(
+                    Generic::new(fd, Interest::READ, Mode::Level),
+                    |_, _, _| Ok(PostAction::Continue),
+                );
+            }
+        }
+        if let Some(ref sock) = state.server.vkbd_socket {
+            if let Ok(fd) = sock.as_fd().try_clone_to_owned() {
+                let _ = loop_handle.insert_source(
+                    Generic::new(fd, Interest::READ, Mode::Level),
+                    |_, _, _| Ok(PostAction::Continue),
+                );
+            }
+        }
+    }
 
     // Check if external monitors are already connected at startup
     state.rescan_external_connector();
 
     tracing::info!("Native DRM backend is presenting; waiting for device events");
-    event_loop.run(Some(Duration::from_millis(16)), &mut state, |state| {
+    loop {
+        let has_hold_timer = (state.input.power_press_time.is_some()
+            && !state.input.power_dialog_triggered)
+            || state.input.has_pending_long_press();
+        let is_animating_or_dragging = state.server.nav_gesture_active
+            || state.server.nav_switch_active
+            || state.server.is_nav_animating()
+            || state.server.shell_state.drawer_dragging
+            || (state.server.shell_state.drawer_progress > 0.001
+                && state.server.shell_state.drawer_progress < 0.999)
+            || (state.server.app_drawer_progress > 0.001
+                && state.server.app_drawer_progress < 0.999)
+            || (!state.server.screen_blanked && state.server.primary_dirty)
+            || (!state.server.screen_blanked && state.server.external_dirty);
+        let timeout = if is_animating_or_dragging || has_hold_timer {
+            Duration::from_millis(8)
+        } else {
+            Duration::from_millis(500)
+        };
+        event_loop.dispatch(Some(timeout), &mut state)?;
+
         if let Ok(Some(stream)) = state.listener.accept() {
             match state
                 .display
@@ -1619,10 +1708,12 @@ pub fn run(_compositor: &mut PenumbraCompositor) -> Result<(), Box<dyn Error>> {
             tracing::error!(?error, "Wayland client dispatch failed");
         }
         state.server.update_text_input_state();
-        state.server.update_osk_window_layout();
+        if state.server.primary_dirty || state.last_osk_poll.elapsed() >= Duration::from_millis(250) {
+            state.server.update_osk_window_layout();
+            state.last_osk_poll = Instant::now();
+        }
         state.server.space.refresh();
 
-        // Shell state arrives through files; poll faster while the overview animates or gesture is active.
         let is_overview = state.server.shell_state.mode == PhoneMode::Overview;
         let is_animating = state.server.is_nav_animating();
         let is_qs_active = state.server.shell_state.drawer_dragging
@@ -1631,10 +1722,26 @@ pub fn run(_compositor: &mut PenumbraCompositor) -> Result<(), Box<dyn Error>> {
             || state.server.app_drawer_progress > 0.001;
         if is_overview || is_animating || is_qs_active || state.last_ipc_poll.elapsed() >= Duration::from_millis(16) {
             state.server.poll_shell_ipc();
-        state.server.poll_vkbd_ipc();
+            state.server.poll_vkbd_ipc();
             state.last_ipc_poll = Instant::now();
         }
         state.server.advance_animations();
+
+        if state.last_tmp_poll.elapsed() >= Duration::from_millis(250) {
+            state.last_tmp_poll = Instant::now();
+            if std::path::Path::new("/tmp/open_shade").exists()
+                || std::path::Path::new("/tmp/open_full_qs").exists()
+                || std::path::Path::new("/tmp/close_shade").exists()
+                || std::path::Path::new("/tmp/take_screenshot").exists()
+            {
+                state.server.primary_dirty = true;
+            }
+            if !state.externals.is_empty()
+                && crate::phone::runtime_path("penumbra-desktop-shot").exists()
+            {
+                state.server.external_dirty = true;
+            }
+        }
 
         if let Some(press_time) = state.input.power_press_time {
             if !state.input.power_dialog_triggered && press_time.elapsed() >= Duration::from_millis(500) {
@@ -1649,27 +1756,59 @@ pub fn run(_compositor: &mut PenumbraCompositor) -> Result<(), Box<dyn Error>> {
             tracing::error!(?error, "Wayland client flush failed");
         }
 
+        let phone_animating = state.server.nav_gesture_active
+            || state.server.nav_switch_active
+            || state.server.is_nav_animating()
+            || state.server.shell_state.drawer_dragging
+            || state.server.pending_phone_screenshot;
+
         // 1. Primary Phone Output Frame Rendering
-        if let Ok((mut buffer, _)) = state.primary.surface.next_buffer() {
-            if let Err(error) = render_frame(state, &mut buffer) {
-                tracing::error!(error = %error, "Native primary frame render failed");
+        if state.server.screen_blanked {
+            if state.server.primary_dirty {
+                flush_primary_frame_callbacks(&state.server, state.started);
+                state.server.primary_dirty = false;
+            }
+        } else if state.server.primary_dirty || phone_animating {
+            if let Ok((mut buffer, _)) = state.primary.surface.next_buffer() {
+                if let Err(error) = render_frame(&mut state, &mut buffer) {
+                    tracing::error!(error = %error, "Native primary frame render failed");
+                } else {
+                    state.server.primary_dirty = false;
+                }
             }
         }
 
         // 2. Secondary External Desktop Frame Rendering (all connected external monitors)
-        for ext in state.externals.values_mut() {
-            if let Ok((mut ext_buffer, _)) = ext.surface.next_buffer() {
-                if let Err(error) = render_external_frame(
-                    &mut state.renderer,
-                    &mut state.server,
-                    ext,
-                    &mut ext_buffer,
-                    state.started,
-                ) {
-                    tracing::error!(error = %error, connector = ?ext.connector, "Native external frame render failed");
+        if !state.externals.is_empty() {
+            if state.server.screen_blanked {
+                if state.server.external_dirty {
+                    for ext in state.externals.values() {
+                        flush_external_frame_callbacks(ext, state.started);
+                    }
+                    state.server.external_dirty = false;
+                }
+            } else if state.server.external_dirty || state.server.pending_desktop_screenshot {
+                let mut all_rendered = true;
+                for ext in state.externals.values_mut() {
+                    if let Ok((mut ext_buffer, _)) = ext.surface.next_buffer() {
+                        if let Err(error) = render_external_frame(
+                            &mut state.renderer,
+                            &mut state.server,
+                            ext,
+                            &mut ext_buffer,
+                            state.started,
+                        ) {
+                            tracing::error!(error = %error, connector = ?ext.connector, "Native external frame render failed");
+                            all_rendered = false;
+                        }
+                    } else {
+                        all_rendered = false;
+                    }
+                }
+                if all_rendered {
+                    state.server.external_dirty = false;
                 }
             }
         }
-    })?;
-    Ok(())
+    }
 }

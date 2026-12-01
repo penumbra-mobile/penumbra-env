@@ -211,6 +211,8 @@ pub struct PenumbraServerState {
     pub qs_backdrop_pipeline: crate::render::QuickSettingsBackdropPipeline,
     /// App drawer slide/blur progress (0.0 closed .. 1.0 open), synced from penumbra-homescreen.
     pub app_drawer_progress: f64,
+    pub primary_dirty: bool,
+    pub external_dirty: bool,
 }
 
 pub static FALLBACK_CURSOR_DATA: &[u8] = include_bytes!("../resources/cursor.rgba");
@@ -1013,6 +1015,7 @@ impl PenumbraServerState {
             let scroll_diff = target - self.overview_scroll;
             if scroll_diff.abs() > 0.001 {
                 self.overview_scroll += scroll_diff * 0.18;
+                self.primary_dirty = true;
             } else {
                 self.overview_scroll = target;
             }
@@ -1036,6 +1039,7 @@ impl PenumbraServerState {
     pub(crate) fn advance_nav_spring(&mut self, dt: f64) {
         // 1. Advance vertical gesture spring
         if let Some(ref mut spring) = self.nav_spring {
+            self.primary_dirty = true;
             spring.step_analytical(dt);
             self.nav_gesture_progress = spring.position.clamp(0.0, 1.15);
 
@@ -1072,6 +1076,7 @@ impl PenumbraServerState {
 
         // 2. Advance horizontal Quick Switch card transition spring
         if let Some(ref mut spring) = self.nav_switch_spring {
+            self.primary_dirty = true;
             spring.step_analytical(dt);
             self.nav_switch_dx = spring.position;
 
@@ -1114,6 +1119,7 @@ impl PenumbraServerState {
         self.shell_state.overview_index = 0;
         self.shell_state.overview_scroll = 0.0;
         self.overview_scroll = 0.0;
+        self.primary_dirty = true;
         let _ = self.shell_state.save();
         self.publish_phone_tasks();
         if let Some(first) = self.phone_tasks.first() {
@@ -1138,7 +1144,11 @@ impl PenumbraServerState {
         self.poll_desktop_cmd_ipc();
         if let Ok(s) = std::fs::read_to_string(runtime_path("penumbra-app-drawer-progress")) {
             if let Ok(p) = s.trim().parse::<f64>() {
-                self.app_drawer_progress = p.clamp(0.0, 1.0);
+                let clamped = p.clamp(0.0, 1.0);
+                if (clamped - self.app_drawer_progress).abs() > 0.0005 {
+                    self.app_drawer_progress = clamped;
+                    self.primary_dirty = true;
+                }
             }
         }
         let incoming_state = if let Some(sock) = &self.state_socket {
@@ -1213,6 +1223,7 @@ impl PenumbraServerState {
                     self.nav_spring = Some(spring);
                     self.nav_target = Some(target);
                     self.last_nav_spring_tick = Some(Instant::now());
+                self.primary_dirty = true;
                 }
             }
 
@@ -1688,6 +1699,7 @@ impl PenumbraServerState {
         self.shell_state.overview_index = 0;
         self.shell_state.overview_scroll = 0.0;
         self.overview_scroll = 0.0;
+        self.primary_dirty = true;
         let _ = self.shell_state.save();
         let serial = smithay::utils::SERIAL_COUNTER.next_serial();
         if let Some(keyboard) = self.seat.get_keyboard() {
@@ -1818,6 +1830,7 @@ impl PenumbraServerState {
         }
         if osk_h != self.active_osk_height {
             self.active_osk_height = osk_h;
+            self.primary_dirty = true;
             let target_h = self.active_phone_app_height();
             info!(osk_h, target_h, "OSK height changed -> resizing active phone window");
             if let Some(first) = self.phone_tasks.first() {
@@ -1986,6 +1999,7 @@ impl PenumbraServerState {
     pub fn show_power_dialog(&mut self) {
         info!("Showing system Power Dialog");
         self.shell_state.power_dialog_open = true;
+        self.primary_dirty = true;
         let _ = self.shell_state.save();
     }
 
@@ -1999,6 +2013,7 @@ impl PenumbraServerState {
             .spawn();
         self.shell_state.volume_level = new_vol;
         self.shell_state.volume_modal_open = true;
+        self.primary_dirty = true;
         let _ = self.shell_state.save();
     }
 
@@ -2008,6 +2023,8 @@ impl PenumbraServerState {
             info!("Unblanking screen, restoring brightness to {}", self.saved_brightness);
             let _ = std::fs::write(backlight_file, self.saved_brightness.to_string());
             self.screen_blanked = false;
+            self.primary_dirty = true;
+            self.external_dirty = true;
             if self.shell_state.is_locked {
                 let _ = std::fs::write("/tmp/penumbra-lock.cmd", "lock\n");
             }
@@ -2569,6 +2586,7 @@ impl CompositorHandler for PenumbraServerState {
     fn commit(&mut self, surface: &WlSurface) {
         on_commit_buffer_handler::<Self>(surface);
         self.popups.commit(surface);
+        let mut matched = false;
         for window in self.space.elements() {
             if window
                 .toplevel()
@@ -2576,22 +2594,40 @@ impl CompositorHandler for PenumbraServerState {
                 .unwrap_or(false)
             {
                 window.on_commit();
+                if self.is_phone_task(window) {
+                    self.primary_dirty = true;
+                } else {
+                    self.external_dirty = true;
+                }
+                matched = true;
             }
         }
 
-        // Update layer surfaces on Output A & Output B
+        // Update layer surfaces on Output A & external outputs
         {
             let mut map_a = layer_map_for_output(&self.output_a);
             if map_a.layers().any(|l| l.wl_surface() == surface) {
                 debug!("Layer surface committed on Output A");
                 map_a.arrange();
+                self.primary_dirty = true;
+                matched = true;
             }
         }
 
-        if let Some(ref out_b) = self.output_b {
-            let mut map_b = layer_map_for_output(out_b);
-            if map_b.layers().any(|l| l.wl_surface() == surface) {
-                map_b.arrange();
+        for out_ext in self.external_outputs.values() {
+            let mut map_ext = layer_map_for_output(out_ext);
+            if map_ext.layers().any(|l| l.wl_surface() == surface) {
+                map_ext.arrange();
+                self.external_dirty = true;
+                matched = true;
+            }
+        }
+
+        // Subsurface or popup commits may not match a top-level surface directly.
+        if !matched {
+            self.primary_dirty = true;
+            if !self.external_outputs.is_empty() {
+                self.external_dirty = true;
             }
         }
     }
@@ -3006,6 +3042,8 @@ impl PenumbraCompositor {
             card_corner_masks: crate::card_rounding::CardCornerMasks::default(),
             qs_backdrop_pipeline: crate::render::QuickSettingsBackdropPipeline::new(),
             app_drawer_progress: 0.0,
+            primary_dirty: true,
+            external_dirty: true,
         };
 
         // Reset IPC files from any previous session.

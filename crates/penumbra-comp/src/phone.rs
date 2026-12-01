@@ -413,6 +413,11 @@ impl StateSocket {
             _ => None,
         }
     }
+
+    pub fn try_clone_fd(&self) -> std::io::Result<std::os::unix::io::OwnedFd> {
+        use std::os::unix::io::AsFd;
+        self.socket.as_fd().try_clone_to_owned()
+    }
 }
 
 /// One-shot task command issued by the shell.

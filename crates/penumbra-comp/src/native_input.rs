@@ -130,6 +130,10 @@ pub(crate) struct InputState {
 }
 
 impl InputState {
+    pub(crate) fn has_pending_long_press(&self) -> bool {
+        self.long_press.as_ref().is_some_and(|lp| !lp.triggered)
+    }
+
     pub(crate) fn new(
         pointer: PointerHandle<PenumbraServerState>,
         touch_handle: TouchHandle<PenumbraServerState>,
@@ -408,6 +412,12 @@ pub(crate) fn handle(
     input: &mut InputState,
     event: InputEvent<LibinputInputBackend>,
 ) {
+    if !server.screen_blanked && !matches!(event, InputEvent::DeviceAdded { .. } | InputEvent::DeviceRemoved { .. }) {
+        server.primary_dirty = true;
+        if !server.external_outputs.is_empty() {
+            server.external_dirty = true;
+        }
+    }
     match event {
         InputEvent::PointerMotion { event } => {
             if server.screen_blanked {
@@ -1551,6 +1561,7 @@ pub(crate) fn tick_long_press(server: &mut PenumbraServerState, input: &mut Inpu
     };
 
     tracing::info!(x = pos.x, y = pos.y, "Tap-and-hold (500ms) -> context menu right-click");
+    server.primary_dirty = true;
     input.touches.remove(&slot);
     input.touch_handle.cancel(server);
     input.touch_handle.frame(server);
