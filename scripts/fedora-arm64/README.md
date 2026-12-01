@@ -11,6 +11,7 @@ For AI/LLM agents, follow [`LLM_DEPLOY.md`](LLM_DEPLOY.md). It defines build, de
 | `bootstrap-sysroot.sh` | Builds a glibc aarch64 sysroot from Fedora RPM packages without root. |
 | `build.sh` | Cross-compiles the release binaries for `aarch64-unknown-linux-gnu`. |
 | `deploy.sh` | Installs the binaries on the device, configures the greeter login, and checks status or logs. |
+| `package.sh` | Builds a full or single-binary ARM64 `.rpm` package. |
 
 ## Requirements
 
@@ -76,3 +77,20 @@ sudo dnf install -y gcc-aarch64-linux-gnu pkgconf-pkg-config binutils dnf-plugin
 | --- | --- |
 | `LLM_DEPLOY.md` | Step-by-step instructions for coding agents, including interactive password rules. |
 | `AGENTS.md` | Short always-on agent instructions for this directory. |
+
+## Package Workflow
+
+To deploy an existing `.rpm` package instead of direct binaries, use the `--package` option with `deploy.sh`:
+
+```bash
+./scripts/fedora-arm64/build.sh
+./scripts/fedora-arm64/package.sh
+./scripts/fedora-arm64/deploy.sh --ip <DEVICE_IP> --user <DEVICE_USER> --package target/cross/fedora-packages/penumbra-0.1.0-1.aarch64.rpm
+```
+
+For a single application, specify the package name with the `-p` option:
+
+```bash
+./scripts/fedora-arm64/build.sh -p penumbra-messaging
+./scripts/fedora-arm64/package.sh -p penumbra-messaging
+```

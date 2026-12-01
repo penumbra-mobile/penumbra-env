@@ -69,3 +69,21 @@ The deployment script uses `ssh -t` for the remote `sudo` step. The `sudo` passw
 - Restarts `greetd` unless `--no-restart` is set.
 
 Do not claim deployment succeeded unless the script finishes and the post-install library check passes.
+
+## Package workflow
+
+Build the complete Debian package:
+
+```bash
+./scripts/debian-arm64/build.sh
+./scripts/debian-arm64/package.sh
+./scripts/debian-arm64/deploy.sh --ip <DEVICE_IP> --user <DEVICE_USER> --package target/cross/debian-packages/penumbra_0.1.0-1_arm64.deb
+```
+
+Build only one application package:
+
+```bash
+./scripts/debian-arm64/build.sh -p penumbra-messaging
+./scripts/debian-arm64/package.sh -p penumbra-messaging
+./scripts/debian-arm64/deploy.sh --ip <DEVICE_IP> --user <DEVICE_USER> --package target/cross/debian-packages/penumbra-messaging_0.1.0-1_arm64.deb
+```

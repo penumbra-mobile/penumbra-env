@@ -70,3 +70,21 @@ The deployment script uses `ssh -t` for the remote `sudo` step. The `sudo` passw
 - Restarts `greetd` unless `--no-restart` is set.
 
 Do not claim deployment succeeded unless the script finishes and the post-install library check passes.
+
+## Package workflow
+
+Build the complete Fedora package:
+
+```bash
+./scripts/fedora-arm64/build.sh
+./scripts/fedora-arm64/package.sh
+./scripts/fedora-arm64/deploy.sh --ip <DEVICE_IP> --user <DEVICE_USER> --package target/cross/fedora-packages/penumbra-0.1.0-1.aarch64.rpm
+```
+
+Build only one application package:
+
+```bash
+./scripts/fedora-arm64/build.sh -p penumbra-messaging
+./scripts/fedora-arm64/package.sh -p penumbra-messaging
+./scripts/fedora-arm64/deploy.sh --ip <DEVICE_IP> --user <DEVICE_USER> --package target/cross/fedora-packages/penumbra-messaging-0.1.0-1.aarch64.rpm
+```

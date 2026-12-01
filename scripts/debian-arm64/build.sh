@@ -69,6 +69,17 @@ case "${1:-}" in
         ;;
 esac
 
+single_pkg=""
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        -p|--pkg)
+            [[ $# -ge 2 ]] || { log_error "Missing crate name for $1"; exit 2; }
+            single_pkg="$2"; shift 2 ;;
+        -h|--help) usage; exit 0 ;;
+        *) log_error "Unknown option: $1"; usage >&2; exit 2 ;;
+    esac
+done
+
 for tool in cargo aarch64-linux-gnu-gcc aarch64-linux-gnu-ar pkg-config readelf; do
     command -v "$tool" >/dev/null 2>&1 || { log_error "Missing host tool: $tool (sudo apt install gcc-aarch64-linux-gnu pkg-config binutils)"; exit 1; }
 done
@@ -94,11 +105,21 @@ export CFLAGS_aarch64_unknown_linux_gnu="--sysroot=$sysroot"
 
 cd "$repo_root"
 
-log_info "Building workspace for $TARGET (excluding penumbra-comp)..."
-cargo build --workspace --exclude penumbra-comp --release --target "$TARGET" --target-dir "$target_dir"
+if [[ -n "$single_pkg" ]]; then
+    log_info "Building package $single_pkg for $TARGET..."
+    if [[ "$single_pkg" == "penumbra-comp" ]]; then
+        cargo build -p penumbra-comp --features native-drm --release --target "$TARGET" --target-dir "$target_dir"
+    else
+        cargo build -p "$single_pkg" --release --target "$TARGET" --target-dir "$target_dir"
+    fi
+    required_bins=("$single_pkg")
+else
+    log_info "Building workspace for $TARGET (excluding penumbra-comp)..."
+    cargo build --workspace --exclude penumbra-comp --release --target "$TARGET" --target-dir "$target_dir"
 
-log_info "Building penumbra-comp with native-drm..."
-cargo build -p penumbra-comp --features native-drm --release --target "$TARGET" --target-dir "$target_dir"
+    log_info "Building penumbra-comp with native-drm..."
+    cargo build -p penumbra-comp --features native-drm --release --target "$TARGET" --target-dir "$target_dir"
+fi
 
 log_info "Validating binaries in $release_dir..."
 for bin in "${required_bins[@]}"; do

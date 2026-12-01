@@ -18,6 +18,8 @@ RESTART_SESSION=true
 CHECK_STATUS_ONLY=false
 SHOW_LOGS=false
 
+PACKAGE="${PACKAGE:-}"
+
 required_bins=(
     penumbra-comp
     penumbra-top-bar
@@ -70,6 +72,7 @@ ${BOLD}Options:${NC}
   --ip <ADDRESS>        Device address (required unless DEVICE_IP is set).
   --user <USER>         SSH user on the device (default: local user or \$DEVICE_USER).
   --port <PORT>         SSH port (default: 22 or \$DEVICE_PORT).
+  --package <DEB>       Install a Debian .deb package instead of direct staging.
   -h, --help            Show this help message.
 
 ${BOLD}Examples:${NC}
@@ -108,6 +111,11 @@ while (($# > 0)); do
         --port)
             (($# >= 2)) || { log_error "Missing value for $1"; exit 2; }
             DEVICE_PORT="$2"
+            shift
+            ;;
+        --package)
+            (($# >= 2)) || { log_error "Missing value for $1"; exit 2; }
+            PACKAGE="$2"
             shift
             ;;
         -h|--help)
@@ -189,6 +197,16 @@ for bin in "${required_bins[@]}"; do
 done
 [[ -d "$repo_root/assets" ]] || { log_error "Missing assets directory: $repo_root/assets"; exit 1; }
 log_success "All ${#required_bins[@]} release binaries found."
+
+if [[ -n "$PACKAGE" ]]; then
+    [[ -f "$PACKAGE" ]] || { log_error "Deb package not found: $PACKAGE"; exit 1; }
+    check_connection
+    package_name=$(basename "$PACKAGE")
+    scp -P "$DEVICE_PORT" "$PACKAGE" "$remote:/tmp/$package_name"
+    ssh -t "${ssh_opts[@]}" "$remote" "sudo dpkg -i /tmp/$package_name || sudo apt-get install -f -y; sudo rm -f /tmp/$package_name"
+    log_success "Debian package installed: $package_name"
+    exit 0
+fi
 
 check_connection
 
