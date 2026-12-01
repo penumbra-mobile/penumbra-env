@@ -717,32 +717,6 @@ fn overview_elements(
     (cards, expanding_card)
 }
 
-/// Drains pending `wl_surface.frame` callbacks when rendering is skipped (e.g., screen blanked).
-/// Without this, `layer-shell-slint` keeps `frame_callback_pending = true` and stops rendering.
-fn flush_primary_frame_callbacks(server: &PenumbraServerState, started: Instant) {
-    let time = started.elapsed().as_millis() as u32;
-    for window in server.space.elements() {
-        if let Some(toplevel) = window.toplevel() {
-            send_frames_surface_tree(toplevel.wl_surface(), time);
-            for (popup, _) in
-                smithay::desktop::PopupManager::popups_for_surface(toplevel.wl_surface())
-            {
-                send_frames_surface_tree(popup.wl_surface(), time);
-            }
-        }
-    }
-    for layer in layer_map_for_output(&server.output_a).layers() {
-        send_frames_surface_tree(layer.wl_surface(), time);
-    }
-}
-
-fn flush_external_frame_callbacks(ext: &KmsOutputSurface, started: Instant) {
-    let time = started.elapsed().as_millis() as u32;
-    for layer in layer_map_for_output(&ext.output).layers() {
-        send_frames_surface_tree(layer.wl_surface(), time);
-    }
-}
-
 /// Composes one frame in paint order (bottom to top) and queues it on the panel.
 fn render_frame(state: &mut NativeState, buffer: &mut Dmabuf) -> Result<(), Box<dyn Error>> {
     let NativeState {
@@ -1763,12 +1737,7 @@ pub fn run(_compositor: &mut PenumbraCompositor) -> Result<(), Box<dyn Error>> {
             || state.server.pending_phone_screenshot;
 
         // 1. Primary Phone Output Frame Rendering
-        if state.server.screen_blanked {
-            if state.server.primary_dirty {
-                flush_primary_frame_callbacks(&state.server, state.started);
-                state.server.primary_dirty = false;
-            }
-        } else if state.server.primary_dirty || phone_animating {
+        if !state.server.screen_blanked && (state.server.primary_dirty || phone_animating) {
             if let Ok((mut buffer, _)) = state.primary.surface.next_buffer() {
                 if let Err(error) = render_frame(&mut state, &mut buffer) {
                     tracing::error!(error = %error, "Native primary frame render failed");
@@ -1779,35 +1748,29 @@ pub fn run(_compositor: &mut PenumbraCompositor) -> Result<(), Box<dyn Error>> {
         }
 
         // 2. Secondary External Desktop Frame Rendering (all connected external monitors)
-        if !state.externals.is_empty() {
-            if state.server.screen_blanked {
-                if state.server.external_dirty {
-                    for ext in state.externals.values() {
-                        flush_external_frame_callbacks(ext, state.started);
-                    }
-                    state.server.external_dirty = false;
-                }
-            } else if state.server.external_dirty || state.server.pending_desktop_screenshot {
-                let mut all_rendered = true;
-                for ext in state.externals.values_mut() {
-                    if let Ok((mut ext_buffer, _)) = ext.surface.next_buffer() {
-                        if let Err(error) = render_external_frame(
-                            &mut state.renderer,
-                            &mut state.server,
-                            ext,
-                            &mut ext_buffer,
-                            state.started,
-                        ) {
-                            tracing::error!(error = %error, connector = ?ext.connector, "Native external frame render failed");
-                            all_rendered = false;
-                        }
-                    } else {
+        if !state.externals.is_empty()
+            && !state.server.screen_blanked
+            && (state.server.external_dirty || state.server.pending_desktop_screenshot)
+        {
+            let mut all_rendered = true;
+            for ext in state.externals.values_mut() {
+                if let Ok((mut ext_buffer, _)) = ext.surface.next_buffer() {
+                    if let Err(error) = render_external_frame(
+                        &mut state.renderer,
+                        &mut state.server,
+                        ext,
+                        &mut ext_buffer,
+                        state.started,
+                    ) {
+                        tracing::error!(error = %error, connector = ?ext.connector, "Native external frame render failed");
                         all_rendered = false;
                     }
+                } else {
+                    all_rendered = false;
                 }
-                if all_rendered {
-                    state.server.external_dirty = false;
-                }
+            }
+            if all_rendered {
+                state.server.external_dirty = false;
             }
         }
     }
