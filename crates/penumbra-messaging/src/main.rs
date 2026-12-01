@@ -5,7 +5,7 @@ mod platform;
 mod protocols;
 
 use std::cell::{Cell, RefCell};
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::hash::{Hash, Hasher};
 use std::rc::Rc;
 use std::sync::mpsc;
@@ -388,6 +388,7 @@ thread_local! {
     static LAST_THREADS_SIG: Cell<Option<(u64, String)>> = const { Cell::new(None) };
     static LAST_MESSAGES_SIG: Cell<Option<(u64, String)>> = const { Cell::new(None) };
     static LAST_DEVICES_SIG: Cell<Option<u64>> = const { Cell::new(None) };
+    static SPACE_FILTER: RefCell<Option<HashSet<String>>> = const { RefCell::new(None) };
 }
 
 fn cache_slint_image_insert(key: String, img: slint::Image) {
@@ -520,6 +521,15 @@ fn threads_signature(threads: &[UnifiedThread]) -> u64 {
 }
 
 fn apply_threads_to_ui(ui: &MessagingWindow, threads: &[UnifiedThread]) {
+    let space_set = SPACE_FILTER.with(|s| s.borrow().clone());
+    let in_space: Vec<UnifiedThread>;
+    let threads = match space_set {
+        Some(set) if ui.get_protocol_filter() == "Matrix" => {
+            in_space = threads.iter().filter(|t| set.contains(&t.id)).cloned().collect();
+            &in_space[..]
+        }
+        _ => threads,
+    };
     let active_tid: String = ui.get_active_thread_id().into();
     let sig = threads_signature(threads);
     let unchanged = LAST_THREADS_SIG.with(|c| {
@@ -1846,8 +1856,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     let _ = evt_tx.send(WorkerEvt::UserProfileLoaded(prof));
                 }
                 WorkerCmd::LoadRoomMembers { thread_id } => {
-                    if let Ok(members) = service.list_matrix_room_members(&thread_id) {
-                        let _ = evt_tx.send(WorkerEvt::RoomMembersLoaded(members));
+                    match service.list_matrix_room_members(&thread_id) {
+                        Ok(members) => {
+                            let _ = evt_tx.send(WorkerEvt::RoomMembersLoaded(members));
+                        }
+                        Err(e) => {
+                            let _ = evt_tx.send(WorkerEvt::InfoOrError(e));
+                        }
                     }
                 }
                 WorkerCmd::SetDeviceVerified {
@@ -1874,6 +1889,56 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
     });
+
+    {
+        let weak = ui.as_weak();
+        ui.on_open_spaces(move || {
+            if let Some(w) = weak.upgrade() {
+                let rows: Vec<SpaceRow> = messaging::matrix::list_spaces()
+                    .into_iter()
+                    .map(|s| {
+                        let peer = messaging::parse_thread_id(&s.thread_id).map(|p| p.2).unwrap_or_default();
+                        let (has_avatar, avatar_image, _) = load_avatar_slint_image(ProtocolKind::Matrix, &peer);
+                        SpaceRow {
+                            thread_id: s.thread_id.into(),
+                            name: s.name.into(),
+                            initials: s.initials.into(),
+                            room_count: s.children.len() as i32,
+                            has_avatar,
+                            avatar_image,
+                        }
+                    })
+                    .collect();
+                w.set_spaces(ModelRc::from(Rc::new(VecModel::from(rows))));
+            }
+        });
+    }
+
+    {
+        let weak = ui.as_weak();
+        let svc_space = UnifiedMessagingService::new();
+        ui.on_select_space(move |thread_id| {
+            if let Some(w) = weak.upgrade() {
+                let tid: String = thread_id.into();
+                let picked = messaging::matrix::list_spaces().into_iter().find(|s| s.thread_id == tid);
+                match picked {
+                    Some(s) => {
+                        w.set_active_space_id(tid.into());
+                        w.set_active_space_name(s.name.into());
+                        SPACE_FILTER.with(|f| *f.borrow_mut() = Some(s.children.into_iter().collect()));
+                    }
+                    None => {
+                        w.set_active_space_id("".into());
+                        w.set_active_space_name("".into());
+                        SPACE_FILTER.with(|f| *f.borrow_mut() = None);
+                    }
+                }
+                LAST_THREADS_SIG.with(|c| c.set(None));
+                let (pf, af, q, _) = current_filters(&w);
+                apply_threads_to_ui(&w, &svc_space.list_threads(pf, Some(&af), &q));
+            }
+        });
+    }
 
     {
         let weak = ui.as_weak();
@@ -1909,11 +1974,28 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ui.on_open_thread(move |thread_id| {
             if let Some(w) = weak.upgrade() {
                 let tid: String = thread_id.into();
+                let unread = {
+                    let model = w.get_threads();
+                    (0..model.row_count())
+                        .filter_map(|i| model.row_data(i))
+                        .find(|r| r.thread_id.as_str() == tid)
+                        .map_or(0, |r| r.unread_count)
+                };
                 open_thread_state(&w, &tid);
                 // Never show the previous chat while the worker loads this one.
                 LAST_MESSAGES_SIG.with(|c| c.set(None));
                 w.set_messages(ModelRc::from(Rc::new(VecModel::<ChatBubble>::default())));
-                apply_messages_to_ui(&w, &svc_open.messages_for_thread(&tid, ""));
+                let local = svc_open.messages_for_thread(&tid, "");
+                let window = &local[local.len().saturating_sub(MAX_UI_MESSAGES)..];
+                let incoming: Vec<&UnifiedMessage> = window.iter().filter(|m| !m.outgoing).collect();
+                let first_unread = if unread > 0 && !incoming.is_empty() {
+                    incoming[incoming.len().saturating_sub(unread as usize)].id.clone()
+                } else {
+                    String::new()
+                };
+                w.set_unread_on_open(if first_unread.is_empty() { 0 } else { unread });
+                w.set_first_unread_id(first_unread.into());
+                apply_messages_to_ui(&w, &local);
                 let (pf, af, q, cs) = current_filters(&w);
                 let _ = tx.send(WorkerCmd::OpenThread {
                     thread_id: tid,
@@ -2940,6 +3022,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         })
                         .collect();
                     w.set_room_members(ModelRc::from(Rc::new(VecModel::from(rows))));
+                    let (pf, af, q, _) = current_filters(&w);
+                    let threads = UnifiedMessagingService::new().list_threads(pf, Some(&af), &q);
+                    apply_threads_to_ui(&w, &threads);
                 }
                 WorkerEvt::InfoOrError(msg) => {
                     w.set_status_banner(msg.into());

@@ -42,6 +42,8 @@ pub(crate) struct MatrixSession {
     next_batch: String,
     #[serde(default)]
     to_device_since: String,
+    #[serde(default)]
+    state_ver: u32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -74,6 +76,12 @@ struct MatrixRoomMeta {
     members: HashMap<String, String>,
     #[serde(default)]
     pinned: Vec<String>,
+    #[serde(default)]
+    is_space: bool,
+    #[serde(default)]
+    space_children: Vec<String>,
+    #[serde(default)]
+    tombstoned: bool,
 }
 
 impl Default for MatrixRoomMeta {
@@ -99,9 +107,15 @@ impl Default for MatrixRoomMeta {
             heroes: Vec::new(),
             members: HashMap::new(),
             pinned: Vec::new(),
+            is_space: false,
+            space_children: Vec::new(),
+            tombstoned: false,
         }
     }
 }
+
+// ureq caps bodies at 10 MB; an initial /sync on a large account exceeds it.
+const SYNC_BODY_LIMIT: u64 = 256 * 1024 * 1024;
 
 fn localpart(user_id: &str) -> &str {
     user_id.trim_start_matches('@').split(':').next().unwrap_or(user_id)
@@ -389,6 +403,7 @@ pub(crate) fn ensure_session(account: &AccountConfig) -> Result<MatrixSession, S
         access_token: token,
         next_batch: String::new(),
         to_device_since: String::new(),
+        state_ver: STATE_VER,
     };
     sessions.retain(|s| s.account_id != account.id);
     sessions.push(sess.clone());
@@ -816,6 +831,25 @@ fn apply_state_events(meta: &mut MatrixRoomMeta, state_events: &[Value], my_user
             "m.room.encryption" => {
                 meta.encrypted = true;
             }
+            "m.room.tombstone" => {
+                meta.tombstoned = ev.pointer("/content/replacement_room").is_some();
+            }
+            "m.room.create" => {
+                meta.is_space = ev.pointer("/content/type").and_then(|t| t.as_str()) == Some("m.space");
+            }
+            "m.space.child" => {
+                let child = ev["state_key"].as_str().unwrap_or("");
+                let has_via = ev
+                    .pointer("/content/via")
+                    .and_then(|v| v.as_array())
+                    .is_some_and(|a| !a.is_empty());
+                if !child.is_empty() {
+                    meta.space_children.retain(|c| c != child);
+                    if has_via {
+                        meta.space_children.push(child.to_string());
+                    }
+                }
+            }
             "m.room.pinned_events" => {
                 meta.pinned = ev
                     .pointer("/content/pinned")
@@ -928,6 +962,18 @@ fn try_sliding_sync(agent: &ureq::Agent, sess: &mut MatrixSession) -> Result<Opt
     };
     let body = json!({
         "lists": {
+            "spaces": {
+                "ranges": [[0, 49]],
+                "filters": { "room_types": ["m.space"] },
+                "required_state": [
+                    ["m.room.name", ""],
+                    ["m.room.canonical_alias", ""],
+                    ["m.room.avatar", ""],
+                    ["m.room.create", ""],
+                    ["m.space.child", "*"]
+                ],
+                "timeline_limit": 0
+            },
             "all_rooms": {
                 "ranges": [[0, 29]],
                 "required_state": [
@@ -938,7 +984,11 @@ fn try_sliding_sync(agent: &ureq::Agent, sess: &mut MatrixSession) -> Result<Opt
                     ["m.room.encryption", ""],
                     ["m.room.power_levels", ""],
                     ["m.room.pinned_events", ""],
-                    ["m.room.member", "$LAZY"]
+                    ["m.room.create", ""],
+                    ["m.room.tombstone", ""],
+                    ["m.space.child", "*"],
+                    ["m.room.member", "$LAZY"],
+                    ["m.room.member", "$ME"]
                 ],
                 "timeline_limit": 20
             }
@@ -953,6 +1003,8 @@ fn try_sliding_sync(agent: &ureq::Agent, sess: &mut MatrixSession) -> Result<Opt
             let status = resp.status().as_u16();
             let v: Value = resp
                 .body_mut()
+                .with_config()
+                .limit(SYNC_BODY_LIMIT)
                 .read_json()
                 .unwrap_or_else(|_| json!({}));
             if matches!(status, 404 | 405 | 501) {
@@ -971,7 +1023,14 @@ fn try_sliding_sync(agent: &ureq::Agent, sess: &mut MatrixSession) -> Result<Opt
     }
 }
 
+// Bump to force one full resync so new state types (e.g. space children) arrive.
+const STATE_VER: u32 = 2;
+
 fn sync_remote_timeline(sess: &mut MatrixSession) -> Result<(), String> {
+    if sess.state_ver < STATE_VER {
+        sess.next_batch.clear();
+        sess.state_ver = STATE_VER;
+    }
     let agent = http_agent();
     matrix_crypto::ensure_keys_uploaded(
         &agent,
@@ -1025,6 +1084,52 @@ fn sync_remote_timeline(sess: &mut MatrixSession) -> Result<(), String> {
                 if let Some(n) = room_obj["name"].as_str().filter(|s| !s.is_empty()) {
                     meta.name = n.to_string();
                 }
+                if let Some(heroes) = room_obj["heroes"].as_array() {
+                    for h in heroes {
+                        let Some(uid) = h["user_id"].as_str() else { continue };
+                        let dn = h["displayname"].as_str().unwrap_or("").to_string();
+                        let av = h["avatar_url"].as_str().unwrap_or("").to_string();
+                        if !dn.is_empty() {
+                            meta.members.insert(uid.to_string(), dn.clone());
+                        }
+                        if !dn.is_empty() || !av.is_empty() {
+                            crate::protocols::profiles::upsert_cached_profile(
+                                crate::protocols::profiles::CachedUserProfile {
+                                    protocol: ProtocolKind::Matrix,
+                                    account_id: String::new(),
+                                    user_id: uid.to_string(),
+                                    display_name: dn,
+                                    avatar_url: av.clone(),
+                                    local_avatar_path: String::new(),
+                                    status_text: String::new(),
+                                    is_blocked: false,
+                                },
+                            );
+                        }
+                        // DMs without a room avatar borrow the other member's picture.
+                        let room_has_avatar = crate::protocols::profiles::get_cached_profile(ProtocolKind::Matrix, room_id)
+                            .is_some_and(|p| !p.avatar_url.is_empty());
+                        if heroes.len() == 1 && !av.is_empty() && !room_has_avatar {
+                            crate::protocols::profiles::upsert_cached_profile(
+                                crate::protocols::profiles::CachedUserProfile {
+                                    protocol: ProtocolKind::Matrix,
+                                    account_id: String::new(),
+                                    user_id: room_id.clone(),
+                                    display_name: String::new(),
+                                    avatar_url: av,
+                                    local_avatar_path: String::new(),
+                                    status_text: String::new(),
+                                    is_blocked: false,
+                                },
+                            );
+                        }
+                    }
+                    meta.heroes = heroes
+                        .iter()
+                        .filter_map(|h| h["user_id"].as_str().map(String::from))
+                        .collect();
+                    meta.self_id = sess.user_id.clone();
+                }
                 if let Some(pb) = room_obj["prev_batch"].as_str().filter(|s| !s.is_empty()) {
                     meta.prev_batch = pb.to_string();
                 }
@@ -1065,6 +1170,8 @@ fn sync_remote_timeline(sess: &mut MatrixSession) -> Result<(), String> {
         let mut resp = req.call().map_err(|e| format!("Matrix sync failed: {e}"))?;
         let v: Value = resp
             .body_mut()
+            .with_config()
+            .limit(SYNC_BODY_LIMIT)
             .read_json()
             .map_err(|e| format!("Matrix sync parse error: {e}"))?;
 
@@ -1184,6 +1291,13 @@ fn sync_remote_timeline(sess: &mut MatrixSession) -> Result<(), String> {
             }
         }
 
+        if let Some(left) = v.pointer("/rooms/leave").and_then(|r| r.as_object()) {
+            for room_id in left.keys() {
+                let tid = make_thread_id(ProtocolKind::Matrix, &sess.account_id, room_id);
+                metas.retain(|m| m.thread_id != tid);
+            }
+        }
+
         if let Some(invites) = v.pointer("/rooms/invite").and_then(|r| r.as_object()) {
             for (room_id, room_obj) in invites {
                 let tid = make_thread_id(ProtocolKind::Matrix, &sess.account_id, room_id);
@@ -1256,7 +1370,7 @@ fn sync_remote_timeline(sess: &mut MatrixSession) -> Result<(), String> {
         store.save(&msgs);
     }
     save_json_vec(&rooms_meta_path(), &metas);
-    hydrate_pending_avatars(sess, 6);
+    hydrate_pending_avatars(sess, 16);
 
     let mut sessions: Vec<MatrixSession> = load_json_vec(&sessions_path());
     sessions.retain(|s| s.account_id != sess.account_id);
@@ -1838,6 +1952,47 @@ pub fn start_sas_verification(thread_id: &str, device_id: &str) -> Result<String
     ))
 }
 
+pub struct SpaceInfo {
+    pub thread_id: String,
+    pub name: String,
+    pub initials: String,
+    pub children: Vec<String>,
+}
+
+/// Joined spaces with the thread ids of every room under them, sub-spaces included.
+pub fn list_spaces() -> Vec<SpaceInfo> {
+    let metas: Vec<MatrixRoomMeta> = load_json_vec(&rooms_meta_path());
+    let mut out = Vec::new();
+    for space in metas.iter().filter(|m| m.is_space && !m.is_invite) {
+        let mut children = Vec::new();
+        let mut seen = vec![space.room_id.clone()];
+        let mut stack = vec![space];
+        while let Some(cur) = stack.pop() {
+            for child in &cur.space_children {
+                if seen.contains(child) {
+                    continue;
+                }
+                seen.push(child.clone());
+                let tid = make_thread_id(ProtocolKind::Matrix, &space.account_id, child);
+                match metas.iter().find(|m| m.thread_id == tid) {
+                    Some(sub) if sub.is_space => stack.push(sub),
+                    Some(_) => children.push(tid),
+                    None => {}
+                }
+            }
+        }
+        let name = room_display_name(space).unwrap_or_else(|| space.room_id.clone());
+        out.push(SpaceInfo {
+            thread_id: space.thread_id.clone(),
+            initials: compute_initials(&name),
+            name,
+            children,
+        });
+    }
+    out.sort_by_key(|s| s.name.to_lowercase());
+    out
+}
+
 pub fn list_room_members(thread_id: &str) -> Result<Vec<RoomMemberRow>, String> {
     let (_, acc_id, room_id) =
         parse_thread_id(thread_id).ok_or_else(|| "Invalid Matrix thread".to_string())?;
@@ -1850,12 +2005,40 @@ pub fn list_room_members(thread_id: &str) -> Result<Vec<RoomMemberRow>, String> 
         sess.homeserver,
         encode_path_component(&room_id)
     );
-    let resp = http_agent()
+    let fetched = http_agent()
         .get(&url)
         .header("Authorization", &format!("Bearer {}", sess.access_token))
         .call()
-        .map_err(|e| format!("Joined members fetch failed: {e}"))?;
-    let v = parse_matrix_response(resp, "Joined members")?;
+        .map_err(|e| format!("Joined members fetch failed: {e}"))
+        .and_then(|resp| parse_matrix_response(resp, "Joined members"));
+    let v = match fetched {
+        Ok(v) => v,
+        Err(e) => {
+            let metas: Vec<MatrixRoomMeta> = load_json_vec(&rooms_meta_path());
+            let cached: Vec<RoomMemberRow> = metas
+                .iter()
+                .find(|m| m.thread_id == thread_id)
+                .map(|m| {
+                    m.members
+                        .iter()
+                        .map(|(uid, dn)| {
+                            let display = if dn.is_empty() { localpart(uid).to_string() } else { dn.clone() };
+                            RoomMemberRow {
+                                user_id: uid.clone(),
+                                initials: compute_initials(&display),
+                                display_name: display,
+                                role_label: "Member".to_string(),
+                            }
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            if cached.is_empty() {
+                return Err(e);
+            }
+            return Ok(cached);
+        }
+    };
     let mut out = Vec::new();
     if let Some(joined) = v.get("joined").and_then(|j| j.as_object()) {
         for (uid, info) in joined {
@@ -1879,6 +2062,55 @@ pub fn list_room_members(thread_id: &str) -> Result<Vec<RoomMemberRow>, String> 
         }
     }
     out.sort_by(|a, b| a.display_name.to_lowercase().cmp(&b.display_name.to_lowercase()));
+    let mut metas: Vec<MatrixRoomMeta> = load_json_vec(&rooms_meta_path());
+    if let Some(joined) = v.get("joined").and_then(|j| j.as_object()) {
+        let others: Vec<(&String, &Value)> = joined.iter().filter(|(u, _)| **u != sess.user_id).collect();
+        for (uid, info) in joined {
+            let av = info.get("avatar_url").and_then(|s| s.as_str()).unwrap_or("").to_string();
+            let dn = info.get("display_name").and_then(|s| s.as_str()).unwrap_or("").to_string();
+            if av.is_empty() && dn.is_empty() {
+                continue;
+            }
+            crate::protocols::profiles::upsert_cached_profile(crate::protocols::profiles::CachedUserProfile {
+                protocol: ProtocolKind::Matrix,
+                account_id: String::new(),
+                user_id: uid.clone(),
+                display_name: dn,
+                avatar_url: av,
+                local_avatar_path: String::new(),
+                status_text: String::new(),
+                is_blocked: false,
+            });
+        }
+        let room_has_avatar = crate::protocols::profiles::get_cached_profile(ProtocolKind::Matrix, &room_id)
+            .is_some_and(|p| !p.avatar_url.is_empty());
+        if others.len() == 1 && !room_has_avatar {
+            let av = others[0].1.get("avatar_url").and_then(|s| s.as_str()).unwrap_or("");
+            if !av.is_empty() {
+                crate::protocols::profiles::upsert_cached_profile(crate::protocols::profiles::CachedUserProfile {
+                    protocol: ProtocolKind::Matrix,
+                    account_id: String::new(),
+                    user_id: room_id.clone(),
+                    display_name: String::new(),
+                    avatar_url: av.to_string(),
+                    local_avatar_path: String::new(),
+                    status_text: String::new(),
+                    is_blocked: false,
+                });
+            }
+        }
+    }
+    if let Some(m) = metas.iter_mut().find(|m| m.thread_id == thread_id) {
+        m.self_id = sess.user_id.clone();
+        m.members = out
+            .iter()
+            .map(|r| {
+                let dn = if r.display_name == r.user_id { String::new() } else { r.display_name.clone() };
+                (r.user_id.clone(), dn)
+            })
+            .collect();
+        save_json_vec(&rooms_meta_path(), &metas);
+    }
     Ok(out)
 }
 
@@ -1927,6 +2159,13 @@ impl ProtocolBackend for MatrixBackend {
     fn list_threads(&self, accounts: &[AccountConfig]) -> Vec<UnifiedThread> {
         let mut threads = matrix_store().list_threads(accounts);
         let metas: Vec<MatrixRoomMeta> = load_json_vec(&rooms_meta_path());
+        threads.retain(|t| {
+            let account_has_metas = metas.iter().any(|m| m.account_id == t.account_id);
+            !account_has_metas
+                || metas
+                    .iter()
+                    .any(|m| m.thread_id == t.id && !m.is_space && !m.tombstoned)
+        });
 
         for t in &mut threads {
             if let Some(m) = metas.iter().find(|m| m.thread_id == t.id) {
@@ -1947,6 +2186,9 @@ impl ProtocolBackend for MatrixBackend {
 
         // Include invited or newly created rooms that have no timeline messages yet
         for m in metas {
+            if m.is_space || m.tombstoned {
+                continue;
+            }
             if !threads.iter().any(|t| t.id == m.thread_id) {
                 let name = room_display_name(&m).unwrap_or_else(|| m.room_id.clone());
                 threads.push(UnifiedThread {
@@ -1986,29 +2228,73 @@ impl ProtocolBackend for MatrixBackend {
 
     fn mark_thread_read(&self, thread_id: &str) {
         matrix_store().mark_thread_read(thread_id);
+        let mut metas: Vec<MatrixRoomMeta> = load_json_vec(&rooms_meta_path());
+        if let Some(m) = metas.iter_mut().find(|m| m.thread_id == thread_id && m.unread_count > 0 && !m.is_invite) {
+            m.unread_count = 0;
+            save_json_vec(&rooms_meta_path(), &metas);
+        }
         let Some((_, acc_id, room_id)) = parse_thread_id(thread_id) else {
             return;
         };
         let last_ev = matrix_store()
             .messages_for_thread(thread_id)
-            .last()
-            .map(|m| m.id.clone());
+            .iter()
+            .filter(|m| m.id.starts_with('$'))
+            .max_by_key(|m| m.timestamp_secs)
+            .map(|m| m.id.clone())
+            .or_else(|| {
+                let acc = find_account(&acc_id)?;
+                let sess = ensure_session(&acc).ok()?;
+                let url = format!(
+                    "{}/_matrix/client/v3/rooms/{}/messages?dir=b&limit=1",
+                    sess.homeserver,
+                    encode_path_component(&room_id)
+                );
+                let v: Value = http_agent()
+                    .get(&url)
+                    .header("Authorization", &format!("Bearer {}", sess.access_token))
+                    .call()
+                    .ok()?
+                    .body_mut()
+                    .read_json()
+                    .ok()?;
+                v.pointer("/chunk/0/event_id")
+                    .and_then(|e| e.as_str())
+                    .map(String::from)
+            });
         let Some(event_id) = last_ev else {
             return;
         };
+        static SENT: std::sync::Mutex<Option<HashMap<String, String>>> = std::sync::Mutex::new(None);
+        {
+            let mut guard = SENT.lock().unwrap_or_else(|e| e.into_inner());
+            let sent = guard.get_or_insert_with(HashMap::new);
+            if sent.get(thread_id) == Some(&event_id) {
+                return;
+            }
+            sent.insert(thread_id.to_string(), event_id.clone());
+        }
         if let Some(acc) = find_account(&acc_id) {
             if let Ok(sess) = ensure_session(&acc) {
                 let url = format!(
                     "{}/_matrix/client/v3/rooms/{}/read_markers",
-                    sess.homeserver, room_id
+                    sess.homeserver,
+                    encode_path_component(&room_id)
                 );
-                let _ = http_agent()
+                let res = http_agent()
                     .post(&url)
                     .header("Authorization", &format!("Bearer {}", sess.access_token))
                     .send_json(&json!({
                         "m.fully_read": event_id,
                         "m.read": event_id,
                     }));
+                if let Err(e) = res {
+                    eprintln!("read_markers failed for {room_id}: {e}");
+                    let mut guard = SENT.lock().unwrap_or_else(|e| e.into_inner());
+                    if let Some(sent) = guard.as_mut() {
+                        sent.remove(thread_id);
+                    }
+                }
             }
         }
     }

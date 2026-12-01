@@ -40,6 +40,15 @@ export struct ThreadRow {
     can-load-older: bool,
 }
 
+export struct SpaceRow {
+    thread-id: string,
+    name: string,
+    initials: string,
+    room-count: int,
+    has-avatar: bool,
+    avatar-image: image,
+}
+
 export struct PollOption {
     id: string,
     label: string,

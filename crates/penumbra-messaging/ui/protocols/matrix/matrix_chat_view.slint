@@ -58,6 +58,14 @@ export component MatrixChatView inherits VerticalLayout {
     callback open-message-actions(string, string, bool);
     callback vote-poll(string, string, string);
     in property <string> pinned-banner;
+    in property <string> first-unread-id;
+    in property <int> unread-on-open;
+    property <length> unread-y: -1px;
+    changed active-thread-id => {
+        root.unread-y = -1px;
+        mtx-flick.stick = true;
+        mtx-flick.content-y = Math.min(0px, mtx-flick.height - mtx-flick.content-height);
+    }
 
     padding-left: 16px;
     padding-right: 16px;
@@ -338,8 +346,15 @@ export component MatrixChatView inherits VerticalLayout {
             height: 100%;
             content-width: self.width;
             content-height: mtx-col.min-height + 16px;
+            property <bool> stick: true;
             init => {
                 self.content-y = Math.min(0px, self.height - self.content-height);
+            }
+            changed content-height => {
+                if (self.stick) { self.content-y = Math.min(0px, self.height - self.content-height); }
+            }
+            changed content-y => {
+                self.stick = self.content-y <= self.height - self.content-height + 80px;
             }
             mtx-col := VerticalLayout {
                 width: mtx-flick.width;
@@ -375,6 +390,8 @@ export component MatrixChatView inherits VerticalLayout {
 
                 for m in root.messages: VerticalLayout {
                     spacing: 6px;
+                    init => { if (m.id == root.first-unread-id) { root.unread-y = self.y; } }
+                    changed y => { if (m.id == root.first-unread-id) { root.unread-y = self.y; } }
                     if m.date-separator != "": HorizontalLayout {
                         alignment: center;
                         Rectangle {
@@ -681,6 +698,25 @@ export component MatrixChatView inherits VerticalLayout {
                     }
             }
         }
+        }
+        if root.unread-on-open > 0 && root.unread-y >= 0px && -mtx-flick.content-y > root.unread-y + 8px: Rectangle {
+            height: 36px;
+            width: unread-txt.preferred-width + 28px;
+            border-radius: 18px;
+            x: (parent.width - self.width) / 2;
+            y: 6px;
+            background: root.primary-container;
+            border-width: 1px; border-color: #ffffff24;
+            unread-txt := Text {
+                text: "↑ " + root.unread-on-open + " " + @tr("unread");
+                font-size: 13px; font-weight: 700;
+                color: root.on-primary-container;
+                horizontal-alignment: center; vertical-alignment: center;
+            }
+            TouchArea {
+                mouse-cursor: pointer;
+                clicked => { mtx-flick.content-y = -root.unread-y; }
+            }
         }
         if mtx-flick.content-y > mtx-flick.height - mtx-flick.content-height + 80px: Rectangle {
             width: 44px; height: 44px; border-radius: 22px;

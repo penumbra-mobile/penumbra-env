@@ -1,6 +1,7 @@
 import {
     AccountItem,
     ThreadRow,
+    SpaceRow,
     ChatBubble,
     PublicRoomItem,
     DeviceRow,
@@ -192,6 +193,14 @@ export component MessagingWindow inherits Window {
     callback pin-message(string, string);
     callback vote-poll(string, string, string);
     in-out property <string> pinned-banner: "";
+    in property <[SpaceRow]> spaces: [];
+    in-out property <string> active-space-id: "";
+    in-out property <string> active-space-name: "";
+    in-out property <bool> show-spaces-sheet: false;
+    callback open-spaces();
+    callback select-space(string);
+    in-out property <string> first-unread-id: "";
+    in-out property <int> unread-on-open: 0;
     callback delete-thread(string);
     callback copy-message(string);
     callback recipient-filter-changed(string);
@@ -261,6 +270,10 @@ export component MessagingWindow inherits Window {
                 }
                 if (root.show-room-info-sheet) {
                     root.show-room-info-sheet = false;
+                    return accept;
+                }
+                if (root.show-spaces-sheet) {
+                    root.show-spaces-sheet = false;
                     return accept;
                 }
                 if (root.confirm-delete-thread) {
@@ -483,6 +496,47 @@ export component MessagingWindow inherits Window {
                             root.filter-changed();
                         }
                     }
+                }
+            }
+        }
+
+        // Active space chip; clears the filter
+        if root.protocol-filter == "Matrix" && root.active-space-id != "": HorizontalLayout {
+            height: 40px;
+            spacing: 8px;
+            alignment: start;
+            Rectangle {
+                width: Math.min(space-chip-hl.preferred-width + 8px, 220px);
+                height: 40px;
+                background: transparent;
+                Rectangle {
+                    height: 34px;
+                    y: (parent.height - self.height) / 2;
+                    border-radius: 17px;
+                    background: root.primary-container;
+                    border-width: 1px;
+                    border-color: root.primary;
+                    space-chip-hl := HorizontalLayout {
+                        padding-left: 14px;
+                        padding-right: 12px;
+                        spacing: 8px;
+                        Text {
+                            text: root.active-space-name;
+                            font-size: 13px;
+                            font-weight: 600;
+                            color: root.on-primary-container;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            MsgIcon { name: "close"; icon-size: 14px; icon-color: root.on-primary-container; }
+                        }
+                    }
+                }
+                TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.select-space(""); }
                 }
             }
         }
@@ -1138,6 +1192,8 @@ export component MessagingWindow inherits Window {
         draft-text <=> root.draft-text;
         show-composer-emoji <=> root.show-composer-emoji;
         pinned-banner: root.pinned-banner;
+        first-unread-id: root.first-unread-id;
+        unread-on-open: root.unread-on-open;
         vote-poll(t, m, o) => { root.vote-poll(t, m, o); }
         bg-color: root.bg-color;
         surface-low: root.surface-low;
@@ -2136,6 +2192,195 @@ export component MessagingWindow inherits Window {
                                         }
                                     }
                                 }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Matrix Room Details & Invite Sheet
+    // Floating Spaces button, Matrix list only
+    if root.protocol-filter == "Matrix" && root.active-thread-id == "" && !root.composing-new && !root.show-spaces-sheet: Rectangle {
+        width: spaces-fab-hl.preferred-width + 36px;
+        height: 52px;
+        x: (root.width - self.width) / 2;
+        y: root.height - self.height - 20px;
+        border-radius: 26px;
+        background: spaces-fab-ta.pressed ? root.primary : root.primary-container;
+        border-width: 1px;
+        border-color: #ffffff33;
+        drop-shadow-blur: 14px;
+        drop-shadow-color: #00000080;
+        drop-shadow-offset-y: 4px;
+        animate background { duration: 100ms; }
+        spaces-fab-hl := HorizontalLayout {
+            padding-left: 18px;
+            padding-right: 18px;
+            spacing: 10px;
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 15px;
+                    height: 15px;
+                    for i in 4: Rectangle {
+                        x: mod(i, 2) * 8px;
+                        y: floor(i / 2) * 8px;
+                        width: 7px;
+                        height: 7px;
+                        border-radius: 2px;
+                        background: root.on-primary-container;
+                    }
+                }
+            }
+            Text {
+                text: @tr("Spaces");
+                font-size: 14px;
+                font-weight: 700;
+                color: root.on-primary-container;
+                vertical-alignment: center;
+            }
+        }
+        spaces-fab-ta := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.open-spaces(); root.show-spaces-sheet = true; }
+        }
+    }
+
+    if root.show-spaces-sheet: Rectangle {
+        width: 100%;
+        height: 100%;
+        background: root.wide-layout ? #000000a6 : root.surface-low;
+        TouchArea { clicked => { if (root.wide-layout) { root.show-spaces-sheet = false; } } }
+
+        Rectangle {
+            width: root.wide-layout ? Math.min(420px, parent.width - 48px) : parent.width;
+            height: root.wide-layout ? Math.min(600px, parent.height - 48px) : parent.height;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            border-radius: root.wide-layout ? 24px : 0px;
+            background: root.surface-low;
+            border-width: root.wide-layout ? 1px : 0px;
+            border-color: #ffffff1f;
+            TouchArea {}
+
+            VerticalLayout {
+                padding: 18px;
+                spacing: 12px;
+                HorizontalLayout {
+                    height: 44px;
+                    spacing: 10px;
+                    Rectangle {
+                        width: 44px;
+                        height: 44px;
+                        border-radius: 22px;
+                        background: sp-close-ta.pressed ? root.primary-container : root.surface-high;
+                        MsgIcon {
+                            name: "back";
+                            icon-size: 18px;
+                            icon-color: root.on-surface;
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                        }
+                        sp-close-ta := TouchArea { mouse-cursor: pointer; clicked => { root.show-spaces-sheet = false; } }
+                    }
+                    Text {
+                        text: @tr("Spaces");
+                        font-size: 20px;
+                        font-weight: 700;
+                        color: root.on-surface;
+                        vertical-alignment: center;
+                    }
+                }
+                Flickable {
+                    vertical-stretch: 1;
+                    content-width: self.width;
+                    content-height: sp-col.min-height + 16px;
+                    sp-col := VerticalLayout {
+                        width: parent.width;
+                        spacing: 8px;
+                        Rectangle {
+                            height: 60px;
+                            border-radius: 20px;
+                            background: root.active-space-id == "" ? root.primary-container : root.surface-high;
+                            Text {
+                                x: 18px;
+                                width: parent.width - 36px;
+                                text: @tr("All rooms");
+                                font-size: 15px;
+                                font-weight: 600;
+                                color: root.active-space-id == "" ? root.on-primary-container : root.on-surface;
+                                vertical-alignment: center;
+                            }
+                            TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.select-space(""); root.show-spaces-sheet = false; }
+                            }
+                        }
+                        if root.spaces.length == 0: Rectangle {
+                            height: 120px;
+                            Text {
+                                text: @tr("You have not joined any spaces yet");
+                                font-size: 13px;
+                                color: root.on-surface-variant;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+                        for sp in root.spaces: Rectangle {
+                            height: 68px;
+                            border-radius: 20px;
+                            background: root.active-space-id == sp.thread-id ? root.primary-container : root.surface-high;
+                            HorizontalLayout {
+                                padding-left: 14px;
+                                padding-right: 14px;
+                                spacing: 12px;
+                                VerticalLayout {
+                                    alignment: center;
+                                    Rectangle {
+                                        width: 44px;
+                                        height: 44px;
+                                        border-radius: 14px;
+                                        clip: true;
+                                        background: root.primary-container;
+                                        if sp.has-avatar: Image {
+                                            width: 100%;
+                                            height: 100%;
+                                            source: sp.avatar-image;
+                                            image-fit: cover;
+                                        }
+                                        if !sp.has-avatar: Text {
+                                            text: sp.initials;
+                                            font-size: 16px;
+                                            font-weight: 700;
+                                            color: root.on-primary-container;
+                                            horizontal-alignment: center;
+                                            vertical-alignment: center;
+                                        }
+                                    }
+                                }
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    alignment: center;
+                                    spacing: 2px;
+                                    Text {
+                                        text: sp.name;
+                                        font-size: 15px;
+                                        font-weight: 600;
+                                        color: root.active-space-id == sp.thread-id ? root.on-primary-container : root.on-surface;
+                                        overflow: elide;
+                                    }
+                                    Text {
+                                        text: sp.room-count + " " + @tr("rooms");
+                                        font-size: 12px;
+                                        color: root.on-surface-variant;
+                                    }
+                                }
+                            }
+                            TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.select-space(sp.thread-id); root.show-spaces-sheet = false; }
                             }
                         }
                     }
