@@ -122,6 +122,8 @@ ssh "${DEVICE_USER:-user}@${DEVICE_IP:-172.16.42.1}" "pkill -f '/usr/local/bin/$
 #### Authentication & Host Prerequisites
 - Use SSH key authentication. Do not pass passwords in chat, scripts, environment variables, or command arguments.
 - The install step uses interactive `sudo` over `ssh -t`. Never use `sudo -S`, password pipes, or hardcoded credentials.
+- Keep code embedded for execution on the Alpine target POSIX `sh` compatible; do not use Bash-only `[[ ... ]]` or `pipefail` in the generated installer.
+- Keep desktop `Exec=` rewrites inside quoted `sed` expressions. Never leave regex fragments unquoted in the host or remote shell.
 - `deploy.sh` stages all 13 binaries, session wrappers (`penumbra-session`, `penumbra-nested-session`, `penumbra-native-session`), `.desktop` entries, `.svg` icons, `assets/`, and `assets/sounds/penumbra`, configures `90-backlight.rules` (`backlight` + `leds`), adds the user to `video`/`input`/`audio`, updates `/etc/greetd/config.toml` if `greetd` exists, verifies `ldd /usr/local/bin/penumbra-comp`, and checks `pgrep -la penumbra-comp`.
 
 ## x86_64 Alpine build host

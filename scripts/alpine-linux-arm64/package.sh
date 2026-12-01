@@ -68,7 +68,7 @@ docker run --rm \
         set -e
         if ! command -v abuild >/dev/null 2>&1; then apk add --no-cache abuild sudo; fi
         mkdir -p /root/.abuild /tmp/penumbra-apkbuild
-        if [[ -n "$PENUMBRA_SINGLE_PKG" ]]; then
+        if [ -n "$PENUMBRA_SINGLE_PKG" ]; then
             cat > /tmp/penumbra-apkbuild/APKBUILD <<EOF
 pkgname=$PENUMBRA_SINGLE_PKG
 pkgver=0.1.0
@@ -81,11 +81,11 @@ options="!check !strip !docs"
 package() {
     install -d "\$pkgdir"/usr/local/bin
     install -m0755 /workspace/target/cross/aarch64-unknown-linux-musl/release/$PENUMBRA_SINGLE_PKG "\$pkgdir"/usr/local/bin/$PENUMBRA_SINGLE_PKG
-    if [[ -f /workspace/data/$PENUMBRA_SINGLE_PKG.desktop ]]; then
+    if [ -f /workspace/data/$PENUMBRA_SINGLE_PKG.desktop ]; then
         install -d "\$pkgdir"/usr/share/applications
         install -m0644 /workspace/data/$PENUMBRA_SINGLE_PKG.desktop "\$pkgdir"/usr/share/applications/
     fi
-    if [[ -f /workspace/data/$PENUMBRA_SINGLE_PKG.svg ]]; then
+    if [ -f /workspace/data/$PENUMBRA_SINGLE_PKG.svg ]; then
         install -d "\$pkgdir"/usr/share/icons/hicolor/scalable/apps
         install -m0644 /workspace/data/$PENUMBRA_SINGLE_PKG.svg "\$pkgdir"/usr/share/icons/hicolor/scalable/apps/
     fi

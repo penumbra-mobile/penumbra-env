@@ -212,6 +212,34 @@ if [[ "$SHOW_LOGS" == true ]]; then
     exit 0
 fi
 
+if [[ -n "$APK_PACKAGE" ]]; then
+    [[ -f "$APK_PACKAGE" ]] || { log_error "APK package not found: $APK_PACKAGE"; exit 1; }
+    package_name=$(basename "$APK_PACKAGE")
+
+    if $local_mode; then
+        if [[ -n "$APK_PUBLIC_KEY" ]]; then
+            [[ -f "$APK_PUBLIC_KEY" ]] || { log_error "APK public key not found: $APK_PUBLIC_KEY"; exit 1; }
+            sudo install -d /etc/apk/keys
+            sudo install -m0644 "$APK_PUBLIC_KEY" "/etc/apk/keys/$(basename "$APK_PUBLIC_KEY")"
+        fi
+        log_info "Installing Alpine package locally..."
+        sudo apk add --allow-untrusted "$APK_PACKAGE"
+    else
+        log_info "Preparing package on $remote..."
+        "${scp_cmd[@]}" "$APK_PACKAGE" "$remote:/tmp/$package_name"
+        if [[ -n "$APK_PUBLIC_KEY" ]]; then
+            [[ -f "$APK_PUBLIC_KEY" ]] || { log_error "APK public key not found: $APK_PUBLIC_KEY"; exit 1; }
+            key_name=$(basename "$APK_PUBLIC_KEY")
+            "${scp_cmd[@]}" "$APK_PUBLIC_KEY" "$remote:/tmp/$key_name"
+            "${ssh_cmd[@]}" -t "$remote" "sudo install -d /etc/apk/keys && sudo install -m0644 /tmp/$key_name /etc/apk/keys/$key_name && rm -f /tmp/$key_name"
+        fi
+        "${ssh_cmd[@]}" -t "$remote" "sudo apk add --allow-untrusted /tmp/$package_name && rm -f /tmp/$package_name"
+    fi
+
+    log_success "APK package installed: $package_name"
+    exit 0
+fi
+
 # Comprehensive list of canonical binaries
 required_bins=(
     penumbra-comp
@@ -275,44 +303,13 @@ if [[ -d "$repo_root/assets" ]]; then
 fi
 log_success "Assets and configurations staged."
 
-# Package installation mode
-if [[ -n "$APK_PACKAGE" ]]; then
-    [[ -f "$APK_PACKAGE" ]] || { log_error "APK package not found: $APK_PACKAGE"; exit 1; }
-    package_name=$(basename "$APK_PACKAGE")
-
-    if $local_mode; then
-        install -d /tmp/penumbra-apk
-        cp "$APK_PACKAGE" "/tmp/penumbra-apk/$package_name"
-        if [[ -n "$APK_PUBLIC_KEY" ]]; then
-            [[ -f "$APK_PUBLIC_KEY" ]] || { log_error "APK public key not found: $APK_PUBLIC_KEY"; exit 1; }
-            sudo install -d /etc/apk/keys
-            sudo install -m0644 "$APK_PUBLIC_KEY" /etc/apk/keys/$(basename "$APK_PUBLIC_KEY")
-        fi
-        log_info "Installing Alpine package locally..."
-        sudo apk add --allow-untrusted "/tmp/penumbra-apk/$package_name"
-    else
-        log_info "Preparing package on $remote..."
-        "${scp_cmd[@]}" "$APK_PACKAGE" "$remote:/tmp/$package_name"
-        if [[ -n "$APK_PUBLIC_KEY" ]]; then
-            [[ -f "$APK_PUBLIC_KEY" ]] || { log_error "APK public key not found: $APK_PUBLIC_KEY"; exit 1; }
-            key_name=$(basename "$APK_PUBLIC_KEY")
-            "${scp_cmd[@]}" "$APK_PUBLIC_KEY" "$remote:/tmp/$key_name"
-            "${ssh_cmd[@]}" -t "$remote" "sudo install -d /etc/apk/keys && sudo install -m0644 /tmp/$key_name /etc/apk/keys/$key_name && rm -f /tmp/$key_name"
-        fi
-        "${ssh_cmd[@]}" -t "$remote" "sudo apk add --allow-untrusted /tmp/$package_name && rm -f /tmp/$package_name"
-    fi
-
-    log_success "APK package installed: $package_name"
-    exit 0
-fi
-
 # Installation on device
 log_info "Installing binaries and setting permissions on device..."
 printf -v remote_env 'SESSION_MODE=%q PENUMBRA_LOGIN_USER=%q STAGING_DIR=%q RESTART_SESSION=%q' \
     "$SESSION_MODE" "$DEVICE_USER" "$staging_dir" "$RESTART_SESSION"
 
 sudo_script='
-set -euo pipefail
+set -eu
 
 # 1. Install binaries to /usr/local/bin
 install -d /usr/local/bin /usr/share/wayland-sessions /usr/share/penumbra/assets /usr/share/applications
@@ -325,11 +322,7 @@ install -m 0755 "$STAGING_DIR"/penumbra-native-session /usr/local/bin/penumbra-n
 
 # 3. Install desktop entries and icons
 install -m 0644 "$STAGING_DIR"/penumbra.desktop /usr/share/wayland-sessions/penumbra.desktop
-if [[ "$SESSION_MODE" == "native" ]]; then
-    sed -i 's|^Exec=.*|Exec=/usr/local/bin/penumbra-native-session|' /usr/share/wayland-sessions/penumbra.desktop
-else
-    sed -i 's|^Exec=.*|Exec=/usr/local/bin/penumbra-nested-session|' /usr/share/wayland-sessions/penumbra.desktop
-fi
+sed -i "s|^Exec=.*|Exec=/usr/local/bin/penumbra-${SESSION_MODE}-session|" /usr/share/wayland-sessions/penumbra.desktop
 install -m 0644 "$STAGING_DIR"/penumbra-settings.desktop "$STAGING_DIR"/penumbra-keyboard.desktop "$STAGING_DIR"/penumbra-calls.desktop "$STAGING_DIR"/penumbra-messaging.desktop "$STAGING_DIR"/penumbra-contacts.desktop "$STAGING_DIR"/penumbra-clock.desktop /usr/share/applications/
 install -d /usr/share/icons/hicolor/scalable/apps
 install -m 0644 "$STAGING_DIR"/penumbra-settings.svg "$STAGING_DIR"/penumbra-calls.svg "$STAGING_DIR"/penumbra-messaging.svg "$STAGING_DIR"/penumbra-contacts.svg "$STAGING_DIR"/penumbra-clock.svg /usr/share/icons/hicolor/scalable/apps/
@@ -388,14 +381,14 @@ if command -v apk >/dev/null 2>&1; then
 fi
 
 # 7. Session restart if requested
-if [[ "$RESTART_SESSION" == true ]]; then
-    if systemctl is-active greetd >/dev/null 2>&1; then
+if [ "$RESTART_SESSION" = true ]; then
+    if command -v systemctl >/dev/null 2>&1 && systemctl is-active greetd >/dev/null 2>&1; then
         echo "[DEVICE] Restarting greetd service..."
         systemctl restart greetd
-    elif systemctl is-active gdm >/dev/null 2>&1; then
+    elif command -v systemctl >/dev/null 2>&1 && systemctl is-active gdm >/dev/null 2>&1; then
         echo "[DEVICE] Restarting GDM service..."
         systemctl restart gdm
-    elif systemctl is-active tinydm >/dev/null 2>&1; then
+    elif command -v systemctl >/dev/null 2>&1 && systemctl is-active tinydm >/dev/null 2>&1; then
         echo "[DEVICE] Restarting tinydm service..."
         systemctl restart tinydm
     else
@@ -407,9 +400,9 @@ fi
 
 if $local_mode; then
     log_info "Running in local mode, executing installation directly..."
-    sudo env $remote_env bash -c "$sudo_script"
+    sudo env $remote_env sh -c "$sudo_script"
 else
-    "${ssh_cmd[@]}" -t "$remote" "sudo env $remote_env bash -s" <<< "$sudo_script"
+    "${ssh_cmd[@]}" -t "$remote" "sudo env $remote_env sh -s" <<< "$sudo_script"
 fi
 
 log_success "Installation complete!"
