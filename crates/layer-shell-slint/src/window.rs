@@ -45,6 +45,8 @@ pub struct LayerWindow {
     needs_redraw: Cell<bool>,
     /// Flag indicating a Wayland frame callback (`wl_surface.frame()`) is in flight.
     frame_callback_pending: Cell<bool>,
+    /// Coalesces redraws without running a renderer while the surface is hidden.
+    render_suspended: Cell<bool>,
     /// Wayland queue handle for scheduling frame callbacks.
     qh: QueueHandle<AppState>,
     /// Ping signal to wake up the Calloop event loop when redraws are requested asynchronously.
@@ -136,6 +138,7 @@ impl LayerWindow {
                 configured: Cell::new(false),
                 needs_redraw: Cell::new(true),
                 frame_callback_pending: Cell::new(false),
+                render_suspended: Cell::new(false),
                 qh,
                 ping,
                 input_processor: std::cell::RefCell::new(crate::input::InputProcessor::new()),
@@ -243,14 +246,25 @@ impl LayerWindow {
     /// Invoked when the compositor completes a frame callback.
     pub fn on_frame_rendered(&self) {
         self.frame_callback_pending.set(false);
-        if self.needs_redraw.get() {
+        if self.needs_redraw.get() && !self.render_suspended.get() {
+            self.ping.ping();
+        }
+    }
+
+    /// Suspends rendering while retaining the Wayland surface and pending frame callbacks.
+    pub fn set_render_suspended(&self, suspended: bool) {
+        if self.render_suspended.replace(suspended) != suspended && !suspended {
+            self.needs_redraw.set(true);
             self.ping.ping();
         }
     }
 
     /// Checks if a frame can currently be submitted to the compositor.
     pub fn can_render(&self) -> bool {
-        self.configured.get() && self.needs_redraw.get() && !self.frame_callback_pending.get()
+        self.configured.get()
+            && self.needs_redraw.get()
+            && !self.frame_callback_pending.get()
+            && !self.render_suspended.get()
     }
 
     /// Executes the Slint software render pass and commits the resulting buffer to Wayland.
@@ -418,7 +432,9 @@ impl WindowAdapter for LayerWindow {
 
     fn request_redraw(&self) {
         self.needs_redraw.set(true);
-        self.ping.ping();
+        if !self.render_suspended.get() {
+            self.ping.ping();
+        }
     }
 
     fn set_visible(&self, _visible: bool) -> Result<(), slint::PlatformError> {

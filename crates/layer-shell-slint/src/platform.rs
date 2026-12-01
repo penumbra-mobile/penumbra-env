@@ -91,6 +91,22 @@ thread_local! {
 ///
 /// When `is_expanded_or_dragging` is true, touch coverage expands fullscreen (`screen_width x screen_height`).
 /// When false, touch coverage collapses to the top-edge trigger strip (`screen_width x top_bar_height`).
+pub fn set_render_suspended(namespace: &str, suspended: bool) -> bool {
+    ACTIVE_WINDOWS.with(|wins| {
+        let mut wins_mut = wins.borrow_mut();
+        wins_mut.retain(|window| window.strong_count() > 0);
+        for weak in wins_mut.iter() {
+            if let Some(window) = weak.upgrade() {
+                if window.namespace() == namespace {
+                    window.set_render_suspended(suspended);
+                    return true;
+                }
+            }
+        }
+        false
+    })
+}
+
 pub fn sync_input_region(
     namespace: &str,
     screen_width: i32,

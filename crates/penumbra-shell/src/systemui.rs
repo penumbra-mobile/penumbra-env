@@ -17,7 +17,7 @@ use chrono::Local;
 use slint::{ComponentHandle, Global, Model, ModelRc, Timer, TimerMode, VecModel};
 use tracing::{info, warn};
 
-use layer_shell_slint::{Anchor, KeyboardInteractivity, Layer, LayerConfig};
+use layer_shell_slint::{Anchor, KeyboardInteractivity, Layer, LayerConfig, RendererType};
 use penumbra_gestures::Spring;
 use penumbra_services::{
     apply_backlight_ratio, apply_volume_ratio, read_backlight_ratio, read_volume_ratio,
@@ -64,6 +64,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     let lh = logical_h as i32;
 
     let rt = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(4)
         .enable_all()
         .build()?;
 
@@ -82,7 +83,8 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         .with_anchor(Anchor::Top | Anchor::Left | Anchor::Right)
         .with_size(0, top_bar_h)
         .with_exclusive_zone(top_bar_h as i32)
-        .with_keyboard_interactivity(KeyboardInteractivity::None);
+        .with_keyboard_interactivity(KeyboardInteractivity::None)
+        .with_renderer(RendererType::Software);
 
     let qs_config_layer = LayerConfig::default()
         .with_namespace("penumbra-quick-settings")
@@ -98,7 +100,8 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         .with_anchor(Anchor::Bottom | Anchor::Left | Anchor::Right)
         .with_size(logical_w, 32)
         .with_exclusive_zone(32)
-        .with_keyboard_interactivity(KeyboardInteractivity::None);
+        .with_keyboard_interactivity(KeyboardInteractivity::None)
+        .with_renderer(RendererType::Software);
 
     let lock_config_layer = LayerConfig::default()
         .with_namespace("penumbra-lockscreen")
@@ -159,6 +162,8 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         0,
         false,
     );
+    layer_shell_slint::set_render_suspended("penumbra-quick-settings", true);
+    layer_shell_slint::set_render_suspended("penumbra-lockscreen", true);
 
     info!("Instantiated TopBar, QuickSettings, NavBar, and Lockscreen layer-shell surfaces");
 
@@ -265,6 +270,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         let top_bar_weak = top_bar_weak.clone();
 
         move |target: f64, initial_vel: f64| {
+            layer_shell_slint::set_render_suspended("penumbra-quick-settings", false);
             is_animating.set(true);
             if target > -900.0 {
                 // Expanding or opened: capture fullscreen touch events
@@ -330,6 +336,9 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
                         // When settled retracted, collapse input region to 0 so top bar receives gestures
                         if target <= -900.0 {
                             layer_shell_slint::sync_input_region("penumbra-quick-settings", lw, lh, 0, false);
+                            slint::Timer::single_shot(Duration::from_millis(100), || {
+                                layer_shell_slint::set_render_suspended("penumbra-quick-settings", true);
+                            });
                         }
                     } else {
                         state.drawer_open = sp.target > -900.0 || progress > 0.001;
@@ -361,8 +370,8 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         let last_top_pull_time = Rc::clone(&last_top_pull_time);
 
         top_bar.on_top_bar_pulled_down(move |dy, is_qs| {
-            // Stop any running settle animation on QuickSettings
             spring_timer.borrow().stop();
+            layer_shell_slint::set_render_suspended("penumbra-quick-settings", false);
 
             // Expand input region fullscreen to capture drag gesture
             layer_shell_slint::sync_input_region("penumbra-quick-settings", lw, lh, 42, true);
@@ -457,6 +466,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
 
         qs.on_drag_delta(move |dy| {
             spring_timer.borrow().stop();
+            layer_shell_slint::set_render_suspended("penumbra-quick-settings", false);
             layer_shell_slint::sync_input_region("penumbra-quick-settings", lw, lh, 42, true);
             if let Some(ui) = qs_weak.upgrade() {
                 let cur_offset = ui.get_slide_offset_y() as f64;
@@ -751,7 +761,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         let notifs = Rc::clone(&notifs_model);
         let store = Rc::clone(&notifs_store);
         let tb = top_bar_weak.clone();
-        _notif_timer.start(TimerMode::Repeated, Duration::from_millis(50), move || {
+        _notif_timer.start(TimerMode::Repeated, Duration::from_millis(100), move || {
             let mut changed = false;
             while let Ok(item) = notif_sync_rx.try_recv() {
                 let data = NotificationData {
@@ -1101,6 +1111,9 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
                 0,
                 false,
             );
+            slint::Timer::single_shot(Duration::from_millis(250), || {
+                layer_shell_slint::set_render_suspended("penumbra-lockscreen", true);
+            });
             let mut s = ShellState::load();
             s.is_locked = false;
             let _ = s.save();
@@ -1122,6 +1135,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
                 return;
             }
             info!("Mobile lockscreen: activated (mode={:?}).", sec_cfg.lock_type);
+            layer_shell_slint::set_render_suspended("penumbra-lockscreen", false);
             locked_ref.set(true);
             if let Ok(mut b) = pin_buf.try_borrow_mut() {
                 b.clear();
@@ -1684,7 +1698,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         let do_unlock_ipc = Rc::clone(&do_unlock);
         let last_known_locked_ipc = Rc::clone(&last_known_locked);
 
-        ipc_timer.start(TimerMode::Repeated, Duration::from_millis(16), move || {
+        ipc_timer.start(TimerMode::Repeated, Duration::from_millis(80), move || {
             // Check for lock / unlock external commands
             if std::path::Path::new("/tmp/penumbra-lock.cmd").exists() {
                 if let Ok(cmd) = std::fs::read_to_string("/tmp/penumbra-lock.cmd") {
@@ -1753,6 +1767,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             }
 
             if state.drawer_dragging {
+                layer_shell_slint::set_render_suspended("penumbra-quick-settings", false);
                 *was_dragging = true;
                 spring_timer_ipc.borrow().stop();
                 let disp = state.drawer_pull_dy;
@@ -1812,6 +1827,13 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             let mut last_power = last_known_power_dialog.borrow_mut();
             if state.power_dialog_open != *last_power {
                 *last_power = state.power_dialog_open;
+                if state.power_dialog_open {
+                    layer_shell_slint::set_render_suspended("penumbra-quick-settings", false);
+                } else if !state.drawer_open && !state.drawer_dragging {
+                    slint::Timer::single_shot(Duration::from_millis(100), || {
+                        layer_shell_slint::set_render_suspended("penumbra-quick-settings", true);
+                    });
+                }
                 if let Some(ui) = q.upgrade() {
                     ui.set_show_power_dialog(state.power_dialog_open);
                 }
@@ -1847,6 +1869,9 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             {
                 *last_vol_modal = state.volume_modal_open;
                 *last_vol = state.volume_level;
+                if state.volume_modal_open {
+                    layer_shell_slint::set_render_suspended("penumbra-quick-settings", false);
+                }
                 if let Some(ui) = q.upgrade() {
                     ui.set_show_volume_modal(state.volume_modal_open);
                     ui.set_volume(state.volume_level);
@@ -1863,6 +1888,11 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
                             let mut s = ShellState::load();
                             s.volume_modal_open = false;
                             let _ = s.save();
+                            if !s.drawer_open && !s.drawer_dragging {
+                                slint::Timer::single_shot(Duration::from_millis(100), || {
+                                    layer_shell_slint::set_render_suspended("penumbra-quick-settings", true);
+                                });
+                            }
                         },
                     );
                 }
