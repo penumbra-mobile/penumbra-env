@@ -64,6 +64,16 @@ struct MatrixRoomMeta {
     last_ts: u64,
     last_preview: String,
     unread_count: usize,
+    #[serde(default)]
+    alias: String,
+    #[serde(default)]
+    self_id: String,
+    #[serde(default)]
+    heroes: Vec<String>,
+    #[serde(default)]
+    members: HashMap<String, String>,
+    #[serde(default)]
+    pinned: Vec<String>,
 }
 
 impl Default for MatrixRoomMeta {
@@ -84,8 +94,165 @@ impl Default for MatrixRoomMeta {
             last_ts: 0,
             last_preview: String::new(),
             unread_count: 0,
+            alias: String::new(),
+            self_id: String::new(),
+            heroes: Vec::new(),
+            members: HashMap::new(),
+            pinned: Vec::new(),
         }
     }
+}
+
+fn localpart(user_id: &str) -> &str {
+    user_id.trim_start_matches('@').split(':').next().unwrap_or(user_id)
+}
+
+/// Matrix spec room naming: name, canonical alias, then member names.
+fn room_display_name(m: &MatrixRoomMeta) -> Option<String> {
+    if !m.name.is_empty() {
+        return Some(m.name.clone());
+    }
+    if !m.alias.is_empty() {
+        return Some(m.alias.clone());
+    }
+    let label = |uid: &str| -> String {
+        match m.members.get(uid) {
+            Some(n) if !n.is_empty() => n.clone(),
+            _ => localpart(uid).to_string(),
+        }
+    };
+    let mut others: Vec<String> = if m.heroes.is_empty() {
+        let mut ids: Vec<&String> = m.members.keys().filter(|u| **u != m.self_id).collect();
+        ids.sort();
+        ids.into_iter().map(|u| label(u)).collect()
+    } else {
+        m.heroes.iter().map(|u| label(u)).collect()
+    };
+    if others.is_empty() {
+        return if m.members.is_empty() { None } else { Some("Empty room".to_string()) };
+    }
+    let total_others = m.members.keys().filter(|u| **u != m.self_id).count().max(others.len());
+    others.truncate(3);
+    Some(match (others.len(), total_others) {
+        (1, _) => others[0].clone(),
+        (2, _) => format!("{} and {}", others[0], others[1]),
+        (_, t) if t > 3 => format!("{}, and {} others", others.join(", "), t - 3),
+        _ => format!("{}, and {}", others[..others.len() - 1].join(", "), others[others.len() - 1]),
+    })
+}
+
+fn is_poll_start_type(t: &str) -> bool {
+    t == "m.poll.start" || t == "org.matrix.msc3381.poll.start"
+}
+
+fn is_poll_response_type(t: &str) -> bool {
+    t == "m.poll.response" || t == "org.matrix.msc3381.poll.response"
+}
+
+fn is_poll_end_type(t: &str) -> bool {
+    t == "m.poll.end" || t == "org.matrix.msc3381.poll.end"
+}
+
+fn poll_text(v: &Value) -> Option<String> {
+    ["m.text", "org.matrix.msc1767.text", "body"]
+        .iter()
+        .find_map(|k| v.get(*k).and_then(|s| s.as_str()))
+        .map(String::from)
+}
+
+/// Builds the stored poll state (MSC3381 stable and unstable shapes) from a poll start event.
+fn parse_poll_start(content: &Value, creator: &str, me: &str) -> String {
+    let Some(poll) = content
+        .get("m.poll")
+        .or_else(|| content.get("org.matrix.msc3381.poll.start"))
+    else {
+        return String::new();
+    };
+    let question = poll.get("question").and_then(poll_text).unwrap_or_default();
+    let answers: Vec<Value> = poll
+        .get("answers")
+        .and_then(|a| a.as_array())
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|a| {
+                    let id = a.get("m.id").or_else(|| a.get("id"))?.as_str()?;
+                    Some(json!({ "id": id, "t": poll_text(a).unwrap_or_default() }))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    if question.is_empty() || answers.is_empty() {
+        return String::new();
+    }
+    let max = poll.get("max_selections").and_then(|m| m.as_u64()).unwrap_or(1).max(1);
+    json!({
+        "q": question, "answers": answers, "votes": {}, "ended": false,
+        "creator": creator, "me": me, "max": max
+    })
+    .to_string()
+}
+
+fn poll_apply_response(msg: &mut UnifiedMessage, sender: &str, ts: u64, answers: &[String]) -> bool {
+    let Ok(mut p) = serde_json::from_str::<Value>(&msg.poll_json) else {
+        return false;
+    };
+    if p["ended"].as_bool() == Some(true) {
+        return false;
+    }
+    if let Some(prev) = p.pointer(&format!("/votes/{}/ts", sender.replace('~', "~0").replace('/', "~1"))).and_then(|t| t.as_u64()) {
+        if prev > ts {
+            return false;
+        }
+    }
+    let valid: Vec<&str> = p["answers"]
+        .as_array()
+        .map(|a| a.iter().filter_map(|x| x["id"].as_str()).collect())
+        .unwrap_or_default();
+    let max = p["max"].as_u64().unwrap_or(1) as usize;
+    let kept: Vec<&String> = answers.iter().filter(|a| valid.contains(&a.as_str())).take(max).collect();
+    p["votes"][sender] = json!({ "ts": ts, "a": kept });
+    msg.poll_json = p.to_string();
+    true
+}
+
+fn poll_apply_end(msg: &mut UnifiedMessage, sender: &str) -> bool {
+    let Ok(mut p) = serde_json::from_str::<Value>(&msg.poll_json) else {
+        return false;
+    };
+    if p["creator"].as_str() != Some(sender) || p["ended"].as_bool() == Some(true) {
+        return false;
+    }
+    p["ended"] = json!(true);
+    msg.poll_json = p.to_string();
+    true
+}
+
+/// Option rows for the UI: (id, label, votes, fraction, chosen by me, ended).
+pub fn poll_options(poll_json: &str) -> Vec<(String, String, i32, f32, bool, bool)> {
+    let Ok(p) = serde_json::from_str::<Value>(poll_json) else {
+        return Vec::new();
+    };
+    let me = p["me"].as_str().unwrap_or("");
+    let ended = p["ended"].as_bool().unwrap_or(false);
+    let votes = p["votes"].as_object();
+    let voters = votes.map(|v| v.len()).unwrap_or(0).max(1) as f32;
+    p["answers"]
+        .as_array()
+        .map(|answers| {
+            answers
+                .iter()
+                .map(|a| {
+                    let id = a["id"].as_str().unwrap_or("").to_string();
+                    let chose = |v: &Value| {
+                        v["a"].as_array().is_some_and(|l| l.iter().any(|x| x.as_str() == Some(&id)))
+                    };
+                    let count = votes.map(|vs| vs.values().filter(|v| chose(v)).count()).unwrap_or(0);
+                    let mine = votes.and_then(|vs| vs.get(me)).is_some_and(chose);
+                    (id.clone(), a["t"].as_str().unwrap_or("").to_string(), count as i32, count as f32 / voters, mine, ended)
+                })
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 fn default_true_meta() -> bool {
@@ -278,7 +445,9 @@ fn event_to_unified(
 ) -> Option<UnifiedMessage> {
     let ev_id = ev["event_id"].as_str().unwrap_or("");
     let ev_type = ev["type"].as_str().unwrap_or("");
-    if ev_id.is_empty() || (ev_type != "m.room.message" && ev_type != "m.room.encrypted") {
+    if ev_id.is_empty()
+        || (ev_type != "m.room.message" && ev_type != "m.room.encrypted" && !is_poll_start_type(ev_type))
+    {
         return None;
     }
     let thread_id = make_thread_id(ProtocolKind::Matrix, &sess.account_id, room_id);
@@ -329,11 +498,27 @@ fn event_to_unified(
         )
     };
 
-    let _ = effective_type;
-    let text = effective_content["body"]
-        .as_str()
-        .unwrap_or("")
-        .to_string();
+    let poll_json = if is_poll_start_type(&effective_type) {
+        parse_poll_start(&effective_content, &sender, &sess.user_id)
+    } else {
+        String::new()
+    };
+    let text = if let Ok(p) = serde_json::from_str::<Value>(&poll_json) {
+        p["q"].as_str().unwrap_or("").to_string()
+    } else {
+        effective_content["body"].as_str().unwrap_or("").to_string()
+    };
+    let thread_root_id = if effective_content.pointer("/m.relates_to/rel_type").and_then(|s| s.as_str())
+        == Some("m.thread")
+    {
+        effective_content
+            .pointer("/m.relates_to/event_id")
+            .and_then(|s| s.as_str())
+            .unwrap_or("")
+            .to_string()
+    } else {
+        String::new()
+    };
 
     let msgtype = effective_content["msgtype"].as_str().unwrap_or("");
     let is_media = matches!(msgtype, "m.file" | "m.image" | "m.audio" | "m.video");
@@ -396,6 +581,8 @@ fn event_to_unified(
         delivery_status: DeliveryStatus::Sent,
         error_detail: String::new(),
         raw_encrypted_json,
+        thread_root_id,
+        poll_json,
     })
 }
 
@@ -471,7 +658,29 @@ fn ingest_events(
 ) -> usize {
     let thread_id = make_thread_id(ProtocolKind::Matrix, &sess.account_id, room_id);
     let mut added = 0;
+    let mut seen: std::collections::HashSet<String> = msgs.iter().map(|m| m.id.clone()).collect();
     for ev in events {
+        // Reactions and edits in encrypted rooms arrive wrapped; unwrap them so they apply to their target.
+        let unwrapped;
+        let ev = if ev["type"].as_str() == Some("m.room.encrypted") {
+            match matrix_crypto::decrypt_room_event(&sess.account_id, room_id, &ev["content"]) {
+                Some(dec)
+                    if dec["type"].as_str() == Some("m.reaction")
+                        || dec["type"].as_str().is_some_and(|t| is_poll_response_type(t) || is_poll_end_type(t))
+                        || dec.pointer("/content/m.relates_to/rel_type").and_then(|s| s.as_str())
+                            == Some("m.replace") =>
+                {
+                    let mut e = ev.clone();
+                    e["type"] = dec["type"].clone();
+                    e["content"] = dec["content"].clone();
+                    unwrapped = e;
+                    &unwrapped
+                }
+                _ => ev,
+            }
+        } else {
+            ev
+        };
         let ev_type = ev["type"].as_str().unwrap_or("");
         let ev_id = ev["event_id"].as_str().unwrap_or("");
         if ev_id.is_empty() {
@@ -505,6 +714,30 @@ fn ingest_events(
             continue;
         }
 
+        if is_poll_response_type(ev_type) || is_poll_end_type(ev_type) {
+            let Some(target_id) = ev.pointer("/content/m.relates_to/event_id").and_then(|s| s.as_str()) else {
+                continue;
+            };
+            let ts = ev["origin_server_ts"].as_u64().map(|ms| ms / 1000).unwrap_or_else(now_epoch_secs);
+            if let Some(target) = msgs.iter_mut().find(|m| m.id == target_id && !m.poll_json.is_empty()) {
+                let applied = if is_poll_end_type(ev_type) {
+                    poll_apply_end(target, &sender)
+                } else {
+                    let answers: Vec<String> = ev
+                        .pointer("/content/m.selections")
+                        .or_else(|| ev.pointer("/content/org.matrix.msc3381.poll.response/answers"))
+                        .and_then(|a| a.as_array())
+                        .map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect())
+                        .unwrap_or_default();
+                    poll_apply_response(target, &sender, ts, &answers)
+                };
+                if applied {
+                    *changed = true;
+                }
+            }
+            continue;
+        }
+
         if let Some(rel) = ev.pointer("/content/m.relates_to") {
             if rel["rel_type"].as_str() == Some("m.replace") {
                 if let Some(target_id) = rel["event_id"].as_str() {
@@ -522,7 +755,7 @@ fn ingest_events(
             }
         }
 
-        if msgs.iter().any(|m| m.id == ev_id) {
+        if !seen.insert(ev_id.to_string()) {
             continue;
         }
 
@@ -561,18 +794,19 @@ fn apply_state_events(meta: &mut MatrixRoomMeta, state_events: &[Value], my_user
         }
         match ev["type"].as_str().unwrap_or("") {
             "m.room.name" => {
-                if let Some(n) = ev.pointer("/content/name").and_then(|s| s.as_str()) {
-                    if !n.trim().is_empty() {
-                        meta.name = n.trim().to_string();
-                    }
-                }
+                meta.name = ev
+                    .pointer("/content/name")
+                    .and_then(|s| s.as_str())
+                    .unwrap_or("")
+                    .trim()
+                    .to_string();
             }
             "m.room.canonical_alias" => {
-                if meta.name.is_empty() {
-                    if let Some(a) = ev.pointer("/content/alias").and_then(|s| s.as_str()) {
-                        meta.name = a.to_string();
-                    }
-                }
+                meta.alias = ev
+                    .pointer("/content/alias")
+                    .and_then(|s| s.as_str())
+                    .unwrap_or("")
+                    .to_string();
             }
             "m.room.topic" => {
                 if let Some(t) = ev.pointer("/content/topic").and_then(|s| s.as_str()) {
@@ -581,6 +815,13 @@ fn apply_state_events(meta: &mut MatrixRoomMeta, state_events: &[Value], my_user
             }
             "m.room.encryption" => {
                 meta.encrypted = true;
+            }
+            "m.room.pinned_events" => {
+                meta.pinned = ev
+                    .pointer("/content/pinned")
+                    .and_then(|p| p.as_array())
+                    .map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect())
+                    .unwrap_or_default();
             }
             "m.room.avatar" => {
                 if let Some(avatar) = ev.pointer("/content/url").and_then(|v| v.as_str()) {
@@ -609,6 +850,13 @@ fn apply_state_events(meta: &mut MatrixRoomMeta, state_events: &[Value], my_user
                         .unwrap_or("")
                         .trim()
                         .to_string();
+                    meta.self_id = my_user_id.to_string();
+                    let mship = ev.pointer("/content/membership").and_then(|s| s.as_str()).unwrap_or("");
+                    if mship == "join" || mship == "invite" {
+                        meta.members.insert(uid.to_string(), dname.clone());
+                    } else {
+                        meta.members.remove(uid);
+                    }
                     let avatar = ev
                         .pointer("/content/avatar_url")
                         .and_then(|v| v.as_str())
@@ -689,6 +937,7 @@ fn try_sliding_sync(agent: &ureq::Agent, sess: &mut MatrixSession) -> Result<Opt
                     ["m.room.avatar", ""],
                     ["m.room.encryption", ""],
                     ["m.room.power_levels", ""],
+                    ["m.room.pinned_events", ""],
                     ["m.room.member", "$LAZY"]
                 ],
                 "timeline_limit": 20
@@ -851,6 +1100,9 @@ fn sync_remote_timeline(sess: &mut MatrixSession) -> Result<(), String> {
                     metas.last_mut().expect("pushed")
                 };
                 meta.is_invite = false;
+                if let Some(heroes) = room_obj.pointer("/summary/m.heroes").and_then(|h| h.as_array()) {
+                    meta.heroes = heroes.iter().filter_map(|h| h.as_str().map(String::from)).collect();
+                }
                 if let Some(state) = room_obj.pointer("/state/events").and_then(|s| s.as_array()) {
                     apply_state_events(meta, state, &sess.user_id);
                 }
@@ -1226,6 +1478,94 @@ pub fn load_older_messages(thread_id: &str) -> Result<usize, String> {
     Ok(added)
 }
 
+pub fn pinned_events(thread_id: &str) -> Vec<String> {
+    load_json_vec::<MatrixRoomMeta>(&rooms_meta_path())
+        .into_iter()
+        .find(|m| m.thread_id == thread_id)
+        .map(|m| m.pinned)
+        .unwrap_or_default()
+}
+
+pub fn toggle_pin(thread_id: &str, msg_id: &str) -> Result<(), String> {
+    let (_, acc_id, room_id) = parse_thread_id(thread_id).ok_or("Invalid thread")?;
+    let acc = find_account(&acc_id).ok_or("Account not found")?;
+    let sess = ensure_session(&acc)?;
+    let mut metas: Vec<MatrixRoomMeta> = load_json_vec(&rooms_meta_path());
+    let meta = metas
+        .iter_mut()
+        .find(|m| m.thread_id == thread_id)
+        .ok_or("Room not found")?;
+    let mut pinned = meta.pinned.clone();
+    if let Some(pos) = pinned.iter().position(|p| p == msg_id) {
+        pinned.remove(pos);
+    } else {
+        pinned.push(msg_id.to_string());
+    }
+    let url = format!(
+        "{}/_matrix/client/v3/rooms/{}/state/m.room.pinned_events/",
+        sess.homeserver,
+        encode_path_component(&room_id)
+    );
+    http_agent()
+        .put(&url)
+        .header("Authorization", &format!("Bearer {}", sess.access_token))
+        .send_json(&json!({ "pinned": pinned }))
+        .map_err(|e| format!("Pin failed (needs permission): {e}"))?;
+    meta.pinned = pinned;
+    save_json_vec(&rooms_meta_path(), &metas);
+    Ok(())
+}
+
+pub fn vote_poll(thread_id: &str, msg_id: &str, option_id: &str) -> Result<(), String> {
+    let (_, acc_id, room_id) = parse_thread_id(thread_id).ok_or("Invalid thread")?;
+    let acc = find_account(&acc_id).ok_or("Account not found")?;
+    let sess = ensure_session(&acc)?;
+    let encrypted = load_json_vec::<MatrixRoomMeta>(&rooms_meta_path())
+        .iter()
+        .any(|m| m.thread_id == thread_id && m.encrypted);
+    let content = json!({
+        "m.relates_to": { "rel_type": "m.reference", "event_id": msg_id },
+        "m.selections": [option_id],
+        "org.matrix.msc3381.poll.response": { "answers": [option_id] }
+    });
+    let agent = http_agent();
+    let (ev_type, payload) = if encrypted {
+        let enc = matrix_crypto::encrypt_room_event(
+            &agent,
+            &sess.homeserver,
+            &sess.account_id,
+            &sess.user_id,
+            &sess.device_id,
+            &sess.access_token,
+            &room_id,
+            "m.poll.response",
+            &content,
+        )?;
+        ("m.room.encrypted", enc)
+    } else {
+        ("m.poll.response", content)
+    };
+    let url = format!(
+        "{}/_matrix/client/v3/rooms/{}/send/{}/{}",
+        sess.homeserver,
+        encode_path_component(&room_id),
+        ev_type,
+        Uuid::new_v4()
+    );
+    agent
+        .put(&url)
+        .header("Authorization", &format!("Bearer {}", sess.access_token))
+        .send_json(&payload)
+        .map_err(|e| format!("Vote failed: {e}"))?;
+    let mut msgs = matrix_store().load();
+    if let Some(target) = msgs.iter_mut().find(|m| m.id == msg_id) {
+        if poll_apply_response(target, &sess.user_id, now_epoch_secs(), &[option_id.to_string()]) {
+            matrix_store().save(&msgs);
+        }
+    }
+    Ok(())
+}
+
 pub fn send_typing(thread_id: &str, typing: bool) {
     let Some((_, acc_id, room_id)) = parse_thread_id(thread_id) else {
         return;
@@ -1590,9 +1930,9 @@ impl ProtocolBackend for MatrixBackend {
 
         for t in &mut threads {
             if let Some(m) = metas.iter().find(|m| m.thread_id == t.id) {
-                if !m.name.is_empty() {
-                    t.display_name = m.name.clone();
-                    t.initials = compute_initials(&m.name);
+                if let Some(name) = room_display_name(m) {
+                    t.initials = compute_initials(&name);
+                    t.display_name = name;
                 }
                 t.topic = m.topic.clone();
                 t.is_group = !m.is_direct;
@@ -1608,11 +1948,7 @@ impl ProtocolBackend for MatrixBackend {
         // Include invited or newly created rooms that have no timeline messages yet
         for m in metas {
             if !threads.iter().any(|t| t.id == m.thread_id) {
-                let name = if m.name.is_empty() {
-                    m.room_id.clone()
-                } else {
-                    m.name.clone()
-                };
+                let name = room_display_name(&m).unwrap_or_else(|| m.room_id.clone());
                 threads.push(UnifiedThread {
                     id: m.thread_id.clone(),
                     protocol: ProtocolKind::Matrix,
@@ -1840,6 +2176,7 @@ impl ProtocolBackend for MatrixBackend {
                 &sess.device_id,
                 &sess.access_token,
                 room_id,
+                "m.room.message",
                 &content,
             )?;
             ("m.room.encrypted", enc)
@@ -2334,4 +2671,45 @@ fn markdown_to_matrix_html(body: &str) -> Option<String> {
         out.push_str("</p></blockquote>");
     }
     has_md.then_some(out)
+}
+
+#[cfg(test)]
+mod poll_tests {
+    use super::*;
+
+    fn poll_msg() -> UnifiedMessage {
+        let content = json!({ "m.poll": {
+            "question": { "m.text": "Lunch?" },
+            "max_selections": 1,
+            "answers": [{ "m.id": "a", "m.text": "Pizza" }, { "m.id": "b", "m.text": "Sushi" }]
+        }});
+        let mut m = serde_json::from_value::<UnifiedMessage>(json!({
+            "id": "$p", "thread_id": "t", "protocol": "matrix", "account_id": "a",
+            "peer_id": "r", "text": "Lunch?", "outgoing": false, "timestamp_secs": 1
+        }))
+        .expect("message");
+        m.poll_json = parse_poll_start(&content, "@alice:x", "@me:x");
+        m
+    }
+
+    #[test]
+    fn votes_tally_and_latest_wins() {
+        let mut m = poll_msg();
+        assert!(poll_apply_response(&mut m, "@me:x", 10, &["a".into()]));
+        assert!(poll_apply_response(&mut m, "@bob:x", 11, &["b".into()]));
+        assert!(poll_apply_response(&mut m, "@me:x", 12, &["b".into()]));
+        assert!(!poll_apply_response(&mut m, "@me:x", 5, &["a".into()]));
+        let opts = poll_options(&m.poll_json);
+        assert_eq!(opts[0].2, 0);
+        assert_eq!(opts[1].2, 2);
+        assert!(opts[1].4);
+    }
+
+    #[test]
+    fn only_creator_can_end() {
+        let mut m = poll_msg();
+        assert!(!poll_apply_end(&mut m, "@bob:x"));
+        assert!(poll_apply_end(&mut m, "@alice:x"));
+        assert!(!poll_apply_response(&mut m, "@bob:x", 20, &["a".into()]));
+    }
 }

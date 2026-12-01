@@ -255,6 +255,8 @@ impl XmppStream {
                                     delivery_status: DeliveryStatus::Sent,
                                     error_detail: String::new(),
                                     raw_encrypted_json: String::new(),
+                                    thread_root_id: String::new(),
+                                    poll_json: String::new(),
                                 });
                                 changed = true;
                             }

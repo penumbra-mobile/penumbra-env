@@ -232,6 +232,10 @@ pub struct UnifiedMessage {
     pub error_detail: String,
     #[serde(default)]
     pub raw_encrypted_json: String,
+    #[serde(default)]
+    pub thread_root_id: String,
+    #[serde(default)]
+    pub poll_json: String,
 }
 
 #[derive(Debug, Clone)]

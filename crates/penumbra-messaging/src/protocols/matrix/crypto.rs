@@ -75,6 +75,14 @@ fn take_account(state: &mut CryptoStateFile) -> Account {
 }
 
 fn save_state(account_id: &str, state: &CryptoStateFile) {
+    if let Ok(mut g) = pickle_cache().lock() {
+        g.remove(account_id);
+    }
+    // New keys may now decrypt events cached as undecryptable.
+    if let Ok(mut g) = megolm_cache().lock() {
+        let prefix = format!("{account_id}|");
+        g.retain(|k, v| !(v.is_none() && k.starts_with(&prefix)));
+    }
     let path = crypto_path(account_id);
     if let Some(parent) = path.parent() {
         let _ = fs::create_dir_all(parent);
@@ -374,6 +382,16 @@ fn megolm_cache() -> &'static std::sync::Mutex<HashMap<String, Option<InboundGro
     INBOUND_MEGOLM_CACHE.get_or_init(|| std::sync::Mutex::new(HashMap::new()))
 }
 
+// Parsed inbound pickles per account; dropped whenever the state file is rewritten.
+static INBOUND_PICKLE_CACHE: std::sync::OnceLock<
+    std::sync::Mutex<HashMap<String, HashMap<String, InboundGroupSessionPickle>>>,
+> = std::sync::OnceLock::new();
+
+fn pickle_cache(
+) -> &'static std::sync::Mutex<HashMap<String, HashMap<String, InboundGroupSessionPickle>>> {
+    INBOUND_PICKLE_CACHE.get_or_init(|| std::sync::Mutex::new(HashMap::new()))
+}
+
 fn evict_inbound_megolm_cache(account_id: &str, room_sid: &str) {
     let full_key = format!("{account_id}|{room_sid}");
     if let Ok(mut guard) = megolm_cache().lock() {
@@ -392,12 +410,12 @@ pub fn decrypt_room_event(account_id: &str, room_id: &str, content: &Value) -> O
     let full_key = format!("{account_id}|{room_id}|{sid}");
     let mut guard = megolm_cache().lock().unwrap_or_else(|e| e.into_inner());
     if !guard.contains_key(&full_key) {
-        let mut state = load_or_init(account_id);
         let key = format!("{room_id}|{sid}");
-        let session = state
-            .inbound_megolm
-            .remove(&key)
-            .map(InboundGroupSession::from_pickle);
+        let mut pickles = pickle_cache().lock().unwrap_or_else(|e| e.into_inner());
+        let map = pickles
+            .entry(account_id.to_string())
+            .or_insert_with(|| load_or_init(account_id).inbound_megolm);
+        let session = map.remove(&key).map(InboundGroupSession::from_pickle);
         guard.insert(full_key.clone(), session);
     }
     let igs = guard.get_mut(&full_key).and_then(|opt| opt.as_mut())?;
@@ -414,6 +432,7 @@ pub fn encrypt_room_event(
     device_id: &str,
     access_token: &str,
     room_id: &str,
+    event_type: &str,
     inner_content: &Value,
 ) -> Result<Value, String> {
     let mut state = load_or_init(account_id);
@@ -446,7 +465,7 @@ pub fn encrypt_room_event(
     }
 
     let payload = json!({
-        "type": "m.room.message",
+        "type": event_type,
         "content": inner_content,
         "room_id": room_id,
     });

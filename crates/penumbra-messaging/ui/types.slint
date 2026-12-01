@@ -40,6 +40,15 @@ export struct ThreadRow {
     can-load-older: bool,
 }
 
+export struct PollOption {
+    id: string,
+    label: string,
+    votes: int,
+    fraction: float,
+    mine: bool,
+    ended: bool,
+}
+
 export struct ChatBubble {
     id: string,
     sender-id: string,
@@ -69,6 +78,9 @@ export struct ChatBubble {
     seen-by-2: string,
     seen-by-3: string,
     seen-by-extra: int,
+    thread-replies: int,
+    pinned: bool,
+    poll-options: [PollOption],
 }
 
 export struct PublicRoomItem {

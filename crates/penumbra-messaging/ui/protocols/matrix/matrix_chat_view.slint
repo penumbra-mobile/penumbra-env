@@ -56,6 +56,8 @@ export component MatrixChatView inherits VerticalLayout {
     callback pick-attachment();
     callback send-message(string);
     callback open-message-actions(string, string, bool);
+    callback vote-poll(string, string, string);
+    in property <string> pinned-banner;
 
     padding-left: 16px;
     padding-right: 16px;
@@ -75,6 +77,8 @@ export component MatrixChatView inherits VerticalLayout {
             background: root.surface-high;
             border-width: 1px;
             border-color: #ffffff14;
+            accessible-role: button;
+            accessible-label: @tr("Back to chats");
             MsgIcon {
                 name: "back";
                 icon-size: 18px;
@@ -129,10 +133,10 @@ export component MatrixChatView inherits VerticalLayout {
                         color: root.on-surface;
                         overflow: elide;
                     }
-                    if root.active-typing-label != "" || root.active-topic != "" || !root.active-is-group: Text {
-                        text: root.active-typing-label != "" ? root.active-typing-label : (root.active-topic != "" ? root.active-topic : @tr("Direct Message"));
+                    if root.active-topic != "" || !root.active-is-group: Text {
+                        text: root.active-topic != "" ? root.active-topic : @tr("Direct Message");
                         font-size: 11px;
-                        color: root.active-typing-label != "" ? root.primary : root.on-surface-variant;
+                        color: root.on-surface-variant;
                         overflow: elide;
                     }
                 }
@@ -150,6 +154,8 @@ export component MatrixChatView inherits VerticalLayout {
             height: 44px;
             border-radius: 22px;
             background: #2e7d32;
+            accessible-role: button;
+            accessible-label: @tr("Voice call");
             MsgIcon {
                 name: "phone";
                 icon-size: 18px;
@@ -168,6 +174,8 @@ export component MatrixChatView inherits VerticalLayout {
             height: 44px;
             border-radius: 22px;
             background: root.surface-high;
+            accessible-role: button;
+            accessible-label: @tr("Video call");
             MsgIcon {
                 name: "video";
                 icon-size: 18px;
@@ -185,17 +193,25 @@ export component MatrixChatView inherits VerticalLayout {
             width: 44px;
             height: 44px;
             border-radius: 22px;
-            background: root.surface-high;
+            background: root.show-chat-search ? root.primary-container : root.surface-high;
+            accessible-role: button;
+            accessible-label: @tr("Search in room");
             MsgIcon {
-                name: "accounts";
+                name: "search";
                 icon-size: 18px;
-                icon-color: root.on-surface;
+                icon-color: root.show-chat-search ? root.on-primary-container : root.on-surface;
                 x: (parent.width - self.width) / 2;
                 y: (parent.height - self.height) / 2;
             }
             TouchArea {
                 mouse-cursor: pointer;
-                clicked => { root.open-room-info(); }
+                clicked => {
+                    root.show-chat-search = !root.show-chat-search;
+                    if (!root.show-chat-search && root.chat-search != "") {
+                        root.chat-search = "";
+                        root.filter-changed();
+                    }
+                }
             }
         }
     }
@@ -266,6 +282,28 @@ export component MatrixChatView inherits VerticalLayout {
                     vertical-alignment: center;
                 }
                 TouchArea { mouse-cursor: pointer; clicked => { root.accept-invite(root.active-thread-id); } }
+            }
+        }
+    }
+
+    if root.pinned-banner != "": Rectangle {
+        height: 40px;
+        border-radius: 12px;
+        background: root.surface-low;
+        border-width: 1px;
+        border-color: #ffffff14;
+        HorizontalLayout {
+            padding-left: 12px;
+            padding-right: 12px;
+            spacing: 8px;
+            Rectangle { width: 3px; height: 22px; y: (parent.height - self.height) / 2; border-radius: 1.5px; background: root.primary; }
+            Text {
+                horizontal-stretch: 1;
+                text: root.pinned-banner;
+                font-size: 12px;
+                color: root.on-surface;
+                overflow: elide;
+                vertical-alignment: center;
             }
         }
     }
@@ -516,17 +554,78 @@ export component MatrixChatView inherits VerticalLayout {
                                             }
                                         }
                                     }
+                                    if m.poll-options.length > 0: Text {
+                                        text: @tr("Poll");
+                                        font-size: 11px;
+                                        font-weight: 700;
+                                        color: m.outgoing ? root.on-primary-container.with-alpha(0.8) : root.primary;
+                                    }
                                     if !m.is-code && m.text != "": Text {
                                         text: m.text;
                                         font-size: 15px;
                                         color: m.outgoing ? root.on-primary-container : root.on-surface;
                                         wrap: word-wrap;
                                     }
+                                    for opt in m.poll-options: Rectangle {
+                                        height: 36px;
+                                        border-radius: 10px;
+                                        clip: true;
+                                        background: #00000030;
+                                        border-width: opt.mine ? 1px : 0px;
+                                        border-color: root.primary;
+                                        Rectangle {
+                                            x: 0px;
+                                            width: parent.width * opt.fraction;
+                                            background: root.primary.with-alpha(0.28);
+                                        }
+                                        HorizontalLayout {
+                                            padding-left: 10px;
+                                            padding-right: 10px;
+                                            spacing: 8px;
+                                            Text {
+                                                horizontal-stretch: 1;
+                                                text: opt.label;
+                                                font-size: 13px;
+                                                color: m.outgoing ? root.on-primary-container : root.on-surface;
+                                                overflow: elide;
+                                                vertical-alignment: center;
+                                            }
+                                            Text {
+                                                text: opt.votes;
+                                                font-size: 12px;
+                                                font-weight: 700;
+                                                color: m.outgoing ? root.on-primary-container : root.on-surface-variant;
+                                                vertical-alignment: center;
+                                            }
+                                        }
+                                        if !opt.ended: TouchArea {
+                                            mouse-cursor: pointer;
+                                            clicked => { root.vote-poll(root.active-thread-id, m.id, opt.id); }
+                                        }
+                                    }
+                                    if m.thread-replies > 0: Text {
+                                        text: m.thread-replies == 1 ? @tr("1 reply in thread") : (m.thread-replies + @tr(" replies in thread"));
+                                        font-size: 11px;
+                                        font-weight: 700;
+                                        color: m.outgoing ? root.on-primary-container : root.primary;
+                                    }
                                     HorizontalLayout {
                                         alignment: end;
                                         spacing: 5px;
                                         if m.is-encrypted: MsgIcon { name: "shield"; icon-size: 11px; icon-color: m.outgoing ? root.on-primary-container : root.primary; }
+                                        if m.pinned: Text { text: @tr("pinned"); font-size: 10px; font-weight: 700; color: m.outgoing ? root.on-primary-container : root.primary; }
                                         if m.edited: Text { text: @tr("edited"); font-size: 10px; color: m.outgoing ? root.on-primary-container.with-alpha(0.7) : root.on-surface-variant.with-alpha(0.7); }
+                                        if m.outgoing && m.delivery-status == "queued": Text {
+                                            text: @tr("Queued");
+                                            font-size: 10px;
+                                            color: root.on-primary-container.with-alpha(0.75);
+                                        }
+                                        if m.outgoing && m.delivery-status == "failed": Text {
+                                            text: @tr("Not sent");
+                                            font-size: 10px;
+                                            font-weight: 700;
+                                            color: #ffb4ab;
+                                        }
                                         Text {
                                             text: m.time-label;
                                             font-size: 10px;
@@ -660,6 +759,8 @@ export component MatrixChatView inherits VerticalLayout {
             Rectangle {
                 width: 48px; height: 48px; border-radius: 24px; background: root.surface-low;
                 border-width: 1px; border-color: #ffffff14;
+                accessible-role: button;
+                accessible-label: @tr("Attach file");
                 MsgIcon { name: "add"; icon-size: 20px; icon-color: root.on-surface-variant; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
                 TouchArea { mouse-cursor: pointer; clicked => { root.pick-attachment(); } }
             }
@@ -717,6 +818,8 @@ export component MatrixChatView inherits VerticalLayout {
                 width: 48px; height: 48px; border-radius: 24px;
                 background: ((root.draft-text == "" && root.pending-attachment-path == "") || root.sending)
                     ? root.primary-container.with-alpha(0.35) : root.primary-container;
+                accessible-role: button;
+                accessible-label: @tr("Send message");
                 MsgIcon { name: "send"; icon-size: 20px; icon-color: root.on-primary-container; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
                 TouchArea {
                     mouse-cursor: pointer;

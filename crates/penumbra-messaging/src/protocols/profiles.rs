@@ -89,13 +89,29 @@ pub fn profile_key(protocol: ProtocolKind, user_id: &str) -> String {
 
 pub fn get_cached_profile(protocol: ProtocolKind, user_id: &str) -> Option<CachedUserProfile> {
     let key = profile_key(protocol, user_id);
-    load_profiles_map().get(&key).cloned()
+    let mut guard = cache_lock().lock().unwrap_or_else(|e| e.into_inner());
+    if guard.is_none() {
+        drop(guard);
+        let _ = load_profiles_map();
+        guard = cache_lock().lock().unwrap_or_else(|e| e.into_inner());
+    }
+    guard.as_ref().and_then(|m| m.get(&key).cloned())
 }
 
 pub fn upsert_cached_profile(profile: CachedUserProfile) {
     let mut map = load_profiles_map();
     let key = profile_key(profile.protocol, &profile.user_id);
     if let Some(existing) = map.get_mut(&key) {
+        let unchanged = (profile.display_name.is_empty() || profile.display_name == existing.display_name)
+            && (profile.avatar_url.is_empty() || profile.avatar_url == existing.avatar_url)
+            && (profile.local_avatar_path.is_empty()
+                || profile.local_avatar_path == existing.local_avatar_path)
+            && (profile.status_text.is_empty() || profile.status_text == existing.status_text)
+            && (profile.account_id.is_empty() || profile.account_id == existing.account_id)
+            && profile.is_blocked == existing.is_blocked;
+        if unchanged {
+            return;
+        }
         if !profile.display_name.is_empty() {
             existing.display_name = profile.display_name;
         }

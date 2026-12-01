@@ -315,6 +315,8 @@ impl LocalTimelineStore {
             },
             error_detail: note.clone(),
             raw_encrypted_json: String::new(),
+            thread_root_id: String::new(),
+            poll_json: String::new(),
         };
         let mut store = self.load();
         store.push(msg.clone());

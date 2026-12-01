@@ -189,6 +189,9 @@ export component MessagingWindow inherits Window {
     callback restore-backup(string, string);
     callback load-account-devices(string);
     callback delete-message(string, string);
+    callback pin-message(string, string);
+    callback vote-poll(string, string, string);
+    in-out property <string> pinned-banner: "";
     callback delete-thread(string);
     callback copy-message(string);
     callback recipient-filter-changed(string);
@@ -1134,6 +1137,8 @@ export component MessagingWindow inherits Window {
         pending-attachment-name <=> root.pending-attachment-name;
         draft-text <=> root.draft-text;
         show-composer-emoji <=> root.show-composer-emoji;
+        pinned-banner: root.pinned-banner;
+        vote-poll(t, m, o) => { root.vote-poll(t, m, o); }
         bg-color: root.bg-color;
         surface-low: root.surface-low;
         surface-high: root.surface-high;
@@ -2615,6 +2620,30 @@ export component MessagingWindow inherits Window {
                             root.action-msg-id = "";
                             root.back-to-threads();
                             root.composing-new = true;
+                        }
+                    }
+                }
+
+                if root.active-protocol == "MTX": Rectangle {
+                    height: 48px;
+                    border-radius: 16px;
+                    background: pin-ta.pressed ? root.primary-container : root.surface-high;
+                    HorizontalLayout {
+                        padding-left: 16px;
+                        padding-right: 16px;
+                        Text {
+                            text: @tr("Pin / unpin");
+                            font-size: 15px;
+                            font-weight: 600;
+                            color: root.on-surface;
+                            vertical-alignment: center;
+                        }
+                    }
+                    pin-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.pin-message(root.active-thread-id, root.action-msg-id);
+                            root.action-msg-id = "";
                         }
                     }
                 }

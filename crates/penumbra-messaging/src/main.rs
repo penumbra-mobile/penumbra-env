@@ -603,11 +603,18 @@ fn format_date_sep(ts: u64) -> String {
     }
 }
 
-fn messages_signature(msgs: &[UnifiedMessage], receipts: &HashMap<String, Vec<String>>) -> u64 {
+fn messages_signature(
+    msgs: &[UnifiedMessage],
+    receipts: &HashMap<String, Vec<String>>,
+    pinned: &[String],
+) -> u64 {
     let mut h = std::collections::hash_map::DefaultHasher::new();
+    pinned.hash(&mut h);
     msgs.len().hash(&mut h);
     for m in msgs {
         m.id.hash(&mut h);
+        m.poll_json.hash(&mut h);
+        m.thread_root_id.hash(&mut h);
         m.text.hash(&mut h);
         m.edited.hash(&mut h);
         m.delivery_status.as_str().hash(&mut h);
@@ -642,7 +649,30 @@ fn apply_messages_to_ui(ui: &MessagingWindow, msgs: &[UnifiedMessage]) {
     } else {
         HashMap::new()
     };
-    let sig = messages_signature(windowed, &receipts);
+    let pinned_ids = if active_tid.starts_with("matrix:") {
+        messaging::matrix::pinned_events(&active_tid)
+    } else {
+        Vec::new()
+    };
+    let mut thread_counts: HashMap<&str, i32> = HashMap::new();
+    for m in msgs {
+        if !m.thread_root_id.is_empty() {
+            *thread_counts.entry(m.thread_root_id.as_str()).or_insert(0) += 1;
+        }
+    }
+    let sig = messages_signature(windowed, &receipts, &pinned_ids);
+    let pinned_banner = match pinned_ids.iter().rev().find_map(|id| msgs.iter().find(|m| m.id == *id)) {
+        Some(m) => {
+            let snip: String = m.text.chars().take(80).collect();
+            if pinned_ids.len() > 1 {
+                format!("{} pinned: {}", pinned_ids.len(), snip)
+            } else {
+                format!("Pinned: {snip}")
+            }
+        }
+        None => String::new(),
+    };
+    ui.set_pinned_banner(pinned_banner.into());
     let unchanged = LAST_MESSAGES_SIG.with(|c| {
         let prev = c.take();
         let same = prev.as_ref().is_some_and(|(s, tid)| *s == sig && *tid == active_tid);
@@ -805,6 +835,25 @@ fn apply_messages_to_ui(ui: &MessagingWindow, msgs: &[UnifiedMessage]) {
                 seen_by_2: seen_by_2.into(),
                 seen_by_3: seen_by_3.into(),
                 seen_by_extra,
+                thread_replies: thread_counts.get(m.id.as_str()).copied().unwrap_or(0),
+                pinned: pinned_ids.contains(&m.id),
+                poll_options: ModelRc::from(Rc::new(VecModel::from(
+                    if m.poll_json.is_empty() {
+                        Vec::new()
+                    } else {
+                        messaging::matrix::poll_options(&m.poll_json)
+                            .into_iter()
+                            .map(|(id, label, votes, fraction, mine, ended)| PollOption {
+                                id: id.into(),
+                                label: label.into(),
+                                votes,
+                                fraction,
+                                mine,
+                                ended,
+                            })
+                            .collect::<Vec<_>>()
+                    },
+                ))),
             }
         })
         .collect();
@@ -935,6 +984,15 @@ enum WorkerCmd {
     DeleteMessage {
         thread_id: String,
         msg_id: String,
+        protocol_filter: Option<ProtocolKind>,
+        account_filter: String,
+        query: String,
+        chat_search: String,
+    },
+    MatrixAction {
+        thread_id: String,
+        msg_id: String,
+        option_id: String,
         protocol_filter: Option<ProtocolKind>,
         account_filter: String,
         query: String,
@@ -1403,6 +1461,34 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         threads,
                     });
                 }
+                WorkerCmd::MatrixAction {
+                    thread_id,
+                    msg_id,
+                    option_id,
+                    protocol_filter,
+                    account_filter,
+                    query,
+                    chat_search,
+                } => {
+                    let res = if option_id.is_empty() {
+                        messaging::matrix::toggle_pin(&thread_id, &msg_id)
+                    } else {
+                        messaging::matrix::vote_poll(&thread_id, &msg_id, &option_id)
+                    };
+                    if let Err(e) = res {
+                        eprintln!("matrix action failed: {e}");
+                    }
+                    let messages = service.messages_for_thread(&thread_id, &chat_search);
+                    let devices = messaging::list_devices_for_thread(&thread_id);
+                    let threads =
+                        service.list_threads(protocol_filter, Some(&account_filter), &query);
+                    let _ = evt_tx.send(WorkerEvt::ThreadLoaded {
+                        thread_id,
+                        messages,
+                        devices,
+                        threads,
+                    });
+                }
                 WorkerCmd::DeleteMessage {
                     thread_id,
                     msg_id,
@@ -1819,10 +1905,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     {
         let tx = cmd_tx.clone();
         let weak = ui.as_weak();
+        let svc_open = UnifiedMessagingService::new();
         ui.on_open_thread(move |thread_id| {
             if let Some(w) = weak.upgrade() {
                 let tid: String = thread_id.into();
                 open_thread_state(&w, &tid);
+                // Never show the previous chat while the worker loads this one.
+                LAST_MESSAGES_SIG.with(|c| c.set(None));
+                w.set_messages(ModelRc::from(Rc::new(VecModel::<ChatBubble>::default())));
+                apply_messages_to_ui(&w, &svc_open.messages_for_thread(&tid, ""));
                 let (pf, af, q, cs) = current_filters(&w);
                 let _ = tx.send(WorkerCmd::OpenThread {
                     thread_id: tid,
@@ -2266,6 +2357,44 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     w.set_file_pick_rows(ModelRc::from(Rc::new(VecModel::from(rows))));
                     w.set_show_file_picker(true);
                 }
+            }
+        });
+    }
+
+    {
+        let tx = cmd_tx.clone();
+        let weak = ui.as_weak();
+        ui.on_pin_message(move |thread_id, msg_id| {
+            if let Some(w) = weak.upgrade() {
+                let (pf, af, q, cs) = current_filters(&w);
+                let _ = tx.send(WorkerCmd::MatrixAction {
+                    thread_id: thread_id.into(),
+                    msg_id: msg_id.into(),
+                    option_id: String::new(),
+                    protocol_filter: pf,
+                    account_filter: af,
+                    query: q,
+                    chat_search: cs,
+                });
+            }
+        });
+    }
+
+    {
+        let tx = cmd_tx.clone();
+        let weak = ui.as_weak();
+        ui.on_vote_poll(move |thread_id, msg_id, option_id| {
+            if let Some(w) = weak.upgrade() {
+                let (pf, af, q, cs) = current_filters(&w);
+                let _ = tx.send(WorkerCmd::MatrixAction {
+                    thread_id: thread_id.into(),
+                    msg_id: msg_id.into(),
+                    option_id: option_id.into(),
+                    protocol_filter: pf,
+                    account_filter: af,
+                    query: q,
+                    chat_search: cs,
+                });
             }
         });
     }
