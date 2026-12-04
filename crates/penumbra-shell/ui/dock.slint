@@ -19,8 +19,8 @@ export component BottomDock inherits Rectangle {
     width: 380px;
     height: 76px;
     border-radius: Theme.radius-pill;
-    background: root.reject-drop ? Theme.error-container : Theme.surface-container-high;
-    border-width: 1px;
+    background: root.reject-drop ? Theme.error-container : (Theme.show-dock-background ? Theme.surface-container-high : transparent);
+    border-width: (root.reject-drop || Theme.show-dock-background) ? 1px : 0px;
     border-color: root.reject-drop ? Theme.error : Theme.specular-rim;
     clip: true;
 

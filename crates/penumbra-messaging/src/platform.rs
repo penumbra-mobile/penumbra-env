@@ -150,6 +150,26 @@ pub fn load_palette() -> Palette {
         .ok()
         .map(PathBuf::from)
         .or_else(|| std::env::var("HOME").ok().map(|h| PathBuf::from(h).join(".config")));
+    let is_light = config_dir
+        .as_ref()
+        .and_then(|c| fs::read_to_string(c.join("penumbra/color-scheme")).ok())
+        .map(|v| v.trim() == "prefer-light")
+        .unwrap_or(false);
+
+    if is_light {
+        let m = penumbra_services::theme::MonetPalette::load_current_with_system_mode();
+        return Palette {
+            bg: hex_to_color(&m.surface_container_lowest, pal.bg),
+            surface_low: hex_to_color(&m.surface_container_low, pal.surface_low),
+            surface_high: hex_to_color(&m.surface_container_high, pal.surface_high),
+            primary: hex_to_color(&m.primary, pal.primary),
+            on_primary: hex_to_color(&m.on_primary, pal.on_primary),
+            primary_container: hex_to_color(&m.primary_container, pal.primary_container),
+            on_primary_container: hex_to_color(&m.on_primary_container, pal.on_primary_container),
+            on_surface: hex_to_color(&m.on_surface, pal.on_surface),
+            on_surface_variant: hex_to_color(&m.on_surface_variant, pal.on_surface_variant),
+        };
+    }
     let candidates = [
         runtime.as_ref().map(|r| r.join("penumbra-theme.json")),
         runtime.as_ref().map(|r| r.join("penumbra-monet-palette.json")),

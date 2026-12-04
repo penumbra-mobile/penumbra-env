@@ -213,6 +213,7 @@ export component QuickSettingsDrawer inherits Rectangle {
     in-out property <bool> tile-dnd: false;
     in-out property <bool> tile-hotspot: false;
     in-out property <bool> tile-rotate: true;
+    callback tile-clicked(string, bool);
 
     callback close-requested();
     callback power-action();
@@ -394,7 +395,20 @@ export component QuickSettingsDrawer inherits Rectangle {
                     icon-text: "󰑮";
                     title: @tr("Auto-Rotate");
                     subtitle: root.tile-rotate ? "Portrait / Land" : "Locked";
-                    clicked => { root.tile-rotate = self.is-active; }
+                    clicked => {
+                        root.tile-rotate = self.is-active;
+                        root.tile-clicked("rotation", self.is-active);
+                    }
+                }
+            }
+
+            if !root.tile-rotate: QuickToggle {
+                is-active: false;
+                icon-text: "󰑵";
+                title: @tr("Rotate Screen");
+                subtitle: @tr("Cycle 0° / 90° / 180° / 270°");
+                clicked => {
+                    root.tile-clicked("rotate-screen", true);
                 }
             }
         }

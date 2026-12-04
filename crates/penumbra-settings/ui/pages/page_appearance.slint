@@ -138,6 +138,7 @@ export component PageAppearance inherits Rectangle {
     in-out property <bool> dark-theme: true;
     in-out property <bool> dynamic-monet: true;
     in-out property <bool> themed-icons: false;
+    in-out property <bool> show-dock-background: true;
     in-out property <string> icon-shape: "squircle"; // "squircle", "circle", "rounded", "pill", "clover", "flower", "arch", "diamond"
 
     in property <[WallpaperEntry]> wallpaper-list: [];
@@ -150,6 +151,7 @@ export component PageAppearance inherits Rectangle {
     callback toggle-dark-theme(bool);
     callback toggle-dynamic-monet(bool);
     callback toggle-themed-icons(bool);
+    callback toggle-dock-background(bool);
     callback icon-shape-changed(string);
     callback select-wallpaper(string);
     callback clear-wallpaper();
@@ -435,9 +437,23 @@ export component PageAppearance inherits Rectangle {
                             is-switch: true;
                             switch-checked <=> root.themed-icons;
                             is-first: false;
+                            is-last: false;
+                            show-divider: true;
+                            toggled(val) => { root.toggle-themed-icons(val); }
+                        }
+
+                        SettingsTile {
+                            icon-name: "settings";
+                            icon-bg: #7dd8fc;
+                            icon-tint: #00354e;
+                            title: @tr("Dock background");
+                            subtitle: @tr("Show pill container behind homescreen dock");
+                            is-switch: true;
+                            switch-checked <=> root.show-dock-background;
+                            is-first: false;
                             is-last: true;
                             show-divider: false;
-                            toggled(val) => { root.toggle-themed-icons(val); }
+                            toggled(val) => { root.toggle-dock-background(val); }
                         }
                     }
                 }
@@ -551,6 +567,17 @@ export component PageAppearance inherits Rectangle {
                                 clicked => {
                                     root.icon-shape = "diamond";
                                     root.icon-shape-changed("diamond");
+                                }
+                            }
+
+                            ShapeOptionChip {
+                                label: @tr("None");
+                                selected: root.icon-shape == "none";
+                                accent: root.preview-accent;
+                                on-accent: root.preview-on-accent;
+                                clicked => {
+                                    root.icon-shape = "none";
+                                    root.icon-shape-changed("none");
                                 }
                             }
                         }

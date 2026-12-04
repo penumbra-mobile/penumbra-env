@@ -159,6 +159,12 @@ export component PageDisplay inherits Rectangle {
     callback toggle-dark-theme(bool);
     callback accent-color-changed(string);
     callback screen-timeout-selected(int, string);
+    in-out property <bool> auto-rotate: true;
+    in-out property <int> rotation-deg: 0;
+
+    callback open-wireless-displays();
+    callback toggle-auto-rotate(bool);
+    callback rotation-selected(int);
     callback display-selected(int);
     callback toggle-mirroring(bool);
     callback display-scale-selected(int, int); // (display_idx, scale_pct)
@@ -445,7 +451,7 @@ export component PageDisplay inherits Rectangle {
                                 preview-bar := Rectangle {
                                     height: 46px;
                                     border-radius: 14px;
-                                    background: #0b0a0e;
+                                    background: Theme.base-surface;
                                     border-width: 1px;
                                     border-color: Theme.outline-variant;
                                     clip: true;
@@ -481,7 +487,7 @@ export component PageDisplay inherits Rectangle {
                                         width: Math.max(12px, root.notch-width * preview-bar.sx * 1px);
                                         height: Math.min(parent.height - self.y, Math.max(10px, root.notch-height * preview-bar.sx * 1px));
                                         border-radius: 8px;
-                                        background: #1f1c26;
+                                        background: Theme.surface-low;
                                         border-width: 1.5px;
                                         border-color: Theme.primary;
                                     }
@@ -954,9 +960,71 @@ export component PageDisplay inherits Rectangle {
                             subtitle: @tr("Turn off screen after {} of inactivity", root.screen-timeout);
                             show-chevron: true;
                             is-first: true;
-                            is-last: true;
-                            show-divider: false;
+                            is-last: false;
+                            show-divider: true;
                             clicked => { root.show-timeout-picker = true; }
+                        }
+
+                        SettingsTile {
+                            icon-name: "display";
+                            icon-bg: #a8e6cf;
+                            icon-tint: #003828;
+                            title: @tr("Wireless Displays");
+                            subtitle: @tr("Chromecast & Miracast convergence sinks");
+                            show-chevron: true;
+                            is-first: false;
+                            is-last: false;
+                            show-divider: true;
+                            clicked => { root.open-wireless-displays(); }
+                        }
+
+                        SettingsTile {
+                            icon-name: "settings";
+                            icon-bg: #d7e3f7;
+                            icon-tint: #101c2b;
+                            title: @tr("Auto-rotate screen");
+                            subtitle: @tr("Follow device orientation sensor");
+                            is-switch: true;
+                            switch-checked <=> root.auto-rotate;
+                            is-first: false;
+                            is-last: root.auto-rotate;
+                            show-divider: !root.auto-rotate;
+                            toggled(val) => { root.toggle-auto-rotate(val); }
+                        }
+
+                        if !root.auto-rotate: Rectangle {
+                            height: 54px;
+                            background: transparent;
+
+                            HorizontalLayout {
+                                padding-left: 16px;
+                                padding-right: 16px;
+                                spacing: 8px;
+
+                                for deg in [0, 90, 180, 270]: Rectangle {
+                                    height: 36px;
+                                    y: (parent.height - self.height) / 2;
+                                    horizontal-stretch: 1;
+                                    border-radius: 18px;
+                                    background: root.rotation-deg == deg ? Theme.primary : Theme.surface-high;
+
+                                    Text {
+                                        text: deg + "°";
+                                        color: root.rotation-deg == deg ? Theme.on-primary : Theme.on-surface;
+                                        font-size: 13px;
+                                        font-weight: 600;
+                                        horizontal-alignment: center;
+                                        vertical-alignment: center;
+                                    }
+
+                                    TouchArea {
+                                        clicked => {
+                                            root.rotation-deg = deg;
+                                            root.rotation-selected(deg);
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -977,9 +1045,9 @@ export component PageDisplay inherits Rectangle {
             y: (parent.height - self.height) / 2;
             width: Math.min(parent.width - 36px, 380px);
             border-radius: 28px;
-            background: #25232a;
+            background: Theme.surface-high;
             border-width: 1px;
-            border-color: #383540;
+            border-color: Theme.outline-variant;
 
             VerticalLayout {
                 padding-left: 24px;

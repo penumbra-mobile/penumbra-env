@@ -376,7 +376,7 @@ export component WallpaperPicker inherits Rectangle {
                     width: parent.width - 32px;
                     height: 90px;
                     border-radius: 18px;
-                    background: #1B1822;
+                    background: Theme.surface-container;
                     border-width: 1px;
                     border-color: Theme.specular-rim;
                     clip: true;
@@ -391,7 +391,7 @@ export component WallpaperPicker inherits Rectangle {
                             width: 52px;
                             height: 70px;
                             border-radius: 10px;
-                            background: #2A2535;
+                            background: Theme.surface-container-high;
                             clip: true;
 
                             if root.has-wallpaper: Image {
@@ -431,7 +431,7 @@ export component WallpaperPicker inherits Rectangle {
                             width: 80px;
                             height: 34px;
                             border-radius: 17px;
-                            background: #2A2535;
+                            background: Theme.surface-container-high;
 
                             Text {
                                 text: @tr("Reset");
@@ -497,7 +497,7 @@ export component WallpaperPicker inherits Rectangle {
                     width: parent.width - 32px;
                     height: 160px;
                     border-radius: 16px;
-                    background: #1B1822;
+                    background: Theme.surface-container;
 
                     VerticalLayout {
                         alignment: center;
@@ -614,7 +614,7 @@ export component WallpaperPicker inherits Rectangle {
                     width: parent.width - 32px;
                     height: 40px;
                     border-radius: 12px;
-                    background: #1B1822;
+                    background: Theme.surface-container;
 
                     HorizontalLayout {
                         padding-left: 10px;
@@ -627,7 +627,7 @@ export component WallpaperPicker inherits Rectangle {
                             width: 32px;
                             height: 28px;
                             border-radius: 6px;
-                            background: #2E2838;
+                            background: Theme.surface-container-high;
 
                             Text {
                                 text: "⬆ ..";
@@ -781,7 +781,7 @@ export component WallpaperPicker inherits Rectangle {
                     for folder in root.folders: Rectangle {
                         height: 60px;
                         border-radius: 14px;
-                        background: #1C1824;
+                        background: Theme.surface-container;
                         border-width: 1px;
                         border-color: Theme.specular-rim;
 

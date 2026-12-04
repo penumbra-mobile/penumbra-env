@@ -43,8 +43,29 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let initial_palette = penumbra_shell::theme::load_current_theme();
     {
         let theme = Theme::get(&bar);
+        theme.set_dark_mode(penumbra_services::color_scheme::read_system_dark_mode());
         apply_monet_palette!(theme, initial_palette);
     }
+    let _dark_mode_timer = {
+        let weak = bar.as_weak();
+        let last_dark = std::cell::Cell::new(penumbra_services::color_scheme::read_system_dark_mode());
+        let timer = slint::Timer::default();
+        timer.start(slint::TimerMode::Repeated, std::time::Duration::from_secs(1), move || {
+            let dark = penumbra_services::color_scheme::read_system_dark_mode();
+            let changed = last_dark.get() != dark;
+            if changed {
+                last_dark.set(dark);
+            }
+            if let Some(w) = weak.upgrade() {
+                Theme::get(&w).set_dark_mode(dark);
+                if changed {
+                    let p = penumbra_shell::theme::load_current_theme();
+                    apply_monet_palette!(Theme::get(&w), p);
+                }
+            }
+        });
+        timer
+    };
 
     // Dynamic IPC Theme Watcher
     let _theme_timer = {

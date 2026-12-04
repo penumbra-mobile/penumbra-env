@@ -105,7 +105,9 @@ pub fn setup_app(
         let init_b = read_backlight_ratio().unwrap_or(disp_cfg.brightness);
         window.set_brightness(init_b as f32);
         window.set_adaptive_brightness(disp_cfg.adaptive_brightness);
-        window.set_dark_theme(disp_cfg.dark_theme);
+        let dark = penumbra_services::color_scheme::read_system_dark_mode();
+        window.set_dark_theme(dark);
+        window.global::<crate::Theme>().set_dark_mode(dark);
         window.set_accent_color(disp_cfg.accent_color.into());
         window.set_themed_icons(disp_cfg.themed_icons);
         window.set_icon_shape(disp_cfg.icon_shape.into());
@@ -647,13 +649,24 @@ pub fn setup_app(
         let _ = cfg.save();
     });
 
-    window.on_toggle_dark_theme(|val| {
-        info!("Settings: Toggle dark theme -> {val}");
-        let mut cfg = DisplayConfig::load();
-        cfg.dark_theme = val;
-        let _ = cfg.save();
-        cfg.apply_gsettings();
-    });
+    {
+        let weak = ui_weak.clone();
+        window.on_toggle_dark_theme(move |val| {
+            info!("Settings: Toggle dark theme -> {val}");
+            let mut cfg = DisplayConfig::load();
+            cfg.dark_theme = val;
+            let _ = cfg.save();
+            cfg.apply_gsettings();
+            penumbra_services::color_scheme::apply_system_color_scheme(
+                penumbra_services::color_scheme::ColorScheme::from_dark_mode(val),
+            );
+            let p = penumbra_services::theme::MonetPalette::load_current_with_system_mode();
+            let _ = p.save_to_ipc_path(&penumbra_services::theme::MonetPalette::default_ipc_path());
+            if let Some(w) = weak.upgrade() {
+                w.global::<crate::Theme>().set_dark_mode(val);
+            }
+        });
+    }
 
     {
         let weak = ui_weak.clone();
@@ -692,8 +705,12 @@ pub fn setup_app(
             info!("Settings: Display {idx} scale changed -> {scale_pct}%");
             let mut cfg = DisplaysConfig::load();
             if let Some(output) = cfg.outputs.get_mut(idx as usize) {
-                output.scale = scale_pct as f64 / 100.0;
+                let new_scale = scale_pct as f64 / 100.0;
+                output.scale = new_scale;
                 let _ = cfg.save();
+                if idx == 0 {
+                    penumbra_services::color_scheme::apply_system_scale_factor(new_scale);
+                }
                 let runtime_dir = std::env::var("XDG_RUNTIME_DIR").unwrap_or_else(|_| "/tmp".into());
                 let _ = std::fs::write(std::path::PathBuf::from(runtime_dir).join("penumbra-display-reload"), "1");
             }
@@ -761,6 +778,22 @@ pub fn setup_app(
         let mut cfg = DisplaysConfig::load();
         cfg.night_light.enabled = val;
         let _ = cfg.save();
+    });
+
+    window.on_toggle_auto_rotate(|val| {
+        info!("Settings: Toggle auto-rotate -> {val}");
+        let mut cfg = DisplayConfig::load();
+        cfg.auto_rotate = val;
+        let _ = cfg.save();
+        penumbra_services::display::apply_system_rotation(cfg.auto_rotate, cfg.rotation_deg);
+    });
+
+    window.on_rotation_selected(|deg| {
+        info!("Settings: Manual screen rotation -> {deg}deg");
+        let mut cfg = DisplayConfig::load();
+        cfg.rotation_deg = deg;
+        let _ = cfg.save();
+        penumbra_services::display::apply_system_rotation(cfg.auto_rotate, cfg.rotation_deg);
     });
 
     window.on_night_light_temp_changed(|v| {
@@ -936,7 +969,8 @@ pub fn setup_app(
             "amber" => (255, 204, 128),
             _ => (125, 216, 252),
         };
-        let palette = penumbra_services::theme::MonetPalette::from_seed_rgb(r, g, b);
+        let dark = penumbra_services::color_scheme::read_system_dark_mode();
+        let palette = penumbra_services::theme::MonetPalette::from_seed_rgb_with_mode(r, g, b, dark);
         let _ = palette.save_to_ipc_path(&penumbra_services::theme::MonetPalette::default_ipc_path());
     });
 

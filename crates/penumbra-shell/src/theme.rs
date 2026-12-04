@@ -55,10 +55,14 @@ macro_rules! apply_monet_palette {
     }};
 }
 
-/// Helper to load MonetPalette from the IPC path or fallback to default.
+/// Helper to load MonetPalette from the IPC path and adapt it to the active Dark/Light mode.
 pub fn load_current_theme() -> MonetPalette {
+    let dark = penumbra_services::color_scheme::read_system_dark_mode();
     let path = MonetPalette::default_ipc_path();
-    MonetPalette::load_from_ipc_path(&path).unwrap_or_else(|_| MonetPalette::default_dark())
+    let base = MonetPalette::load_from_ipc_path(&path)
+        .unwrap_or_else(|_| MonetPalette::default_dark());
+    let [r, g, b] = base.seed_rgb;
+    MonetPalette::from_seed_rgb_with_mode(r, g, b, dark)
 }
 
 /// Spawns a background timer to watch for changes to the Monet IPC theme file and apply them.
@@ -76,8 +80,8 @@ pub fn start_theme_watcher<F: Fn(MonetPalette) + 'static>(apply_fn: F) -> slint:
                     let mut last = last_mod.borrow_mut();
                     if last.as_ref() != Some(&mod_time) {
                         *last = Some(mod_time);
-                        if let Ok(palette) = MonetPalette::load_from_ipc_path(&theme_path) {
-                            apply_fn(palette);
+                        if MonetPalette::load_from_ipc_path(&theme_path).is_ok() {
+                            apply_fn(load_current_theme());
                         }
                     }
                 }

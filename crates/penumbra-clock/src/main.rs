@@ -30,8 +30,7 @@ fn hex_to_color(hex: &str) -> Color {
 }
 
 fn apply_palette(ui: &ClockWindow) {
-    let p = MonetPalette::load_from_ipc_path(&MonetPalette::default_ipc_path())
-        .unwrap_or_else(|_| MonetPalette::default_dark());
+    let p = MonetPalette::load_current_with_system_mode();
     ui.set_surface(hex_to_color(&p.surface_container_lowest));
     ui.set_surface_low(hex_to_color(&p.surface_container_low));
     ui.set_surface_high(hex_to_color(&p.surface_container_high));

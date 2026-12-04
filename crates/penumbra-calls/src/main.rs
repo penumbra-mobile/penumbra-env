@@ -34,8 +34,7 @@ fn hex_to_color(hex: &str) -> Color {
 }
 
 fn apply_palette(ui: &CallsWindow) {
-    let pal = theme::MonetPalette::load_from_ipc_path(&theme::MonetPalette::default_ipc_path())
-        .unwrap_or_else(|_| theme::MonetPalette::default_dark());
+    let pal = theme::MonetPalette::load_current_with_system_mode();
     ui.set_bg_color(hex_to_color(&pal.surface_container_lowest));
     ui.set_surface_low(hex_to_color(&pal.surface_container_low));
     ui.set_surface_high(hex_to_color(&pal.surface_container_high));

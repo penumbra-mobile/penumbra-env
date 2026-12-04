@@ -96,6 +96,25 @@ impl MonetPalette {
 
     /// Generates a complete Material 3 Expressive tonal dark palette from an arbitrary seed RGB color.
     pub fn from_seed_rgb(r: u8, g: u8, b: u8) -> Self {
+        Self::from_seed_rgb_with_mode(r, g, b, true)
+    }
+
+    /// Generates a baseline Material 3 Expressive light palette.
+    pub fn default_light() -> Self {
+        Self::from_seed_rgb_with_mode(173, 198, 255, false)
+    }
+
+    /// Loads the current Monet IPC palette and adapts it to the active system Dark/Light mode.
+    pub fn load_current_with_system_mode() -> Self {
+        let dark = crate::color_scheme::read_system_dark_mode();
+        let base = Self::load_from_ipc_path(&Self::default_ipc_path())
+            .unwrap_or_else(|_| Self::default_dark());
+        let [r, g, b] = base.seed_rgb;
+        Self::from_seed_rgb_with_mode(r, g, b, dark)
+    }
+
+    /// Generates a complete Material 3 Expressive tonal palette (dark or light) from a seed RGB color.
+    pub fn from_seed_rgb_with_mode(r: u8, g: u8, b: u8, dark_mode: bool) -> Self {
         let (h, s, _l) = rgb_to_hsl(r, g, b);
 
         // Enforce vibrant primary saturation
@@ -105,43 +124,49 @@ impl MonetPalette {
         let tertiary_sat = (s * 0.65).clamp(0.28, 0.65);
         let neutral_sat = 0.08;
 
+        let (t_pri, t_on_pri, t_pri_c, t_on_pri_c) = if dark_mode {
+            (0.80, 0.20, 0.30, 0.90)
+        } else {
+            (0.40, 0.99, 0.90, 0.12)
+        };
+
         Self {
             seed_rgb: [r, g, b],
 
-            // Primary: Tone 80 / 20 / 30 / 90
-            primary: hsl_to_hex(h, primary_sat, 0.80),
-            on_primary: hsl_to_hex(h, primary_sat, 0.20),
-            primary_container: hsl_to_hex(h, primary_sat, 0.30),
-            on_primary_container: hsl_to_hex(h, primary_sat, 0.90),
+            // Primary
+            primary: hsl_to_hex(h, primary_sat, t_pri),
+            on_primary: hsl_to_hex(h, primary_sat, t_on_pri),
+            primary_container: hsl_to_hex(h, primary_sat, t_pri_c),
+            on_primary_container: hsl_to_hex(h, primary_sat, t_on_pri_c),
 
-            // Secondary: Tone 80 / 20 / 30 / 90
-            secondary: hsl_to_hex(h, secondary_sat, 0.80),
-            on_secondary: hsl_to_hex(h, secondary_sat, 0.20),
-            secondary_container: hsl_to_hex(h, secondary_sat, 0.30),
-            on_secondary_container: hsl_to_hex(h, secondary_sat, 0.90),
+            // Secondary
+            secondary: hsl_to_hex(h, secondary_sat, t_pri),
+            on_secondary: hsl_to_hex(h, secondary_sat, t_on_pri),
+            secondary_container: hsl_to_hex(h, secondary_sat, t_pri_c),
+            on_secondary_container: hsl_to_hex(h, secondary_sat, t_on_pri_c),
 
-            // Tertiary: Tone 80 / 20 / 30 / 90
-            tertiary: hsl_to_hex(tertiary_hue, tertiary_sat, 0.80),
-            on_tertiary: hsl_to_hex(tertiary_hue, tertiary_sat, 0.20),
-            tertiary_container: hsl_to_hex(tertiary_hue, tertiary_sat, 0.30),
-            on_tertiary_container: hsl_to_hex(tertiary_hue, tertiary_sat, 0.90),
+            // Tertiary
+            tertiary: hsl_to_hex(tertiary_hue, tertiary_sat, t_pri),
+            on_tertiary: hsl_to_hex(tertiary_hue, tertiary_sat, t_on_pri),
+            tertiary_container: hsl_to_hex(tertiary_hue, tertiary_sat, t_pri_c),
+            on_tertiary_container: hsl_to_hex(tertiary_hue, tertiary_sat, t_on_pri_c),
 
-            // OLED and Neutral Surfaces
-            surface: hsl_to_hex(h, neutral_sat, 0.08),
-            surface_dim: hsl_to_hex(h, neutral_sat, 0.06),
-            surface_bright: hsl_to_hex(h, neutral_sat, 0.22),
-            surface_container_lowest: hsl_to_hex(h, neutral_sat, 0.04),
-            surface_container_low: hsl_to_hex(h, neutral_sat, 0.09),
-            surface_container: hsl_to_hex(h, neutral_sat, 0.12),
-            surface_container_high: hsl_to_hex(h, neutral_sat, 0.16),
-            surface_container_highest: hsl_to_hex(h, neutral_sat, 0.21),
-            surface_variant: hsl_to_hex(h, neutral_sat, 0.28),
+            // Surfaces (OLED dark or wallpaper-tinted M3E light)
+            surface: hsl_to_hex(h, neutral_sat, if dark_mode { 0.08 } else { 0.98 }),
+            surface_dim: hsl_to_hex(h, neutral_sat, if dark_mode { 0.06 } else { 0.87 }),
+            surface_bright: hsl_to_hex(h, neutral_sat, if dark_mode { 0.22 } else { 0.98 }),
+            surface_container_lowest: hsl_to_hex(h, neutral_sat, if dark_mode { 0.04 } else { 0.99 }),
+            surface_container_low: hsl_to_hex(h, neutral_sat, if dark_mode { 0.09 } else { 0.96 }),
+            surface_container: hsl_to_hex(h, neutral_sat, if dark_mode { 0.12 } else { 0.94 }),
+            surface_container_high: hsl_to_hex(h, neutral_sat, if dark_mode { 0.16 } else { 0.91 }),
+            surface_container_highest: hsl_to_hex(h, neutral_sat, if dark_mode { 0.21 } else { 0.88 }),
+            surface_variant: hsl_to_hex(h, neutral_sat, if dark_mode { 0.28 } else { 0.90 }),
 
             // Content & Boundary
-            on_surface: hsl_to_hex(h, neutral_sat, 0.90),
-            on_surface_variant: hsl_to_hex(h, neutral_sat, 0.77),
-            outline: hsl_to_hex(h, neutral_sat, 0.56),
-            outline_variant: hsl_to_hex(h, neutral_sat, 0.30),
+            on_surface: hsl_to_hex(h, neutral_sat, if dark_mode { 0.90 } else { 0.11 }),
+            on_surface_variant: hsl_to_hex(h, neutral_sat, if dark_mode { 0.77 } else { 0.30 }),
+            outline: hsl_to_hex(h, neutral_sat, if dark_mode { 0.56 } else { 0.48 }),
+            outline_variant: hsl_to_hex(h, neutral_sat, if dark_mode { 0.30 } else { 0.78 }),
         }
     }
 

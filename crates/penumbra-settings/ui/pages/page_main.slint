@@ -350,8 +350,20 @@ export component PageMain inherits Rectangle {
                             subtitle: root.bt-status;
                             show-chevron: false;
                             is-first: false;
-                            is-last: true;
+                            is-last: false;
                             clicked => { root.navigate-to("bluetooth"); }
+                        }
+
+                        SettingsTile {
+                            icon-name: "bluetooth";
+                            icon-bg: #a8e6cf;
+                            icon-tint: #003828;
+                            title: @tr("Car Projection");
+                            subtitle: @tr("Android Auto & Apple CarPlay");
+                            show-chevron: false;
+                            is-first: false;
+                            is-last: true;
+                            clicked => { root.navigate-to("car-projection"); }
                         }
                     }
                 }

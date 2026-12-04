@@ -1,15 +1,16 @@
 export global Theme {
+    in-out property <bool> dark-mode: true;
+
     // Material 3 Expressive (M3E) Tonal Surface Hierarchy
-    // Pure OLED Pitch-Black to High-Contrast Elevated Glass Containers
-    in-out property <color> surface: #141218;                  // Standard baseline dark surface
-    in-out property <color> surface-dim: #110f15;              // Dimmed / recessed background
-    in-out property <color> surface-bright: #38353d;           // Luminous high-contrast surface
-    in-out property <color> surface-container-lowest: #0b0a0e; // Deepest OLED pitch black container (0dp)
-    in-out property <color> surface-container-low: #17151d;    // Low-elevation card container (1dp)
-    in-out property <color> surface-container: #1e1b24;        // Resting sheet / pastille container (2dp)
-    in-out property <color> surface-container-high: #27232e;   // Elevated tile / slider chassis (3dp)
-    in-out property <color> surface-container-highest: #36343b;// High-emphasis floating capsule (4dp)
-    in-out property <color> surface-variant: #44474f;          // Chip outline, subtle separator
+    in-out property <color> surface: dark-mode ? #141218 : #fef7ff;
+    in-out property <color> surface-dim: dark-mode ? #110f15 : #ded8e1;
+    in-out property <color> surface-bright: dark-mode ? #38353d : #fef7ff;
+    in-out property <color> surface-container-lowest: dark-mode ? #0b0a0e : #ffffff;
+    in-out property <color> surface-container-low: dark-mode ? #17151d : #f7f2fa;
+    in-out property <color> surface-container: dark-mode ? #1e1b24 : #f3edf7;
+    in-out property <color> surface-container-high: dark-mode ? #27232e : #ece6f0;
+    in-out property <color> surface-container-highest: dark-mode ? #36343b : #e6e0e9;
+    in-out property <color> surface-variant: dark-mode ? #44474f : #e7e0ec;
 
     // Backward-Compatible Aliases
     in-out property <color> base-surface: #0b0a0e;
@@ -19,18 +20,17 @@ export global Theme {
     in-out property <color> surface-highest: #36343b;
 
     // Dynamic Tonal Accent Roles (Pixel Monet Palette)
-    // Primary: Dynamic Iris Periwinkle (Tonal 80 / 20 / 30 / 90)
-    in-out property <color> primary: #ADC6FF;
-    in-out property <color> on-primary: #002E69;
-    in-out property <color> primary-container: #254070;
-    in-out property <color> on-primary-container: #D8E2FF;
-    in-out property <color> inverse-primary: #3B5E99;
+    in-out property <color> primary: dark-mode ? #ADC6FF : #2E5490;
+    in-out property <color> on-primary: dark-mode ? #002E69 : #FFFFFF;
+    in-out property <color> primary-container: dark-mode ? #254070 : #D8E2FF;
+    in-out property <color> on-primary-container: dark-mode ? #D8E2FF : #001A41;
+    in-out property <color> inverse-primary: dark-mode ? #3B5E99 : #ADC6FF;
 
-    // Secondary: Cool Steel Slate (Tonal 80 / 20 / 30 / 90)
-    in-out property <color> secondary: #BFC6DC;
-    in-out property <color> on-secondary: #283141;
-    in-out property <color> secondary-container: #3E4758;
-    in-out property <color> on-secondary-container: #DBE2F9;
+    // Secondary: Cool Steel Slate
+    in-out property <color> secondary: dark-mode ? #BFC6DC : #535F70;
+    in-out property <color> on-secondary: dark-mode ? #283141 : #FFFFFF;
+    in-out property <color> secondary-container: dark-mode ? #3E4758 : #D7E3F7;
+    in-out property <color> on-secondary-container: dark-mode ? #DBE2F9 : #101C2B;
 
     // Tertiary: Expressive Wildflower Rose (Tonal 80 / 20 / 30 / 90)
     in-out property <color> tertiary: #EFB8C8;
@@ -45,21 +45,21 @@ export global Theme {
     in-out property <color> on-error-container: #FFDAD6;
 
     // Content & Boundary Roles
-    in-out property <color> on-surface: #E3E2E6;               // Primary typography & icons
-    in-out property <color> on-surface-variant: #C4C6D0;       // Secondary label / caption text
-    in-out property <color> inverse-surface: #E3E2E6;
-    in-out property <color> inverse-on-surface: #303033;
-    in-out property <color> outline: #8E9099;                  // Unselected boundary strokes
-    in-out property <color> outline-variant: #44474F;          // Recessed borders & dividers
+    in-out property <color> on-surface: dark-mode ? #E3E2E6 : #1C1B1F;
+    in-out property <color> on-surface-variant: dark-mode ? #C4C6D0 : #49454F;
+    in-out property <color> inverse-surface: dark-mode ? #E3E2E6 : #313033;
+    in-out property <color> inverse-on-surface: dark-mode ? #303033 : #F4EFF4;
+    in-out property <color> outline: dark-mode ? #8E9099 : #79747E;
+    in-out property <color> outline-variant: dark-mode ? #44474F : #CAC4D0;
 
     // Specular Fresnel Highlights & Glass Scrim Overlays
-    out property <color> specular-rim: #ffffff14;           // 8% white glass specular edge
-    out property <color> specular-rim-active: #ffffff33;    // 20% active component glass edge
-    out property <color> specular-rim-glow: #ffffff50;      // 31% focus highlight edge
-    out property <color> glass-scrim-thin: #0b0a0e40;       // 25% organic scrim
-    out property <color> glass-scrim-medium: #0b0a0e80;     // 50% organic scrim
-    out property <color> glass-scrim-deep: #0b0a0ecc;       // 80% organic scrim
-    out property <color> glass-card: #1e1b2488;             // 53% translucent blur pass-through
+    out property <color> specular-rim: dark-mode ? #ffffff14 : #00000012;
+    out property <color> specular-rim-active: dark-mode ? #ffffff33 : #00000028;
+    out property <color> specular-rim-glow: dark-mode ? #ffffff50 : #00000040;
+    out property <color> glass-scrim-thin: dark-mode ? #0b0a0e40 : #e8e4f344;
+    out property <color> glass-scrim-medium: dark-mode ? #0b0a0e80 : #e8e4f388;
+    out property <color> glass-scrim-deep: dark-mode ? #0b0a0ecc : #eae6f5cc;
+    out property <color> glass-card: dark-mode ? #1e1b2488 : #f4f0fa99;
 
     // Hardware Sensor / Privacy Indicators
     out property <color> privacy-green: #48E885;
@@ -78,7 +78,8 @@ export global Theme {
 
     // Launcher Icon Preferences (synced from penumbra-settings DisplayConfig)
     in-out property <bool> themed-icons: false;
-    in-out property <string> icon-shape: "squircle";        // "squircle", "circle", "rounded", "pill", "clover", "flower", "arch", "diamond"
+    in-out property <string> icon-shape: "squircle";        // "squircle", "circle", "rounded", "pill", "clover", "flower", "arch", "diamond", "none"
+    in-out property <bool> show-dock-background: true;
     out property <bool> icon-is-path-shape:
         root.icon-shape == "clover" || root.icon-shape == "flower" || root.icon-shape == "arch" || root.icon-shape == "diamond";
     out property <length> icon-shape-radius:

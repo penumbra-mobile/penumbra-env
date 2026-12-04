@@ -13,47 +13,32 @@
 //    handheld ergonomic guidelines for comfortable thumb interaction.
 
 export global Theme {
-    // Surface & Background Roles (Android 17 Deep Night Palette)
-    // Root window background: Deep dark night base matching Pixel screenshots.
-    out property <color> base-surface: #111318;
-    // Lowest elevation recessed surface.
-    out property <color> surface-lowest: #0b0d11;
-    // Group container cards (Surface Low - soft, dark warm grey).
-    out property <color> surface-low: #1d1f24;
-    // Interactive hover/press highlight layer.
-    out property <color> surface-high: #282a30;
+    in-out property <bool> dark-mode: true;
+
+    // Surface & Background Roles (Android 17 Deep Night / Light M3E Palette)
+    out property <color> base-surface: dark-mode ? #111318 : #fef7ff;
+    out property <color> surface-lowest: dark-mode ? #0b0d11 : #ffffff;
+    out property <color> surface-low: dark-mode ? #1d1f24 : #f3edf7;
+    out property <color> surface-high: dark-mode ? #282a30 : #ece6f0;
     // Elevated search bar and capsule buttons (Surface Container High).
-    out property <color> surface-container-high: #1e2025;
-    // Highest elevation chips and switches.
-    out property <color> surface-highest: #33363f;
-    // Inactive track and disabled surface tone.
-    out property <color> surface-variant: #44474f;
+    out property <color> surface-container-high: dark-mode ? #1e2025 : #e6e0e9;
+    out property <color> surface-highest: dark-mode ? #33363f : #e6e0e9;
+    out property <color> surface-variant: dark-mode ? #44474f : #e7e0ec;
 
     // Accent & Semantic Roles (Material You Dynamic Palette)
-    // Primary accent hue used for active toggles, highlights, and focus states.
-    out property <color> primary: #d0bcff;
-    // High-contrast text/icon color layered over `primary`.
-    out property <color> on-primary: #381e72;
-    // Muted accent container for badges and active card backgrounds.
-    out property <color> primary-container: #4f378b;
-    // High-contrast text/icon color layered over `primary-container`.
-    out property <color> on-primary-container: #eaddff;
-    // Secondary neutral accent.
-    out property <color> secondary: #ccc2dc;
-    // High-contrast text/icon color layered over `secondary`.
-    out property <color> on-secondary: #332d41;
+    out property <color> primary: dark-mode ? #d0bcff : #6750a4;
+    out property <color> on-primary: dark-mode ? #381e72 : #ffffff;
+    out property <color> primary-container: dark-mode ? #4f378b : #eaddff;
+    out property <color> on-primary-container: dark-mode ? #eaddff : #21005d;
+    out property <color> secondary: dark-mode ? #ccc2dc : #625b71;
+    out property <color> on-secondary: dark-mode ? #332d41 : #ffffff;
 
     // Content & Typography Colors
-    // Primary text: soft white/cream with natural luminance.
-    out property <color> on-surface: #e6e0e9;
-    // Secondary text & subtitles: warm lavender/grey.
-    out property <color> on-surface-variant: #938f99;
-    // Group subheaders: soft, muted pastel purple.
-    out property <color> subheader: #a8c7fa;
-    // Subtle border outline color.
-    out property <color> outline: #3b3d45;
-    // Hairline divider color.
-    out property <color> outline-variant: #44474f;
+    out property <color> on-surface: dark-mode ? #e6e0e9 : #1c1b1f;
+    out property <color> on-surface-variant: dark-mode ? #938f99 : #49454f;
+    out property <color> subheader: dark-mode ? #a8c7fa : #0b57d0;
+    out property <color> outline: dark-mode ? #3b3d45 : #79747e;
+    out property <color> outline-variant: dark-mode ? #44474f : #cac4d0;
 
     // Hardware & Status Indicators
     // Positive state (connected Wi-Fi, paired Bluetooth, good battery health).

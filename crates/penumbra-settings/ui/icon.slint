@@ -10,11 +10,13 @@
 // 3. Dynamic Color Tinting: Inherits reactive coloring via `icon-color` for focus,
 //    active, connected, and error states across the UI.
 
+import { Theme } from "theme.slint";
+
 export component Icon inherits Rectangle {
     /// Semantic identifier of the icon to render (e.g. "wifi", "bluetooth", "chevron-left").
     in property <string> name;
     /// Foreground stroke color applied to the vector path.
-    in property <color> icon-color: #ffffff;
+    in property <color> icon-color: Theme.on-surface;
     /// Bounding square dimension of the icon in layout coordinates (default 20px).
     in property <length> icon-size: 20px;
 

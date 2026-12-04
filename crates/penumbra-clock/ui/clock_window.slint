@@ -289,7 +289,7 @@ export component ClockWindow inherits Window {
                             border-radius: 28px;
                             background: root.primary-container;
                             border-width: 1px;
-                            border-color: #ffffff33;
+                            border-color: #88888828;
                             VerticalLayout {
                                 padding: 18px;
                                 spacing: 12px;
@@ -331,7 +331,7 @@ export component ClockWindow inherits Window {
                             border-radius: 28px;
                             background: root.surface-low;
                             border-width: 1px;
-                            border-color: #ffffff14;
+                            border-color: #88888828;
                             Text {
                                 text: @tr("No alarms set.\nTap + to create an alarm.");
                                 font-size: 14px;
@@ -345,7 +345,7 @@ export component ClockWindow inherits Window {
                             border-radius: 28px;
                             background: alarm.enabled ? root.surface-high : root.surface-low;
                             border-width: 1px;
-                            border-color: alarm.enabled ? #ffffff22 : #ffffff14;
+                            border-color: alarm.enabled ? #88888828 : #88888828;
                             animate background { duration: 150ms; }
 
                             TouchArea {
@@ -423,7 +423,7 @@ export component ClockWindow inherits Window {
                     border-radius: 20px;
                     background: fab-alarm.pressed ? root.primary : root.primary-container;
                     border-width: 1px;
-                    border-color: #ffffff33;
+                    border-color: #88888828;
                     ClockIcon {
                         x: (parent.width - self.width) / 2;
                         y: (parent.height - self.height) / 2;
@@ -474,7 +474,7 @@ export component ClockWindow inherits Window {
                             border-radius: 32px;
                             background: root.surface-low;
                             border-width: 1px;
-                            border-color: #ffffff14;
+                            border-color: #88888828;
                             VerticalLayout {
                                 padding: 22px;
                                 spacing: 6px;
@@ -507,7 +507,7 @@ export component ClockWindow inherits Window {
                             border-radius: 26px;
                             background: root.surface-low;
                             border-width: 1px;
-                            border-color: #ffffff14;
+                            border-color: #88888828;
                             HorizontalLayout {
                                 padding-left: 20px;
                                 padding-right: 16px;
@@ -568,7 +568,7 @@ export component ClockWindow inherits Window {
                     border-radius: 20px;
                     background: fab-city.pressed ? root.primary : root.primary-container;
                     border-width: 1px;
-                    border-color: #ffffff33;
+                    border-color: #88888828;
                     ClockIcon {
                         x: (parent.width - self.width) / 2;
                         y: (parent.height - self.height) / 2;
@@ -599,7 +599,7 @@ export component ClockWindow inherits Window {
                         border-radius: 36px;
                         background: root.surface-low;
                         border-width: 1px;
-                        border-color: #ffffff14;
+                        border-color: #88888828;
                         Text {
                             text: root.timer-setup-display;
                             font-size: 56px;
@@ -626,7 +626,7 @@ export component ClockWindow inherits Window {
                             border-radius: 21px;
                             background: root.timer-setup-secs == p.secs ? root.primary-container : root.surface-high;
                             border-width: 1px;
-                            border-color: #ffffff14;
+                            border-color: #88888828;
                             Text {
                                 text: p.label;
                                 font-size: 13px;
@@ -653,7 +653,7 @@ export component ClockWindow inherits Window {
                             border-radius: 23px;
                             background: root.surface-low;
                             border-width: 1px;
-                            border-color: #ffffff14;
+                            border-color: #88888828;
                             Text {
                                 text: adj.label;
                                 font-size: 14px;
@@ -698,7 +698,7 @@ export component ClockWindow inherits Window {
                         border-radius: 40px;
                         background: root.timer-ringing ? root.primary-container : root.surface-low;
                         border-width: 1px;
-                        border-color: root.timer-ringing ? #ffffff33 : #ffffff14;
+                        border-color: root.timer-ringing ? #88888828 : #88888828;
 
                         VerticalLayout {
                             padding: 24px;
@@ -797,7 +797,7 @@ export component ClockWindow inherits Window {
                     border-radius: 36px;
                     background: root.surface-low;
                     border-width: 1px;
-                    border-color: #ffffff14;
+                    border-color: #88888828;
                     HorizontalLayout {
                         alignment: center;
                         spacing: 4px;
@@ -909,7 +909,7 @@ export component ClockWindow inherits Window {
             height: 72px;
             background: root.surface-low;
             border-width: 1px;
-            border-color: #ffffff14;
+            border-color: #88888828;
 
             HorizontalLayout {
                 padding-left: 8px;
@@ -973,7 +973,7 @@ export component ClockWindow inherits Window {
             border-radius: 32px;
             background: root.surface-low;
             border-width: 1px;
-            border-color: #ffffff22;
+            border-color: #88888828;
             TouchArea {}
 
             editor-col := VerticalLayout {
@@ -1142,7 +1142,7 @@ export component ClockWindow inherits Window {
             border-radius: 32px;
             background: root.surface-low;
             border-width: 1px;
-            border-color: #ffffff22;
+            border-color: #88888828;
             TouchArea {}
 
             VerticalLayout {

@@ -106,6 +106,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Set initial page from CLI argument
     window.set_active_page(initial_page.as_str().into());
+    let dark_mode = penumbra_services::color_scheme::read_system_dark_mode();
+    window.set_dark_theme(dark_mode);
+    window.global::<Theme>().set_dark_mode(dark_mode);
 
     // Connect App Controller & Hardware Reactivity
     app::setup_app(
@@ -115,6 +118,71 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         power_backend,
         rt.handle().clone(),
     );
+
+    // Wireless Displays scan (mDNS via avahi-browse)
+    let scan_weak = ui_weak.clone();
+    window.on_scan_wireless_displays(move || {
+        if let Some(w) = scan_weak.upgrade() {
+            w.set_wireless_scanning(true);
+        }
+        let weak = scan_weak.clone();
+        std::thread::spawn(move || {
+            let mut sinks = Vec::new();
+            if let Ok(out) = std::process::Command::new("avahi-browse")
+                .args(["-rtpk", "_googlecast._tcp"])
+                .output()
+            {
+                let stdout = String::from_utf8_lossy(&out.stdout);
+                for line in stdout.lines() {
+                    // Format: =;iface;IPv4;Name;_googlecast._tcp;local;host;ip;port;txt
+                    let parts: Vec<&str> = line.split(';').collect();
+                    if parts.first() == Some(&"=") && parts.len() >= 9 {
+                        let name = parts[3].to_string();
+                        let ip = parts[7].to_string();
+                        let port = parts[8].to_string();
+                        sinks.push(WirelessDisplaySink {
+                            id: format!("{ip}:{port}").into(),
+                            name: name.into(),
+                            protocol: "Chromecast".into(),
+                            address: format!("{ip}:{port}").into(),
+                            attached: false,
+                        });
+                    }
+                }
+            }
+            let _ = slint::invoke_from_event_loop(move || {
+                if let Some(w) = weak.upgrade() {
+                    w.set_wireless_sinks(std::rc::Rc::new(slint::VecModel::from(sinks)).into());
+                    w.set_wireless_scanning(false);
+                }
+            });
+        });
+    });
+
+    // Car Projection UDS control (/run/penumbra-auto-shell.sock)
+    window.on_car_projection_toggle(|mode, transport| {
+        let mode_str = mode.to_string();
+        let transport_str = transport.to_string();
+        std::thread::spawn(move || {
+            use std::io::Write;
+            if let Ok(mut sock) = std::os::unix::net::UnixStream::connect("/run/penumbra-auto-shell.sock") {
+                let _ = writeln!(sock, r#"{{"cmd":"set-mode","mode":{{"protocol":"{mode_str}"}}}}"#);
+                let _ = writeln!(sock, r#"{{"cmd":"set-transport","transport":"{transport_str}"}}"#);
+                let _ = writeln!(sock, r#"{{"cmd":"connect"}}"#);
+            }
+        });
+    });
+
+    // Dark / Light mode toggle is handled in app::setup_app
+
+    // Dock background visibility toggle
+    window.on_toggle_dock_background(|show| {
+        if let Ok(home) = std::env::var("HOME") {
+            let dir = std::path::PathBuf::from(home).join(".config/penumbra");
+            let _ = std::fs::create_dir_all(&dir);
+            let _ = std::fs::write(dir.join("dock-background"), if show { "1" } else { "0" });
+        }
+    });
 
     // 5. Handle runtime D-Bus activation requests from subsequent CLI launches or quick settings
     let weak = ui_weak.clone();

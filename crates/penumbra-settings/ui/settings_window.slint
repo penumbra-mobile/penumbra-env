@@ -1,4 +1,5 @@
 import { Theme } from "theme.slint";
+export { Theme }
 import { Icon } from "icon.slint";
 import { TopBarNav } from "components/top_bar_nav.slint";
 import { DesktopSidebar } from "components/desktop_sidebar.slint";
@@ -6,6 +7,8 @@ import { PageMain, SearchResultData } from "pages/page_main.slint";
 import { PageWifi, WifiApData } from "pages/page_wifi.slint";
 import { PageMobile, ApnEntryData, ESimProfileData } from "pages/page_mobile.slint";
 import { PageBluetooth, BtDeviceData } from "pages/page_bluetooth.slint";
+import { PageCarProjection } from "pages/page_car_projection.slint";
+import { PageWirelessDisplays, WirelessDisplaySink } from "pages/page_wireless_displays.slint";
 import { PageDisplay, DisplayItemData } from "pages/page_display.slint";
 import { PageAppearance, WallpaperEntry } from "pages/page_appearance.slint";
 import { PageBattery } from "pages/page_battery.slint";
@@ -288,6 +291,17 @@ export component SettingsWindow inherits Window {
     callback toggle-hide-on-physical(bool);
     callback select-virtual-keyboard(string);
     callback refresh-keyboard-scan();
+
+    in-out property <[WirelessDisplaySink]> wireless-sinks: [];
+    in-out property <bool> wireless-scanning: false;
+    callback scan-wireless-displays();
+    callback wireless-toggle-attach(string);
+    callback car-projection-toggle(string, string);
+    in-out property <bool> auto-rotate: true;
+    in-out property <int> rotation-deg: 0;
+    callback toggle-auto-rotate(bool);
+    callback rotation-selected(int);
+    callback toggle-dock-background(bool);
     callback set-lock-swipe();
     callback set-lock-none();
     callback set-lock-pin(string);
@@ -307,6 +321,8 @@ export component SettingsWindow inherits Window {
         root.active-page == "wifi" ? "Internet & Wi-Fi" :
         root.active-page == "mobile" ? "Mobile network & eSIM" :
         root.active-page == "bluetooth" ? "Connected Devices" :
+        root.active-page == "car-projection" ? "Car Projection" :
+        root.active-page == "wireless-displays" ? "Wireless Displays" :
         root.active-page == "display" ? "Displays & Convergence" :
         root.active-page == "appearance" ? "Wallpaper & style" :
         root.active-page == "battery" ? "Battery & Power" :
@@ -454,6 +470,22 @@ export component SettingsWindow inherits Window {
                     esim-download-profile(c) => { root.esim-download-profile(c); }
                 }
 
+                if root.active-page == "car-projection": PageCarProjection {
+                    width: parent.width;
+                    height: parent.height;
+                    dark-mode: Theme.dark-mode;
+                    toggle-connection => {
+                        root.car-projection-toggle(self.selected-mode, self.selected-transport);
+                    }
+                }
+                if root.active-page == "wireless-displays": PageWirelessDisplays {
+                    width: parent.width;
+                    height: parent.height;
+                    sinks: root.wireless-sinks;
+                    scanning: root.wireless-scanning;
+                    scan-requested => { root.scan-wireless-displays(); }
+                    toggle-attach(id) => { root.wireless-toggle-attach(id); }
+                }
                 if root.active-page == "bluetooth": PageBluetooth {
                     width: 100%; height: 100%;
                     bt-enabled <=> root.bt-enabled;
@@ -519,6 +551,7 @@ export component SettingsWindow inherits Window {
                     toggle-dark-theme(v) => { root.toggle-dark-theme(v); }
                     toggle-dynamic-monet(v) => { root.toggle-dynamic-monet(v); }
                     toggle-themed-icons(v) => { root.toggle-themed-icons(v); }
+                    toggle-dock-background(v) => { root.toggle-dock-background(v); }
                     icon-shape-changed(s) => { root.icon-shape-changed(s); }
                     select-wallpaper(p) => { root.select-wallpaper(p); }
                     clear-wallpaper => { root.clear-wallpaper(); }
@@ -755,6 +788,22 @@ export component SettingsWindow inherits Window {
                     esim-download-profile(c) => { root.esim-download-profile(c); }
                 }
 
+                if root.active-page == "car-projection": PageCarProjection {
+                    width: parent.width;
+                    height: parent.height;
+                    dark-mode: Theme.dark-mode;
+                    toggle-connection => {
+                        root.car-projection-toggle(self.selected-mode, self.selected-transport);
+                    }
+                }
+                if root.active-page == "wireless-displays": PageWirelessDisplays {
+                    width: parent.width;
+                    height: parent.height;
+                    sinks: root.wireless-sinks;
+                    scanning: root.wireless-scanning;
+                    scan-requested => { root.scan-wireless-displays(); }
+                    toggle-attach(id) => { root.wireless-toggle-attach(id); }
+                }
                 if root.active-page == "bluetooth": PageBluetooth {
                     width: 100%;
                     height: 100%;
@@ -769,6 +818,11 @@ export component SettingsWindow inherits Window {
                 }
 
                 if root.active-page == "display": PageDisplay {
+                    auto-rotate <=> root.auto-rotate;
+                    rotation-deg <=> root.rotation-deg;
+                    toggle-auto-rotate(v) => { root.toggle-auto-rotate(v); }
+                    rotation-selected(d) => { root.rotation-selected(d); }
+                    open-wireless-displays => { root.active-page = "wireless-displays"; }
                     width: 100%;
                     height: 100%;
                     brightness <=> root.brightness;
@@ -817,6 +871,7 @@ export component SettingsWindow inherits Window {
                     toggle-dark-theme(v) => { root.toggle-dark-theme(v); }
                     toggle-dynamic-monet(v) => { root.toggle-dynamic-monet(v); }
                     toggle-themed-icons(v) => { root.toggle-themed-icons(v); }
+                    toggle-dock-background(v) => { root.toggle-dock-background(v); }
                     icon-shape-changed(s) => { root.icon-shape-changed(s); }
                     select-wallpaper(p) => { root.select-wallpaper(p); }
                     clear-wallpaper => { root.clear-wallpaper(); }

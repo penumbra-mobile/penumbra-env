@@ -1,7 +1,9 @@
 // Font-independent stroke icons on a 24x24 grid. Unknown names render the app grid.
+import { Theme } from "theme.slint";
+
 export component Icon inherits Rectangle {
     in property <string> name;
-    in property <color> icon-color: #ffffff;
+    in property <color> icon-color: Theme.on-surface;
     in property <length> icon-size: 20px;
 
     property <string> d: root.name == "close" ? "M6 6 L18 18 M18 6 L6 18"
