@@ -22,7 +22,8 @@ A Material 3 Expressive settings application with instant search and single-inst
 
 - **Network & Internet:** Wi-Fi scanning/connection via `NetworkManager`, cellular status, and VPN/airplane mode.
 - **Connected Devices:** Bluetooth discovery, pairing, and connection management.
-- **Display & Convergence:** Dark theme, display scaling, external monitor arrangement, and notch/display configuration.
+- **Display & Convergence:** Dark theme, display scaling, screen rotation (`Auto-rotate` / manual orientation), external monitor arrangement, and notch/display configuration.
+- **Connected Devices:** Bluetooth discovery, pairing, Car Projection (`penumbra-auto-shell`), and Wireless Displays (`penumbra-cast`).
 - **Wallpaper & Style:** Wallpaper browser and dynamic Monet tonal palette generation.
 - **Security & Privacy:** Lockscreen mode (Swipe, PIN, Password, Fingerprint).
 - **Virtual Keyboard:** Switching between `penumbra-keyboard` and external Wayland keyboards (`squeekboard`, `wvkbd`).
@@ -46,3 +47,10 @@ A Material 3 Expressive settings application with instant search and single-inst
 
 - **`penumbra-greeter`:** `greetd`-compatible mobile display manager login frontend with automatic timezone detection.
 - **`penumbra-keyboard`:** Wayland layer-shell virtual keyboard (`zwp_input_method_v2` + `virtual-keyboard-v1` over `/dev/uinput`) with multi-layout support.
+
+---
+
+## 6. Car Projection & Wireless Casting (`crates/penumbra-auto-shell` & `crates/penumbra-cast`)
+
+- **`penumbra-cast`:** Wireless display casting and automotive projection protocol backend.
+- **`penumbra-auto-shell`:** Automotive / car projection shell UI synced with system Monet light/dark theming and localized across `de`, `es`, `fr`, `it`, and `ro`.

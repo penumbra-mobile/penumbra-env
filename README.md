@@ -46,8 +46,9 @@ It delivers a complete Material 3 Expressive mobile shell (home screen, app draw
 - **Dual-Mode Split Shade**: Pull down from the top-left edge to open **Notifications & Media**, or pull down from the top-right edge to open **Quick Settings**.
 - **Lateral Swipe Navigation**: Fluid horizontal swipe gesture to glide between Notifications and Quick Settings views.
 - **Flush Edge & Floating Status Pills**: Shade cards start flush against the top screen bezel, framed by rounded status pills for time, battery percentage, charging state, and network connectivity.
-- **M3 Expressive Slates**: Two-column Quick Settings grid with active blue pastilles, contextual sublabels, and automatic marquee scrolling for long text.
+- **M3 Expressive Slates**: Two-column Quick Settings grid in portrait (expanding to four columns in landscape) with active Monet pastilles, contextual sublabels, manual **Orientation** (`Portrait` / `Landscape`) switch, and automatic marquee scrolling for long text.
 - **Integrated Controls**: Touch-friendly brightness slider, volume modal with system sync, MPRIS media playback controls, and power dialog.
+- **Full Screen Rotation & Animation**: Native `0°`/`90°`/`180°`/`270°` compositor output transforms with a 280ms emphasized-decelerate transition, rotated touch mapping, and responsive landscape layouts across Homescreen, App Drawer, and Overview.
 
 ### Home Screen & App Organization
 - **Consistent Mobile Proportions**: 64px continuous squircles with 18px radii, 84% icon scaling, and 13px medium typography matching modern Android proportions.
@@ -64,7 +65,7 @@ It delivers a complete Material 3 Expressive mobile shell (home screen, app draw
 
 ### Native Mobile Settings (`penumbra-settings`)
 - **First-Class Mobile Experience**: Standalone native settings app built with grouped Material 3 cards.
-- **Settings Categories**: Network & Internet, Connected Devices (Bluetooth), Apps, Notifications, Sound & Vibration, Display (Dark theme), Wallpaper & Style, Security & Privacy, and Virtual Keyboard configuration.
+- **Settings Categories**: Network & Internet, Connected Devices (Bluetooth, Car Projection, Wireless Displays), Apps, Notifications, Sound & Vibration, Display (Dark theme, scaling, rotation), Wallpaper & Style, Security & Privacy, and Virtual Keyboard configuration.
 - **Single-Instance D-Bus Service**: Instant navigation to specific subpages via D-Bus activation or Quick Settings shortcuts.
 
 ### Display Manager Greeter & Lockscreen (`penumbra-greeter`)
@@ -111,6 +112,8 @@ Penumbra is designed as a modular workspace of focused Rust crates:
 | [`penumbra-clock`](crates/penumbra-clock) | World clock, alarms, timers, and stopwatch. |
 | [`penumbra-greeter`](crates/penumbra-greeter) | Mobile display manager login screen frontend compatible with `greetd`. |
 | [`penumbra-applets`](crates/penumbra-applets) | Shared Slint applets (calendar, telemetry) for shell panels. |
+| [`penumbra-cast`](crates/penumbra-cast) | Wireless display casting and Android Auto / CarPlay projection protocol stack. |
+| [`penumbra-auto-shell`](crates/penumbra-auto-shell) | In-vehicle / car projection shell UI with Monet light/dark theming. |
 | [`layer-shell-slint`](crates/layer-shell-slint) | Wayland `wlr-layer-shell` backend for Slint with GPU Wayland EGL (`FemtoVGRenderer`) and CPU `SoftwareRenderer` fallback. |
 
 ---
