@@ -552,6 +552,9 @@ fn app_elements(
             .unwrap_or_default();
         // Smithay draws a single element slice front-to-back (index 0 on top),
         // so popups must precede the parent surface, with nested popups reversed.
+        let is_fs = server.is_active_phone_fullscreen();
+        let draw_y = if is_fs { 0 } else { APP_Y };
+        let draw_h = if is_fs { lh } else { app_h };
         let popups: Vec<_> =
             smithay::desktop::PopupManager::popups_for_surface(&surface).collect();
         for (popup, popup_offset) in popups.into_iter().rev() {
@@ -559,7 +562,7 @@ fn app_elements(
                 surface_elements(
                     renderer,
                     popup.wl_surface(),
-                    canvas.loc(popup_offset.x, APP_Y + popup_offset.y),
+                    canvas.loc(popup_offset.x, draw_y + popup_offset.y),
                     canvas.scale,
                 ),
                 canvas.scale,
@@ -570,11 +573,11 @@ fn app_elements(
             surface_elements(
                 renderer,
                 &surface,
-                canvas.loc(-geo_loc.x, APP_Y - geo_loc.y),
+                canvas.loc(-geo_loc.x, draw_y - geo_loc.y),
                 canvas.scale,
             ),
             canvas.scale,
-            canvas.rect(0, APP_Y, lw, app_h),
+            canvas.rect(0, draw_y, lw, draw_h),
         ));
     }
     elements
@@ -846,7 +849,9 @@ fn render_frame(state: &mut NativeState, buffer: &mut Dmabuf) -> Result<(), Box<
             && server.nav_switch_spring.is_none()
             && server.nav_switch_dx.abs() <= 0.5
         {
-            let app_h = (logical_h - (PHONE_H - APP_H)).max(1);
+            let is_fs = server.is_active_phone_fullscreen();
+            let app_h = if is_fs { logical_h } else { (logical_h - (PHONE_H - APP_H)).max(1) };
+            let app_y = if is_fs { 0 } else { APP_Y };
             let backing_buf = smithay::backend::renderer::element::solid::SolidColorBuffer::new(
                 (logical_w, app_h),
                 Color32F::new(0.0431, 0.0392, 0.0549, 1.0),
@@ -854,7 +859,7 @@ fn render_frame(state: &mut NativeState, buffer: &mut Dmabuf) -> Result<(), Box<
             smithay::backend::renderer::element::AsRenderElements::<GlesRenderer>::render_elements(
                 &backing_buf,
                 renderer,
-                canvas.loc(0, APP_Y).into(),
+                canvas.loc(0, app_y).into(),
                 smithay::utils::Scale::from(canvas.scale),
                 1.0,
             )
@@ -864,8 +869,16 @@ fn render_frame(state: &mut NativeState, buffer: &mut Dmabuf) -> Result<(), Box<
 
     // (Card corner masks removed — they were causing UI breakage. Flat card rendering is used instead.)
 
-    // Phone Layer 3: status bar and nav bar.
-    let top = layer_elements(renderer, &server.output_a, canvas, Layer::Top);
+    // Phone Layer 3: status bar and nav bar (hidden during fullscreen video playback unless shade/drawer is open).
+    let top = if server.is_active_phone_fullscreen()
+        && !server.shell_state.drawer_open
+        && !server.shell_state.drawer_dragging
+        && server.shell_state.drawer_progress <= 0.001
+    {
+        Vec::new()
+    } else {
+        layer_elements(renderer, &server.output_a, canvas, Layer::Top)
+    };
     // Quick settings, Power dialog, Volume modal, and Lockscreen sit on the Overlay layer.
     let overlay = if server.shell_state.drawer_open
         || server.shell_state.drawer_dragging
@@ -1476,6 +1489,9 @@ pub fn run(_compositor: &mut PenumbraCompositor) -> Result<(), Box<dyn Error>> {
     let input_method_state = InputMethodManagerState::new::<PenumbraServerState, _>(&dh, |_client| true);
     let virtual_keyboard_state = VirtualKeyboardManagerState::new::<PenumbraServerState, _>(&dh, |_client| true);
     let viewporter_state = smithay::wayland::viewporter::ViewporterState::new::<PenumbraServerState>(&dh);
+    let single_pixel_buffer_state = smithay::wayland::single_pixel_buffer::SinglePixelBufferState::new::<PenumbraServerState>(&dh);
+    let idle_inhibit_state = smithay::wayland::idle_inhibit::IdleInhibitManagerState::new::<PenumbraServerState>(&dh);
+    let xdg_activation_state = smithay::wayland::xdg_activation::XdgActivationState::new::<PenumbraServerState>(&dh);
     let output_a = Output::new(
         "DSI-1".to_string(),
         PhysicalProperties {
@@ -1516,6 +1532,10 @@ pub fn run(_compositor: &mut PenumbraCompositor) -> Result<(), Box<dyn Error>> {
         input_method_state,
         virtual_keyboard_state,
         viewporter_state,
+        single_pixel_buffer_state,
+        idle_inhibit_state,
+        xdg_activation_state,
+        idle_inhibitor_surfaces: std::collections::HashSet::new(),
         last_text_input_active: false,
         active_osk_height: 0,
         seat,

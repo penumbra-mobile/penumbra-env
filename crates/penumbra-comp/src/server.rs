@@ -25,10 +25,11 @@ use smithay::{
         },
         winit::{self, WinitEvent},
     },
-    delegate_compositor, delegate_data_device, delegate_dmabuf, delegate_input_method_manager,
-    delegate_layer_shell, delegate_output, delegate_seat, delegate_shm,
-    delegate_text_input_manager, delegate_viewporter, delegate_virtual_keyboard_manager,
-    delegate_xdg_decoration, delegate_xdg_shell,
+    delegate_compositor, delegate_data_device, delegate_dmabuf, delegate_idle_inhibit,
+    delegate_input_method_manager, delegate_layer_shell, delegate_output, delegate_seat,
+    delegate_shm, delegate_single_pixel_buffer, delegate_text_input_manager, delegate_viewporter,
+    delegate_virtual_keyboard_manager, delegate_xdg_activation, delegate_xdg_decoration,
+    delegate_xdg_shell,
     desktop::{layer_map_for_output, space::Space, LayerMap, LayerSurface, Window, WindowSurfaceType},
     input::{
         keyboard::FilterResult,
@@ -128,6 +129,10 @@ pub struct PenumbraServerState {
     pub input_method_state: InputMethodManagerState,
     pub virtual_keyboard_state: VirtualKeyboardManagerState,
     pub viewporter_state: smithay::wayland::viewporter::ViewporterState,
+    pub single_pixel_buffer_state: smithay::wayland::single_pixel_buffer::SinglePixelBufferState,
+    pub idle_inhibit_state: smithay::wayland::idle_inhibit::IdleInhibitManagerState,
+    pub xdg_activation_state: smithay::wayland::xdg_activation::XdgActivationState,
+    pub idle_inhibitor_surfaces: std::collections::HashSet<smithay::reexports::wayland_server::backend::ObjectId>,
     pub last_text_input_active: bool,
     pub active_osk_height: i32,
 
@@ -240,6 +245,7 @@ pub struct PhoneTask {
     pub id: u32,
     pub window: Window,
     pub is_migrated_desktop: bool,
+    pub is_fullscreen: bool,
 }
 
 impl PhoneTask {
@@ -307,9 +313,9 @@ impl PenumbraServerState {
             self.space.map_element(window.clone(), (0, APP_Y), false);
             // Insert behind foreground phone task so active mobile app is uninterrupted
             if self.phone_tasks.is_empty() {
-                self.phone_tasks.push(PhoneTask { id: task_id, window, is_migrated_desktop: true });
+                self.phone_tasks.push(PhoneTask { id: task_id, window, is_migrated_desktop: true, is_fullscreen: false });
             } else {
-                self.phone_tasks.insert(1, PhoneTask { id: task_id, window, is_migrated_desktop: true });
+                self.phone_tasks.insert(1, PhoneTask { id: task_id, window, is_migrated_desktop: true, is_fullscreen: false });
             }
         }
         self.publish_phone_tasks();
@@ -447,11 +453,13 @@ impl PenumbraServerState {
             }
         }
 
+        let is_fullscreen_app = self.is_active_phone_fullscreen();
         if let Some(l) = map_a.layer_under(Layer::Top, pos) {
             let ns = l.namespace();
             let skip_layer = (ns == "penumbra-keyboard"
                 && (!keyboard_open || effective_osk_h <= 0 || pos.y < (lh - effective_osk_h) as f64))
-                || (ns == "penumbra-nav-bar" && self.app_drawer_progress > 0.05);
+                || (ns == "penumbra-nav-bar" && self.app_drawer_progress > 0.05)
+                || (is_fullscreen_app && (ns == "penumbra-top-bar" || ns == "penumbra-nav-bar"));
             if !skip_layer {
                 let geo = map_a.layer_geometry(l).unwrap_or_default();
                 let popups: Vec<_> =
@@ -518,10 +526,15 @@ impl PenumbraServerState {
                         }
                     }
 
-                    let in_app_inset = pos.y >= APP_Y as f64 && pos.y < nav_y as f64;
+                    let app_y = if task.is_fullscreen { 0 } else { APP_Y };
+                    let in_app_inset = if task.is_fullscreen {
+                        pos.y >= 0.0 && pos.y < lh as f64
+                    } else {
+                        pos.y >= APP_Y as f64 && pos.y < nav_y as f64
+                    };
                     if in_app_inset {
                         let win_origin: Point<f64, smithay::utils::Logical> =
-                            ((-geo_loc.x) as f64, (APP_Y - geo_loc.y) as f64).into();
+                            ((-geo_loc.x) as f64, (app_y - geo_loc.y) as f64).into();
                         let rel = pos - win_origin;
                         if let Some((surf, surf_loc)) =
                             task.window.surface_under(rel, WindowSurfaceType::ALL)
@@ -758,7 +771,7 @@ impl PenumbraServerState {
                     toplevel.with_pending_state(|state| {
                         state.states.set(xdg_toplevel::State::Activated);
                         state.states.set(xdg_toplevel::State::Maximized);
-                        state.size = Some((PHONE_W, self.active_phone_app_height()).into());
+                        state.size = Some((self.phone_logical_size.0, self.active_phone_app_height()).into());
                     });
                     toplevel.send_configure();
                 }
@@ -767,6 +780,7 @@ impl PenumbraServerState {
                     id,
                     window: window.clone(),
                     is_migrated_desktop: false,
+                    is_fullscreen: false,
                 });
                 self.shell_state.mode = PhoneMode::App;
                 let _ = self.shell_state.save();
@@ -1302,14 +1316,20 @@ impl PenumbraServerState {
                 if let Some(toplevel) = task.window.toplevel() {
                     let surf = toplevel.wl_surface().clone();
                     self.output_a.enter(&surf);
+                    let target_sz = if task.is_fullscreen { (logical_w, logical_h) } else { (logical_w, app_h) };
                     toplevel.with_pending_state(|state| {
                         state.states.set(xdg_toplevel::State::Activated);
                         state.states.set(xdg_toplevel::State::Maximized);
-                        state.size = Some((logical_w, app_h).into());
+                        if task.is_fullscreen {
+                            state.states.set(xdg_toplevel::State::Fullscreen);
+                        }
+                        state.size = Some(target_sz.into());
                     });
                     toplevel.send_configure();
                 }
             }
+            self.primary_dirty = true;
+            tracing::info!(logical_w, logical_h, "Display reload applied to Output A");
             for (name, ext_out) in &self.external_outputs {
                 let ext_scale = ext_scales
                     .iter()
@@ -1810,6 +1830,16 @@ impl PenumbraServerState {
         ((lh - (PHONE_H - APP_H)) - self.active_osk_height).max(120)
     }
 
+    pub fn is_active_phone_fullscreen(&self) -> bool {
+        self.phone_app_visible()
+            && self.shell_state.mode == PhoneMode::App
+            && !self.is_nav_animating()
+            && !self.nav_gesture_active
+            && !self.nav_switch_active
+            && self.nav_switch_spring.is_none()
+            && self.phone_tasks.first().map(|t| t.is_fullscreen).unwrap_or(false)
+    }
+
     /// Dynamically resizes the active phone application window when an OSK layer surface
     /// activates or deactivates on Output A.
     pub fn update_osk_window_layout(&mut self) {
@@ -1859,10 +1889,12 @@ impl PenumbraServerState {
             let target_h = self.active_phone_app_height();
             info!(osk_h, target_h, "OSK height changed -> resizing active phone window");
             let phone_w = self.phone_logical_size.0;
+            let phone_h = self.phone_logical_size.1;
             if let Some(first) = self.phone_tasks.first() {
+                let is_fs = first.is_fullscreen;
                 if let Some(toplevel) = first.window.toplevel() {
                     toplevel.with_pending_state(|state| {
-                        state.size = Some((phone_w, target_h).into());
+                        state.size = Some(if is_fs { (phone_w, phone_h) } else { (phone_w, target_h) }.into());
                     });
                     toplevel.send_configure();
                 }
@@ -1892,13 +1924,23 @@ impl PenumbraServerState {
             self.publish_phone_tasks();
 
             let serial = smithay::utils::SERIAL_COUNTER.next_serial();
+            let phone_w = self.phone_logical_size.0;
+            let phone_h = self.phone_logical_size.1;
+            let app_h = self.active_phone_app_height();
             if let Some(first) = self.phone_tasks.first() {
+                let is_fs = first.is_fullscreen;
                 let window = first.window.clone();
                 if let Some(toplevel) = window.toplevel() {
                     toplevel.with_pending_state(|state| {
                         state.states.set(xdg_toplevel::State::Activated);
                         state.states.set(xdg_toplevel::State::Maximized);
-                        state.size = Some((PHONE_W, self.active_phone_app_height()).into());
+                        if is_fs {
+                            state.states.set(xdg_toplevel::State::Fullscreen);
+                            state.size = Some((phone_w, phone_h).into());
+                        } else {
+                            state.states.unset(xdg_toplevel::State::Fullscreen);
+                            state.size = Some((phone_w, app_h).into());
+                        }
                     });
                     toplevel.send_configure();
                     let surf = toplevel.wl_surface().clone();
@@ -2207,7 +2249,7 @@ impl XdgShellHandler for PenumbraServerState {
             let id = self.next_task_id;
             self.next_task_id += 1;
             let window_clone = window.clone();
-            self.phone_tasks.insert(0, PhoneTask { id, window, is_migrated_desktop: false });
+            self.phone_tasks.insert(0, PhoneTask { id, window, is_migrated_desktop: false, is_fullscreen: false });
 
             // Automatically switch to App mode and save state
             self.shell_state.mode = PhoneMode::App;
@@ -2436,13 +2478,31 @@ impl XdgShellHandler for PenumbraServerState {
         surface: ToplevelSurface,
         _output: Option<WlOutput>,
     ) {
+        if let Some(task) = self
+            .phone_tasks
+            .iter_mut()
+            .find(|t| t.window.toplevel().map(|tl| tl == &surface).unwrap_or(false))
+        {
+            task.is_fullscreen = true;
+            let (w, h) = self.phone_logical_size;
+            surface.with_pending_state(|state| {
+                state.states.set(xdg_toplevel::State::Fullscreen);
+                state.states.set(xdg_toplevel::State::Maximized);
+                state.states.set(xdg_toplevel::State::Activated);
+                state.size = Some((w, h).into());
+            });
+            surface.send_configure();
+            self.primary_dirty = true;
+            tracing::info!(w, h, "Phone task entered fullscreen mode");
+            return;
+        }
         let matched = self
             .space
             .elements()
             .find(|w| w.toplevel().map(|t| t == &surface).unwrap_or(false))
             .cloned();
         let Some(window) = matched else { return; };
-        if self.is_phone_task(&window) || Some(&window) == self.root_shell.as_ref() {
+        if Some(&window) == self.root_shell.as_ref() {
             return;
         }
         let id = smithay::reexports::wayland_server::Resource::id(surface.wl_surface());
@@ -2459,7 +2519,7 @@ impl XdgShellHandler for PenumbraServerState {
             .and_then(|o| self.space.output_geometry(o))
             .unwrap_or_else(|| Rectangle::new((PHONE_W, 0).into(), (1920, 1080).into()));
         surface.with_pending_state(|state| {
-            state.states.set(smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel::State::Fullscreen);
+            state.states.set(xdg_toplevel::State::Fullscreen);
             state.size = Some(out_geo.size);
         });
         surface.send_configure();
@@ -2467,6 +2527,25 @@ impl XdgShellHandler for PenumbraServerState {
     }
 
     fn unfullscreen_request(&mut self, surface: ToplevelSurface) {
+        if let Some(task) = self
+            .phone_tasks
+            .iter_mut()
+            .find(|t| t.window.toplevel().map(|tl| tl == &surface).unwrap_or(false))
+        {
+            task.is_fullscreen = false;
+            let w = self.phone_logical_size.0;
+            let h = self.active_phone_app_height();
+            surface.with_pending_state(|state| {
+                state.states.unset(xdg_toplevel::State::Fullscreen);
+                state.states.set(xdg_toplevel::State::Maximized);
+                state.states.set(xdg_toplevel::State::Activated);
+                state.size = Some((w, h).into());
+            });
+            surface.send_configure();
+            self.primary_dirty = true;
+            tracing::info!(w, h, "Phone task exited fullscreen mode");
+            return;
+        }
         let matched = self
             .space
             .elements()
@@ -2479,7 +2558,7 @@ impl XdgShellHandler for PenumbraServerState {
             .remove(&id)
             .unwrap_or(((PHONE_W + 80, 64).into(), (1024, 680).into()));
         surface.with_pending_state(|state| {
-            state.states.unset(smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel::State::Fullscreen);
+            state.states.unset(xdg_toplevel::State::Fullscreen);
             state.size = Some(size);
         });
         surface.send_configure();
@@ -2769,11 +2848,48 @@ impl XdgDecorationHandler for PenumbraServerState {
     }
 }
 
+impl smithay::wayland::idle_inhibit::IdleInhibitHandler for PenumbraServerState {
+    fn inhibit(&mut self, surface: WlSurface) {
+        self.idle_inhibitor_surfaces
+            .insert(smithay::reexports::wayland_server::Resource::id(&surface));
+    }
+
+    fn uninhibit(&mut self, surface: WlSurface) {
+        self.idle_inhibitor_surfaces
+            .remove(&smithay::reexports::wayland_server::Resource::id(&surface));
+    }
+}
+
+impl smithay::wayland::xdg_activation::XdgActivationHandler for PenumbraServerState {
+    fn activation_state(&mut self) -> &mut smithay::wayland::xdg_activation::XdgActivationState {
+        &mut self.xdg_activation_state
+    }
+
+    fn request_activation(
+        &mut self,
+        _token: smithay::wayland::xdg_activation::XdgActivationToken,
+        _token_data: smithay::wayland::xdg_activation::XdgActivationTokenData,
+        surface: WlSurface,
+    ) {
+        if let Some(id) = self
+            .phone_tasks
+            .iter()
+            .find(|t| t.window.toplevel().map(|tl| tl.wl_surface() == &surface).unwrap_or(false))
+            .map(|t| t.id)
+        {
+            self.focus_task_by_id(id);
+        }
+    }
+}
+
 delegate_xdg_shell!(PenumbraServerState);
 delegate_xdg_decoration!(PenumbraServerState);
 delegate_layer_shell!(PenumbraServerState);
 delegate_compositor!(PenumbraServerState);
 delegate_viewporter!(PenumbraServerState);
+delegate_single_pixel_buffer!(PenumbraServerState);
+delegate_idle_inhibit!(PenumbraServerState);
+delegate_xdg_activation!(PenumbraServerState);
 delegate_shm!(PenumbraServerState);
 delegate_dmabuf!(PenumbraServerState);
 delegate_seat!(PenumbraServerState);
@@ -2927,6 +3043,9 @@ impl PenumbraCompositor {
         let virtual_keyboard_state =
             VirtualKeyboardManagerState::new::<PenumbraServerState, _>(&dh, |_client| true);
         let viewporter_state = smithay::wayland::viewporter::ViewporterState::new::<PenumbraServerState>(&dh);
+        let single_pixel_buffer_state = smithay::wayland::single_pixel_buffer::SinglePixelBufferState::new::<PenumbraServerState>(&dh);
+        let idle_inhibit_state = smithay::wayland::idle_inhibit::IdleInhibitManagerState::new::<PenumbraServerState>(&dh);
+        let xdg_activation_state = smithay::wayland::xdg_activation::XdgActivationState::new::<PenumbraServerState>(&dh);
 
         let mut space = Space::<Window>::default();
 
@@ -2999,6 +3118,10 @@ impl PenumbraCompositor {
             input_method_state,
             virtual_keyboard_state,
             viewporter_state,
+            single_pixel_buffer_state,
+            idle_inhibit_state,
+            xdg_activation_state,
+            idle_inhibitor_surfaces: std::collections::HashSet::new(),
             last_text_input_active: false,
             active_osk_height: 0,
             seat,

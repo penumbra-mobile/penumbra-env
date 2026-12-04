@@ -201,6 +201,42 @@ impl InputState {
     }
 }
 
+/// Forwards a single tap (down + up + frame) to the surface under `pos`.
+fn forward_tap(
+    server: &mut PenumbraServerState,
+    input: &mut InputState,
+    touch_slot: smithay::backend::input::TouchSlot,
+    pos: Point<f64, Logical>,
+) {
+    let focus = server.phone_focus_under(pos);
+    if focus.is_none() {
+        return;
+    }
+    let serial_down = input.next_serial();
+    let time = input.time();
+    input.touch_handle.down(
+        server,
+        focus,
+        &DownEvent {
+            slot: touch_slot,
+            location: pos,
+            serial: serial_down,
+            time,
+        },
+    );
+    input.touch_handle.frame(server);
+    let serial_up = input.next_serial();
+    input.touch_handle.up(
+        server,
+        &UpEvent {
+            slot: touch_slot,
+            serial: serial_up,
+            time: input.time(),
+        },
+    );
+    input.touch_handle.frame(server);
+}
+
 fn clamp_to_canvas(x: f64, y: f64) -> Point<f64, Logical> {
     (
         x.clamp(0.0, (PHONE_W - 1) as f64),
@@ -1062,9 +1098,11 @@ pub(crate) fn handle(
                     let dy = pos.y - shade.start_pos.y;
                     let dx = (pos.x - shade.start_pos.x).abs();
 
-                    // Trigger downward drag once downward motion exceeds 5px and is downward dominant
-                    if !shade.is_dragging && dy > 5.0 && dy > dx * 0.8 {
+                    // Trigger downward drag once downward motion exceeds threshold (stricter in fullscreen video)
+                    let drag_thresh = if server.is_active_phone_fullscreen() { 14.0 } else { 5.0 };
+                    if !shade.is_dragging && dy > drag_thresh && dy > dx * 0.8 {
                         shade.is_dragging = true;
+                        server.shell_state.is_full_qs = shade.is_qs;
                     }
 
                     if shade.is_dragging {
@@ -1343,15 +1381,35 @@ pub(crate) fn handle(
                         return;
                     }
 
-                    // If tap occurred in bottom-right keyboard button area without dragging:
+                    // If tap occurred in bottom-right keyboard button area without dragging (only when not fullscreen):
                     let (lw_f, lh_f) = (server.phone_logical_size.0 as f64, server.phone_logical_size.1 as f64);
-                    if nav.start_pos.y >= (lh_f - NAV_BAR_H as f64 - 3.0) && nav.start_pos.x >= (lw_f - 57.0) && dx.abs() < 15.0 && dy.abs() < 15.0 {
+                    if !server.is_active_phone_fullscreen()
+                        && nav.start_pos.y >= (lh_f - NAV_BAR_H as f64 - 3.0)
+                        && nav.start_pos.x >= (lw_f - 57.0)
+                        && dx.abs() < 15.0
+                        && dy.abs() < 15.0
+                    {
                         penumbra_services::osk::toggle_configured_osk();
                         tracing::info!("Bottom-right keyboard button tapped -> toggling active virtual keyboard");
                         server.nav_gesture_active = false;
                         server.nav_gesture_progress = 0.0;
                         server.nav_switch_active = false;
                         server.nav_switch_dx = 0.0;
+                        return;
+                    }
+
+                    // In fullscreen video mode, short taps along the bottom edge pass through to the app UI.
+                    if server.is_active_phone_fullscreen()
+                        && !nav.is_vertical_nav
+                        && !nav.is_horizontal_quickswitch
+                        && dx.abs() < 15.0
+                        && dy.abs() < 15.0
+                    {
+                        server.nav_gesture_active = false;
+                        server.nav_gesture_progress = 0.0;
+                        server.nav_switch_active = false;
+                        server.nav_switch_dx = 0.0;
+                        forward_tap(server, input, event.slot(), nav.start_pos);
                         return;
                     }
 
@@ -1449,6 +1507,9 @@ pub(crate) fn handle(
                         server.shell_state.drawer_progress = if is_open { 1.0 } else { 0.0 };
                         server.shell_state.is_full_qs = shade.is_qs;
                         let _ = server.shell_state.save();
+                    } else if server.is_active_phone_fullscreen() {
+                        // In fullscreen mode, status bar is hidden: pass taps along the top edge to the app.
+                        forward_tap(server, input, event.slot(), shade.start_pos);
                     } else {
                         // Short tap on the status bar: expand shade
                         tracing::info!(is_qs = shade.is_qs, "Status bar tapped: expanding shade");
