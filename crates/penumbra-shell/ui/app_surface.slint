@@ -7,9 +7,10 @@ import { AppDrawer } from "app_drawer.slint";
 import { WallpaperItem, FileEntry, FolderItem, HomescreenContextMenu, WallpaperPicker } from "wallpaper_picker.slint";
 import { RecentsSwitcher, AppCardData } from "recents_switcher.slint";
 
-export { AppItem, TaskItem, HomescreenItem, WallpaperItem, FileEntry, FolderItem, RecentsSwitcher, AppCardData }
+export { Theme, AppItem, TaskItem, HomescreenItem, WallpaperItem, FileEntry, FolderItem, RecentsSwitcher, AppCardData }
 
 export component AppSurface inherits Rectangle {
+    property <bool> is-landscape: root.width > root.height;
     in-out property <int> active-mode: 0; // 0: Home, 1: Recents Overview, 2: App Drawer, 3: Active App
     in-out property <string> active-app: "terminal";
     in property <string> time-text: "17:30";
@@ -157,7 +158,7 @@ export component AppSurface inherits Rectangle {
         width: parent.width;
         height: parent.height;
         background: Theme.surface-container-lowest;
-        opacity: root.is-dragging-app ? 0.15 : (root.has-wallpaper ? (0.20 + (root.drawer-progress * 0.65)) : (root.drawer-progress * 0.85));
+        opacity: root.is-dragging-app ? 0.15 : (root.drawer-progress * 0.85);
     }
 
     // Ambient Iris Glow in the background (when no wallpaper is set)
@@ -329,9 +330,10 @@ export component AppSurface inherits Rectangle {
                             // Drag drawer interactively with incremental 1:1 touch response
                             let cur-y = self.mouse-y / 1px;
                             let delta = cur-y - self.last-drawer-y;
-                            self.drawer-drag-velocity = self.drawer-drag-velocity * 0.6 + ((-delta / 873.0) / 0.016) * 0.4;
+                            let drag-span = Math.max(1.0, (root.height / 1px) - 42.0);
+                            self.drawer-drag-velocity = self.drawer-drag-velocity * 0.6 + ((-delta / drag-span) / 0.016) * 0.4;
                             self.last-drawer-y = cur-y;
-                            root.drawer-drag-delta(-delta / 873.0);
+                            root.drawer-drag-delta(-delta / drag-span);
                         } else if (self.drag-gesture == 3) {
                             // Pull down quick settings
                             root.homescreen-pulled-down(dy);
@@ -370,9 +372,9 @@ export component AppSurface inherits Rectangle {
 
         // Top At-a-Glance Clock & Date Widget (Page 0, slides left with page-scroll)
         VerticalLayout {
-            x: 20px - (root.page-scroll * 380px);
-            y: 54px;
-            width: parent.width - 40px;
+            x: (root.is-landscape ? 28px : 20px) - (root.page-scroll * root.width);
+            y: root.is-landscape ? 52px : 54px;
+            width: root.is-landscape ? 196px : (parent.width - 40px);
             spacing: 4px;
             alignment: start;
             opacity: Math.clamp(1.0 - (root.page-scroll * 1.6), 0.0, 1.0);
@@ -385,22 +387,22 @@ export component AppSurface inherits Rectangle {
 
                 Text {
                     x: -1px; y: 0px; width: 100%;
-                    text: root.time-text; font-size: Theme.font-clock-large; font-weight: 800; color: #00000066;
+                    text: root.time-text; font-size: root.is-landscape ? 44px : Theme.font-clock-large; font-weight: 800; color: #00000066;
                     horizontal-alignment: left;
                 }
                 Text {
                     x: 1px; y: 0px; width: 100%;
-                    text: root.time-text; font-size: Theme.font-clock-large; font-weight: 800; color: #00000066;
+                    text: root.time-text; font-size: root.is-landscape ? 44px : Theme.font-clock-large; font-weight: 800; color: #00000066;
                     horizontal-alignment: left;
                 }
                 Text {
                     x: 0px; y: 2px; width: 100%;
-                    text: root.time-text; font-size: Theme.font-clock-large; font-weight: 800; color: #00000088;
+                    text: root.time-text; font-size: root.is-landscape ? 44px : Theme.font-clock-large; font-weight: 800; color: #00000088;
                     horizontal-alignment: left;
                 }
                 clock-fg := Text {
                     x: 0px; y: 0px; width: 100%;
-                    text: root.time-text; font-size: Theme.font-clock-large; font-weight: 800; color: Theme.on-surface;
+                    text: root.time-text; font-size: root.is-landscape ? 44px : Theme.font-clock-large; font-weight: 800; color: root.has-wallpaper ? #ffffff : Theme.on-surface;
                     horizontal-alignment: left;
                 }
             }
@@ -427,7 +429,7 @@ export component AppSurface inherits Rectangle {
                 }
                 date-fg := Text {
                     x: 0px; y: 0px; width: 100%;
-                    text: root.date-text; font-size: Theme.font-body; font-weight: 600; color: Theme.on-surface;
+                    text: root.date-text; font-size: Theme.font-body; font-weight: 600; color: root.has-wallpaper ? #ffffff : Theme.on-surface;
                     horizontal-alignment: left;
                 }
             }
@@ -468,13 +470,18 @@ export component AppSurface inherits Rectangle {
         // Dynamic Grid Shortcuts with Continuous Multi-Page Sliding Animation
         for item[idx] in root.homescreen-items: Rectangle {
             property <float> page-diff: (item.page * 1.0) - root.page-scroll;
+            property <int> l-slot: Math.max(0, (item.y - (item.page == 0 ? 1 : 0)) * 4 + item.x);
+            property <int> l-col: Math.mod(self.l-slot, 6);
+            property <int> l-row: Math.floor(self.l-slot / 6);
             property <bool> is-drag-hovered: root.is-dragging-app && !root.is-folder-open && root.dragging-app-item.id != item.id && item.page == root.current-page && Math.abs(root.drag-x - (self.x + 41px)) < 30px && Math.abs(root.drag-y - (self.y + 34px)) < 32px;
             // Render when within visible viewport or adjacent transitioning range
-            visible: Math.abs(self.page-diff) < 1.25;
+            visible: Math.abs(self.page-diff) < 1.25 && (!root.is-landscape || self.l-row < 2);
             opacity: (root.is-dragging-app && root.dragging-app-item.id == item.id) ? 0.0 : 1.0;
 
-            x: 16px + (self.page-diff * 412px) + (item.x * 95px) + (95px - 82px) / 2;
-            y: 52px + (item.y * 99px);
+            x: root.is-landscape
+                ? ((item.page == 0 ? 240px : (parent.width - 624px) / 2) + (self.page-diff * parent.width) + (self.l-col * 104px) + (104px - 82px) / 2)
+                : (16px + (self.page-diff * parent.width) + (item.x * 95px) + (95px - 82px) / 2);
+            y: root.is-landscape ? (48px + (self.l-row * 106px)) : (52px + (item.y * 99px));
             width: 82px;
             height: 104px;
             animate x { duration: root.is-dragging-app ? 120ms : 0ms; easing: cubic-bezier(0.2, 0.0, 0.0, 1.0); }
@@ -576,7 +583,7 @@ export component AppSurface inherits Rectangle {
         // Material 3 Expressive Worm Page Indicator (Positioned directly above dock)
         if root.num-pages > 1: Rectangle {
             x: 0px;
-            y: 742px;
+            y: root.is-landscape ? (parent.height - 148px) : 742px;
             width: parent.width;
             height: 44px;
 
@@ -650,7 +657,7 @@ export component AppSurface inherits Rectangle {
         // Persistent Mobile Bottom Dock (Fixed at bottom above nav bar)
         BottomDock {
             x: (parent.width - 380px) / 2;
-            y: 780px;
+            y: root.is-landscape ? (parent.height - 114px) : 780px;
             width: 380px;
             height: 76px;
             dock-apps: root.dock-apps;

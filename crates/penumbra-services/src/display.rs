@@ -239,6 +239,10 @@ pub struct DisplayConfig {
     pub accent_color: String,
     pub themed_icons: bool,
     pub icon_shape: String,
+    #[serde(default)]
+    pub auto_rotate: bool,
+    #[serde(default)]
+    pub rotation_deg: i32,
 }
 
 impl Default for DisplayConfig {
@@ -251,8 +255,34 @@ impl Default for DisplayConfig {
             accent_color: "blue".into(),
             themed_icons: false,
             icon_shape: "squircle".into(),
+            auto_rotate: true,
+            rotation_deg: 0,
         }
     }
+}
+
+/// Applies freedesktop/GNOME orientation lock (`gsettings`) and persists
+/// `$XDG_CONFIG_HOME/penumbra/rotation` (`auto` or degrees `0`/`90`/`180`/`270`).
+pub fn apply_system_rotation(auto_rotate: bool, rotation_deg: i32) {
+    let _ = std::process::Command::new("gsettings")
+        .args([
+            "set",
+            "org.gnome.settings-daemon.peripherals.touchscreen",
+            "orientation-lock",
+            if auto_rotate { "false" } else { "true" },
+        ])
+        .spawn();
+    if let Some(dir) = crate::color_scheme::xdg_penumbra_config_dir() {
+        let _ = std::fs::create_dir_all(&dir);
+        let val = if auto_rotate {
+            "auto".to_string()
+        } else {
+            rotation_deg.to_string()
+        };
+        let _ = std::fs::write(dir.join("rotation"), val);
+    }
+    let runtime_dir = std::env::var("XDG_RUNTIME_DIR").unwrap_or_else(|_| "/tmp".into());
+    let _ = std::fs::write(std::path::PathBuf::from(runtime_dir).join("penumbra-display-reload"), "1");
 }
 
 impl DisplayConfig {

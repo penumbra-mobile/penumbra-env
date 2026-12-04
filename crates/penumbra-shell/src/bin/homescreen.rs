@@ -45,15 +45,25 @@ fn activate_or_launch_app(target_app: &InstalledApp) {
         if !win_app_id.is_empty() {
             if win_app_id == target_id_clean
                 || win_app_id == target_app.name.to_lowercase()
-                || (!target_exec_bin.is_empty() && win_app_id == target_exec_bin)
+                || target_id_clean.ends_with(&format!(".{}", win_app_id))
+                || (!target_exec_bin.is_empty()
+                    && (win_app_id == target_exec_bin
+                        || (win_app_id.len() >= 4
+                            && (target_exec_bin.contains(&win_app_id)
+                                || win_app_id.contains(&target_exec_bin)))))
             {
                 return true;
             }
         }
 
         if !win_title.is_empty() && win_title.len() >= 3 {
-            if win_title == target_app.name.to_lowercase()
+            let target_name = target_app.name.to_lowercase();
+            let target_id_spaced = target_id_clean.replace(['-', '_'], " ");
+            if win_title == target_name
                 || win_title == target_id_clean
+                || win_title == target_id_spaced
+                || (target_name.len() >= 4 && win_title.contains(&target_name))
+                || (win_title.len() >= 4 && target_id_clean.contains(&win_title))
             {
                 return true;
             }
@@ -188,6 +198,53 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let app_drawer = AppDrawerWindow::new()?;
     let app_drawer_weak = app_drawer.as_weak();
     layer_shell_slint::sync_input_region("penumbra-app-drawer", lw, lh, 0, false);
+
+    let initial_dark = penumbra_services::color_scheme::read_system_dark_mode();
+    let read_dock_bg = || -> bool {
+        if let Ok(home) = std::env::var("HOME") {
+            if let Ok(v) = std::fs::read_to_string(std::path::PathBuf::from(home).join(".config/penumbra/dock-background")) {
+                return v.trim() != "0";
+            }
+        }
+        true
+    };
+    let initial_dock_bg = read_dock_bg();
+    let last_dark = std::rc::Rc::new(std::cell::Cell::new(initial_dark));
+    ui.global::<Theme>().set_dark_mode(initial_dark);
+    ui.global::<Theme>().set_show_dock_background(initial_dock_bg);
+    app_drawer.global::<Theme>().set_dark_mode(initial_dark);
+    let initial_palette = penumbra_shell::theme::load_current_theme();
+    penumbra_shell::apply_monet_palette!(ui.global::<Theme>(), initial_palette.clone());
+    penumbra_shell::apply_monet_palette!(app_drawer.global::<Theme>(), initial_palette);
+    let theme_timer = slint::Timer::default();
+    let ui_theme_weak = ui.as_weak();
+    let drawer_theme_weak = app_drawer.as_weak();
+    theme_timer.start(slint::TimerMode::Repeated, std::time::Duration::from_secs(1), move || {
+        let dark = penumbra_services::color_scheme::read_system_dark_mode();
+        let dock_bg = read_dock_bg();
+        let changed = last_dark.get() != dark;
+        if changed {
+            last_dark.set(dark);
+        }
+        let palette = if changed {
+            Some(penumbra_shell::theme::load_current_theme())
+        } else {
+            None
+        };
+        if let Some(w) = ui_theme_weak.upgrade() {
+            w.global::<Theme>().set_dark_mode(dark);
+            w.global::<Theme>().set_show_dock_background(dock_bg);
+            if let Some(ref p) = palette {
+                penumbra_shell::apply_monet_palette!(w.global::<Theme>(), p.clone());
+            }
+        }
+        if let Some(w) = drawer_theme_weak.upgrade() {
+            w.global::<Theme>().set_dark_mode(dark);
+            if let Some(ref p) = palette {
+                penumbra_shell::apply_monet_palette!(w.global::<Theme>(), p.clone());
+            }
+        }
+    });
 
     let active_lang = penumbra_services::i18n::active_lang_code();
     let _ = slint::select_bundled_translation(if active_lang == "en" { "" } else { &active_lang });

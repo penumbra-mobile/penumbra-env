@@ -153,6 +153,51 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     lockscreen.set_lock_type(sec_cfg.lock_type.as_str().into());
     lockscreen.set_has_fingerprint(FingerprintManager::has_sensor());
     lockscreen.set_fingerprint_enabled(sec_cfg.fingerprint_enabled && FingerprintManager::has_sensor());
+
+    let initial_dark = penumbra_services::color_scheme::read_system_dark_mode();
+    let initial_palette = penumbra_shell::theme::load_current_theme();
+    let last_dark = std::rc::Rc::new(std::cell::Cell::new(initial_dark));
+    for w_theme in [
+        Theme::get(&top_bar),
+        Theme::get(&qs),
+        Theme::get(&nav_bar),
+        Theme::get(&lockscreen),
+    ] {
+        w_theme.set_dark_mode(initial_dark);
+        crate::apply_monet_palette!(w_theme, initial_palette.clone());
+    }
+    let _dark_mode_timer = {
+        let tb = top_bar.as_weak();
+        let qsw = qs.as_weak();
+        let nb = nav_bar.as_weak();
+        let ls = lockscreen.as_weak();
+        let timer = slint::Timer::default();
+        timer.start(slint::TimerMode::Repeated, std::time::Duration::from_secs(1), move || {
+            let dark = penumbra_services::color_scheme::read_system_dark_mode();
+            if last_dark.get() == dark {
+                return;
+            }
+            last_dark.set(dark);
+            let p = penumbra_shell::theme::load_current_theme();
+            if let Some(w) = tb.upgrade() {
+                Theme::get(&w).set_dark_mode(dark);
+                crate::apply_monet_palette!(Theme::get(&w), p.clone());
+            }
+            if let Some(w) = qsw.upgrade() {
+                Theme::get(&w).set_dark_mode(dark);
+                crate::apply_monet_palette!(Theme::get(&w), p.clone());
+            }
+            if let Some(w) = nb.upgrade() {
+                Theme::get(&w).set_dark_mode(dark);
+                crate::apply_monet_palette!(Theme::get(&w), p.clone());
+            }
+            if let Some(w) = ls.upgrade() {
+                Theme::get(&w).set_dark_mode(dark);
+                crate::apply_monet_palette!(Theme::get(&w), p.clone());
+            }
+        });
+        timer
+    };
     lockscreen.set_is_locked(false);
     sync_lockscreen_wallpaper(&lockscreen);
     layer_shell_slint::sync_input_region(
@@ -638,6 +683,23 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
                     let mut s = ShellState::load();
                     s.auto_rotate = is_active;
                     let _ = s.save();
+                    let mut d = penumbra_services::DisplayConfig::load();
+                    d.auto_rotate = is_active;
+                    if is_active {
+                        d.rotation_deg = 0;
+                    }
+                    let _ = d.save();
+                    penumbra_services::display::apply_system_rotation(d.auto_rotate, d.rotation_deg);
+                }
+                "rotate-screen" => {
+                    let mut s = ShellState::load();
+                    s.auto_rotate = false;
+                    let _ = s.save();
+                    let mut d = penumbra_services::DisplayConfig::load();
+                    d.auto_rotate = false;
+                    d.rotation_deg = if matches!(d.rotation_deg, 90 | 270) { 0 } else { 90 };
+                    let _ = d.save();
+                    penumbra_services::display::apply_system_rotation(false, d.rotation_deg);
                 }
                 "airplane" => tile::set_airplane(is_active),
                 _ => {}

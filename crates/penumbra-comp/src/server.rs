@@ -86,7 +86,7 @@ use smithay::{
 
 use crate::args::CliArgs;
 use crate::phone::{
-    self, card_transform, parse_commands, resolve_app_icon_target, runtime_path, task_line,
+    self, card_transform_for_size, parse_commands, resolve_app_icon_target, runtime_path, task_line,
     write_atomic, PhoneMode, ShellCommand, ShellState, APP_H, APP_Y, CARD_H, CARD_STEP, NAV_BAR_H,
     NAV_BAR_Y, PHONE_H, PHONE_W, STATUS_BAR_H,
 };
@@ -168,6 +168,7 @@ pub struct PenumbraServerState {
     pub pre_maximize_geometry: std::collections::HashMap<smithay::reexports::wayland_server::backend::ObjectId, (smithay::utils::Point<i32, smithay::utils::Logical>, smithay::utils::Size<i32, smithay::utils::Logical>)>,
     /// Logical canvas for Output A; layer surfaces are sized to this, not the raw mode.
     pub phone_logical_size: (i32, i32),
+    pub rotation_anim_start: Option<std::time::Instant>,
     pub screen_blanked: bool,
     pub saved_brightness: u32,
     pub pending_phone_screenshot: bool,
@@ -426,8 +427,10 @@ impl PenumbraServerState {
                 .and_then(|v| v.trim().parse::<i32>().ok());
             (open, h)
         };
+        let (_lw, lh) = self.phone_logical_size;
+        let nav_y = lh - NAV_BAR_H;
         let effective_osk_h = osk_h_opt.unwrap_or(self.active_osk_height);
-        if keyboard_open && effective_osk_h > 0 && pos.y >= (PHONE_H - effective_osk_h) as f64 {
+        if keyboard_open && effective_osk_h > 0 && pos.y >= (lh - effective_osk_h) as f64 {
             if let Some(l) = map_a.layers_on(Layer::Top).find(|l| l.namespace() == "penumbra-keyboard") {
                 let geo = map_a.layer_geometry(l).unwrap_or_default();
                 let local = (pos.x - geo.loc.x as f64, pos.y - geo.loc.y as f64);
@@ -447,7 +450,7 @@ impl PenumbraServerState {
         if let Some(l) = map_a.layer_under(Layer::Top, pos) {
             let ns = l.namespace();
             let skip_layer = (ns == "penumbra-keyboard"
-                && (!keyboard_open || effective_osk_h <= 0 || pos.y < (PHONE_H - effective_osk_h) as f64))
+                && (!keyboard_open || effective_osk_h <= 0 || pos.y < (lh - effective_osk_h) as f64))
                 || (ns == "penumbra-nav-bar" && self.app_drawer_progress > 0.05);
             if !skip_layer {
                 let geo = map_a.layer_geometry(l).unwrap_or_default();
@@ -515,7 +518,7 @@ impl PenumbraServerState {
                         }
                     }
 
-                    let in_app_inset = pos.y >= APP_Y as f64 && pos.y < NAV_BAR_Y as f64;
+                    let in_app_inset = pos.y >= APP_Y as f64 && pos.y < nav_y as f64;
                     if in_app_inset {
                         let win_origin: Point<f64, smithay::utils::Logical> =
                             ((-geo_loc.x) as f64, (APP_Y - geo_loc.y) as f64).into();
@@ -552,8 +555,7 @@ impl PenumbraServerState {
     pub fn global_layout_bounds(&self) -> Rectangle<i32, smithay::utils::Logical> {
         let mut min_x = 0;
         let mut min_y = 0;
-        let mut max_x = PHONE_W;
-        let mut max_y = PHONE_H;
+        let (mut max_x, mut max_y) = self.phone_logical_size;
 
         for output in self.external_outputs.values() {
             if let Some(geo) = self.space.output_geometry(output) {
@@ -734,7 +736,7 @@ impl PenumbraServerState {
         &self,
         pos: Point<f64, smithay::utils::Logical>,
     ) -> Option<(WlSurface, Point<f64, smithay::utils::Logical>)> {
-        if pos.x < PHONE_W as f64 {
+        if pos.x < self.phone_logical_size.0 as f64 {
             self.phone_focus_under(pos)
         } else {
             self.desktop_focus_under(pos)
@@ -1128,7 +1130,7 @@ impl PenumbraServerState {
                 toplevel.with_pending_state(|state| {
                     state.states.set(xdg_toplevel::State::Activated);
                     state.states.set(xdg_toplevel::State::Maximized);
-                    state.size = Some((PHONE_W, self.active_phone_app_height()).into());
+                    state.size = Some((self.phone_logical_size.0, self.active_phone_app_height()).into());
                 });
                 toplevel.send_configure();
                 let surf = toplevel.wl_surface().clone();
@@ -1262,6 +1264,27 @@ impl PenumbraServerState {
                 .current_mode()
                 .map(|m| m.refresh)
                 .unwrap_or(60_000);
+            let rot_path = if let Ok(cfg) = std::env::var("XDG_CONFIG_HOME") {
+                std::path::PathBuf::from(cfg).join("penumbra/rotation")
+            } else if let Ok(home) = std::env::var("HOME") {
+                std::path::PathBuf::from(home).join(".config/penumbra/rotation")
+            } else {
+                std::path::PathBuf::from("/etc/penumbra/rotation")
+            };
+            let rot_transform = match std::fs::read_to_string(rot_path).ok().as_deref().map(str::trim) {
+                Some("90") => smithay::utils::Transform::_90,
+                Some("180") => smithay::utils::Transform::_180,
+                Some("270") => smithay::utils::Transform::_270,
+                _ => smithay::utils::Transform::Normal,
+            };
+            let (logical_w, logical_h) = match rot_transform {
+                smithay::utils::Transform::_90 | smithay::utils::Transform::_270 => (PHONE_H, PHONE_W),
+                _ => (PHONE_W, PHONE_H),
+            };
+            self.phone_logical_size = (logical_w, logical_h);
+            self.rotation_anim_start = Some(std::time::Instant::now());
+            // Keep Output mode in physical portrait dimensions; Smithay's output transform
+            // swaps it to (915, 412) automatically for layer_map_for_output().arrange().
             let new_mode_a = smithay::output::Mode {
                 size: (PHONE_W * mobile_scale, PHONE_H * mobile_scale).into(),
                 refresh,
@@ -1269,11 +1292,12 @@ impl PenumbraServerState {
             self.output_a.set_preferred(new_mode_a);
             self.output_a.change_current_state(
                 Some(new_mode_a),
-                None,
+                Some(rot_transform),
                 Some(smithay::output::Scale::Integer(mobile_scale)),
                 None,
             );
             layer_map_for_output(&self.output_a).arrange();
+            let app_h = (logical_h - (PHONE_H - APP_H)).max(1);
             for task in &self.phone_tasks {
                 if let Some(toplevel) = task.window.toplevel() {
                     let surf = toplevel.wl_surface().clone();
@@ -1281,7 +1305,7 @@ impl PenumbraServerState {
                     toplevel.with_pending_state(|state| {
                         state.states.set(xdg_toplevel::State::Activated);
                         state.states.set(xdg_toplevel::State::Maximized);
-                        state.size = Some((PHONE_W, self.active_phone_app_height()).into());
+                        state.size = Some((logical_w, app_h).into());
                     });
                     toplevel.send_configure();
                 }
@@ -1782,7 +1806,8 @@ impl PenumbraServerState {
     }
 
     pub fn active_phone_app_height(&self) -> i32 {
-        (APP_H - self.active_osk_height).max(240)
+        let (_, lh) = self.phone_logical_size;
+        ((lh - (PHONE_H - APP_H)) - self.active_osk_height).max(120)
     }
 
     /// Dynamically resizes the active phone application window when an OSK layer surface
@@ -1833,10 +1858,11 @@ impl PenumbraServerState {
             self.primary_dirty = true;
             let target_h = self.active_phone_app_height();
             info!(osk_h, target_h, "OSK height changed -> resizing active phone window");
+            let phone_w = self.phone_logical_size.0;
             if let Some(first) = self.phone_tasks.first() {
                 if let Some(toplevel) = first.window.toplevel() {
                     toplevel.with_pending_state(|state| {
-                        state.size = Some((PHONE_W, target_h).into());
+                        state.size = Some((phone_w, target_h).into());
                     });
                     toplevel.send_configure();
                 }
@@ -1849,9 +1875,19 @@ impl PenumbraServerState {
             let task = self.phone_tasks.remove(idx);
             self.phone_tasks.insert(0, task);
             self.overview_scroll = 0.0;
+            self.nav_gesture_active = false;
+            self.nav_gesture_progress = 0.0;
+            self.nav_gesture_dy = 0.0;
+            self.nav_spring = None;
+            self.nav_target = None;
+            self.nav_switch_active = false;
+            self.nav_switch_dx = 0.0;
+            self.nav_switch_spring = None;
             self.shell_state.overview_scroll = 0.0;
             self.shell_state.overview_index = 0;
             self.shell_state.mode = PhoneMode::App;
+            self.shell_state.drawer_open = false;
+            self.primary_dirty = true;
             let _ = self.shell_state.save();
             self.publish_phone_tasks();
 
@@ -2150,15 +2186,17 @@ impl XdgShellHandler for PenumbraServerState {
         };
 
         if target_output == "phone" || !self.is_convergence_active {
+            let phone_w = self.phone_logical_size.0;
+            let app_h = self.active_phone_app_height();
             info!(
                 "Routing application to Output A [Phone Screen]: {}x{} at (0, {}) inside system insets",
-                PHONE_W, APP_H, APP_Y
+                phone_w, app_h, APP_Y
             );
             surface.with_pending_state(|state| {
                 state.states.set(xdg_toplevel::State::Activated);
                 // Maximized makes GTK/Qt drop CSD shadows so content fills the inset exactly.
                 state.states.set(xdg_toplevel::State::Maximized);
-                state.size = Some((PHONE_W, APP_H).into());
+                state.size = Some((phone_w, app_h).into());
             });
             surface.send_configure();
 
@@ -3005,6 +3043,7 @@ impl PenumbraCompositor {
             minimized_desktop_windows: std::collections::HashSet::new(),
             pre_maximize_geometry: std::collections::HashMap::new(),
             phone_logical_size: (mode_a.size.w, mode_a.size.h),
+            rotation_anim_start: None,
             screen_blanked: false,
             saved_brightness: 2500,
             pending_phone_screenshot: false,
@@ -3132,7 +3171,7 @@ impl PenumbraCompositor {
                         state.pointer_location = pos;
 
                         // Output A (phone): inset-aware routing, independent of space z-order.
-                        if pos.x < PHONE_W as f64 {
+                        if pos.x < state.phone_logical_size.0 as f64 {
                             let focus = state.phone_focus_under(pos);
                             let kb_target =
                                 if state.phone_app_visible() && !state.shell_state.drawer_open {
@@ -3288,11 +3327,13 @@ impl PenumbraCompositor {
                                 let py = state.pointer_location.y;
                                 let mut tapped_id = None;
                                 for (i, task) in state.phone_tasks.iter().enumerate() {
-                                    let (cx, cy, cw, ch, _) = card_transform(
+                                    let (cx, cy, cw, ch, _) = card_transform_for_size(
                                         i,
                                         state.overview_scroll,
                                         state.shell_state.overview_index,
                                         0.0,
+                                        state.phone_logical_size.0,
+                                        state.phone_logical_size.1,
                                     );
                                     if px >= cx as f64
                                         && px <= (cx + cw) as f64
@@ -3668,7 +3709,7 @@ impl PenumbraCompositor {
                                     if let Some(prev_task) = state.phone_tasks.get(1) {
                                         if let Some(toplevel) = prev_task.window.toplevel() {
                                             let (dest_x, dest_y, dest_w, dest_h, card_scale) =
-                                                card_transform(1, 0.0, 0, 0.0);
+                                                card_transform_for_size(1, 0.0, 0, 0.0, state.phone_logical_size.0, state.phone_logical_size.1);
                                             let start_x = -dest_w;
                                             let peek_x = (start_x as f64 * (1.0 - p_peek) + dest_x as f64 * p_peek).round() as i32;
                                             let peek_rect = phys_rect(peek_x, dest_y, dest_w, dest_h);
@@ -3723,11 +3764,13 @@ impl PenumbraCompositor {
                 let mut overview_elements = Vec::new();
                 if state.shell_state.mode == PhoneMode::Overview && !drawer_open {
                     for (i, task) in state.phone_tasks.iter().enumerate() {
-                        let (x, y, w, h, scale) = card_transform(
+                        let (x, y, w, h, scale) = card_transform_for_size(
                             i,
                             state.overview_scroll,
                             state.shell_state.overview_index,
                             state.shell_state.active_card_dy,
+                            state.phone_logical_size.0,
+                            state.phone_logical_size.1,
                         );
                         if x + w <= 0 || x >= PHONE_W {
                             continue;

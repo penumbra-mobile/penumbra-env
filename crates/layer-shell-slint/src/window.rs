@@ -175,11 +175,14 @@ impl LayerWindow {
         top_bar_height: i32,
         is_expanded_or_dragging: bool,
     ) {
+        let (cur_lw, cur_lh) = self.logical_size.get();
+        let eff_w = if cur_lw > 0 { cur_lw as i32 } else { screen_width };
+        let eff_h = if cur_lh > 0 { cur_lh as i32 } else { screen_height };
         let region = compositor.create_region(&self.qh, ());
         if is_expanded_or_dragging {
-            region.add(0, 0, screen_width.max(1), screen_height.max(1));
+            region.add(0, 0, eff_w.max(1), eff_h.max(1));
         } else if top_bar_height > 0 {
-            region.add(0, 0, screen_width.max(1), top_bar_height);
+            region.add(0, 0, eff_w.max(1), top_bar_height);
         }
         // When !is_expanded_or_dragging && top_bar_height <= 0, leave `region` empty
         // (zero `add` calls) so the surface is 100% click-through.

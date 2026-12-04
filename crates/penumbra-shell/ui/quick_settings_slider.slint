@@ -905,7 +905,8 @@ export component QuickSettingsSlider inherits Rectangle {
 
     in-out property <bool> is-full-qs: false;
     property <length> pad: 16px;
-    property <length> col-w: (self.width - 2 * root.pad - 12px) / 2;
+    property <int> num-cols: self.width > self.height ? 4 : 2;
+    property <length> col-w: (self.width - 2 * root.pad - (root.num-cols - 1) * 12px) / root.num-cols;
 
     // Background remains strictly transparent to let compositor Dual-Kawase blur show through!
     background: transparent;
@@ -933,7 +934,7 @@ export component QuickSettingsSlider inherits Rectangle {
         x: 0px;
         y: root.slide-offset-y;
         width: parent.width;
-        height: 915px;
+        height: parent.height;
         background: transparent;
         clip: false;
 
@@ -1315,12 +1316,12 @@ export component QuickSettingsSlider inherits Rectangle {
                     y: root.media-active ? 298px : 156px;
                     width: parent.width - 2 * root.pad;
                     height: parent.height - (root.media-active ? 298px : 156px) - 64px;
-                    content-height: Math.ceil(root.active-tiles.length / 2) * 72px + 24px;
+                    content-height: Math.ceil(root.active-tiles.length / root.num-cols) * 72px + 24px;
                     interactive: self.content-height > self.height;
 
                     for tile[idx] in root.active-tiles: QSTile {
-                        x: Math.mod(idx, 2) == 0 ? 0px : (root.col-w + 12px);
-                        y: Math.floor(idx / 2) * 72px;
+                        x: Math.mod(idx, root.num-cols) * (root.col-w + 12px);
+                        y: Math.floor(idx / root.num-cols) * 72px;
                         width: root.col-w;
                         title: tile.title;
                         subtitle: tile.subtitle;

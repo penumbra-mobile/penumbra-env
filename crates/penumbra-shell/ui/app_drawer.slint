@@ -54,8 +54,8 @@ export component DrawerAppTile inherits Rectangle {
             width: (root.is-down && !root.is-dragging && !root.is-drawer-grabbing) ? 58px : 64px;
             height: Theme.icon-shape == "pill" ? ((root.is-down && !root.is-dragging && !root.is-drawer-grabbing) ? 46px : 52px) : ((root.is-down && !root.is-dragging && !root.is-drawer-grabbing) ? 58px : 64px);
             border-radius: Theme.icon-shape-radius;
-            background: Theme.icon-is-path-shape ? transparent : (Theme.themed-icons ? Theme.primary-container : ((root.is-down && !root.is-dragging && !root.is-drawer-grabbing) ? Theme.surface-bright : Theme.surface-container.with-alpha(0.92)));
-            border-width: Theme.icon-is-path-shape ? 0px : 1px;
+            background: (Theme.icon-is-path-shape || Theme.icon-shape == "none") ? transparent : (Theme.themed-icons ? Theme.primary-container : ((root.is-down && !root.is-dragging && !root.is-drawer-grabbing) ? Theme.surface-bright : Theme.surface-container.with-alpha(0.92)));
+            border-width: (Theme.icon-is-path-shape || Theme.icon-shape == "none") ? 0px : 1px;
             border-color: Theme.themed-icons ? Theme.primary.with-alpha(0.45) : Theme.specular-rim-active;
             x: (parent.width - self.width) / 2;
 
@@ -97,7 +97,7 @@ export component DrawerAppTile inherits Rectangle {
             height: 18px;
             background: transparent;
 
-            Text {
+            if Theme.dark-mode: Text {
                 x: 0px; y: 1.5px; width: 100%; height: 100%;
                 text: root.app.name;
                 color: #00000099;
@@ -218,9 +218,10 @@ export component AppDrawer inherits Rectangle {
     callback dismiss-keyboard();
 
     // Android 1:1 kinetic scrolling state
+    property <int> num-cols: root.width > root.height ? 7 : 4;
     property <length> scroll-y: 0px;
     property <float> scroll-velocity: 0.0;
-    property <length> content-height: Math.max(1, (root.installed-apps.length + 3) / 4) * 116px + 84px;
+    property <length> content-height: Math.max(1, Math.ceil(root.installed-apps.length / root.num-cols)) * 116px + 84px;
 
     pure function compute-min-y() -> length {
         let vh = root.height - 124px;
@@ -310,8 +311,7 @@ export component AppDrawer inherits Rectangle {
     background: Theme.glass-scrim-deep;
     border-top-left-radius: Theme.radius-card;
     border-top-right-radius: Theme.radius-card;
-    border-width: 1px;
-    border-color: Theme.specular-rim-active;
+    border-width: 0px;
     clip: true;
 
     // Top specular accent sheen (glass refraction line)
@@ -635,13 +635,13 @@ export component AppDrawer inherits Rectangle {
                 height: root.content-height;
                 cache-rendering-hint: true;
 
-                property <length> col-w: parent.width / 4;
+                property <length> col-w: parent.width / root.num-cols;
 
                 for app[idx] in root.installed-apps: DrawerAppTile {
-                    x: Math.mod(idx, 4) * list-content.col-w + (list-content.col-w - self.width) / 2;
-                    y: Math.floor(idx / 4) * 116px;
+                    x: Math.mod(idx, root.num-cols) * list-content.col-w + (list-content.col-w - self.width) / 2;
+                    y: Math.floor(idx / root.num-cols) * 116px;
                     app: app;
-                    base-x: 16px + Math.mod(idx, 4) * list-content.col-w + (list-content.col-w - self.width) / 2;
+                    base-x: 16px + Math.mod(idx, root.num-cols) * list-content.col-w + (list-content.col-w - self.width) / 2;
                     is-list-at-top: root.scroll-y >= -1px;
                     clicked => {
                         root.app-clicked(app.id);

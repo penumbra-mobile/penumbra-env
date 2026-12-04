@@ -465,19 +465,34 @@ pub fn card_transform(
     active_index: usize,
     active_card_dy: f64,
 ) -> (i32, i32, i32, i32, f64) {
+    card_transform_for_size(index, scroll, active_index, active_card_dy, PHONE_W, PHONE_H)
+}
+
+/// Computes the exact (x, y, w, h, scale) transform for an overview card on a `(lw, lh)` canvas.
+pub fn card_transform_for_size(
+    index: usize,
+    scroll: f64,
+    active_index: usize,
+    active_card_dy: f64,
+    lw: i32,
+    lh: i32,
+) -> (i32, i32, i32, i32, f64) {
     let dist = (index as f64) - scroll;
     let scale = OVERVIEW_SCALE;
-    let w = CARD_W;
-    let h = CARD_H;
-    let base_centered_x = ((PHONE_W - w) / 2) as f64;
-    let target_x = base_centered_x - (dist * CARD_STEP as f64);
+    let app_h = (lh - (PHONE_H - APP_H)).max(1);
+    let w = (lw as f64 * scale).round() as i32;
+    let h = (app_h as f64 * scale).round() as i32;
+    let step = (w + 18).max(1);
+    let base_centered_x = ((lw - w) / 2) as f64;
+    let target_x = base_centered_x - (dist * step as f64);
     let x = target_x.round() as i32;
+    let card_y = ((lh - h) / 2).max(APP_Y);
     let dy = if index == active_index {
         active_card_dy
     } else {
         0.0
     };
-    let y = (CARD_Y as f64 + dy).round() as i32;
+    let y = (card_y as f64 + dy).round() as i32;
     (x, y, w, h, scale)
 }
 

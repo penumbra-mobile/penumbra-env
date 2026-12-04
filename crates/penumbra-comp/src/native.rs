@@ -50,7 +50,7 @@ use crate::{
     native_input::{self, InputState},
     phone::{
         self, resolve_app_icon_target, runtime_path, write_atomic, PhoneMode,
-        ShellState, APP_H, APP_Y, CARD_H, CARD_STEP, CARD_Y, OVERVIEW_SCALE, PHONE_H, PHONE_W,
+        ShellState, APP_H, APP_Y, CARD_Y, OVERVIEW_SCALE, PHONE_H, PHONE_W,
     },
     server::{
         cropped, send_frames_surface_tree, surface_elements, ClientState, PenumbraCompositor,
@@ -138,7 +138,7 @@ pub(crate) struct Canvas {
 }
 
 impl Canvas {
-    fn new(physical: (u32, u32), logical: (u32, u32)) -> Self {
+    pub(crate) fn new(physical: (u32, u32), logical: (u32, u32)) -> Self {
         let scale = phone::native_output_scale(physical, logical);
         let offset = phone::letterbox_offset(physical, logical, scale);
         Self { scale, offset }
@@ -412,7 +412,9 @@ fn app_elements(
         return Vec::new();
     }
     let mut elements = Vec::new();
-    let phone_clip = canvas.rect(0, 0, PHONE_W, PHONE_H);
+    let (lw, lh) = server.phone_logical_size;
+    let app_h = (lh - (PHONE_H - APP_H)).max(1);
+    let phone_clip = canvas.rect(0, 0, lw, lh);
     let switch_dx = server.nav_switch_dx;
 
     if server.nav_switch_active || server.nav_switch_spring.is_some() || switch_dx.abs() > 0.5 {
@@ -420,12 +422,12 @@ fn app_elements(
         let cur_scale = if server.nav_switch_spring.is_none() && !server.nav_switch_active {
             1.0
         } else {
-            (1.0 - (switch_dx.abs() / (PHONE_W as f64 * 4.0))).clamp(0.94, 1.0)
+            (1.0 - (switch_dx.abs() / (lw as f64 * 4.0))).clamp(0.94, 1.0)
         };
-        let cur_w = (PHONE_W as f64 * cur_scale).round() as i32;
-        let cur_h = (APP_H as f64 * cur_scale).round() as i32;
-        let cur_y = APP_Y + (APP_H - cur_h) / 2;
-        let cur_x = (switch_dx + ((PHONE_W - cur_w) / 2) as f64).round() as i32;
+        let cur_w = (lw as f64 * cur_scale).round() as i32;
+        let cur_h = (app_h as f64 * cur_scale).round() as i32;
+        let cur_y = APP_Y + (app_h - cur_h) / 2;
+        let cur_x = (switch_dx + ((lw - cur_w) / 2) as f64).round() as i32;
         let draw_scale = cur_scale * canvas.scale;
 
         if let Some(cur_surface) = server.active_phone_surface() {
@@ -499,11 +501,11 @@ fn app_elements(
             let (target_icon_x, target_icon_y) = resolve_app_icon_target(&active_app_id);
             let t = nav_progress.clamp(0.0, 1.0);
             let scale_factor = compute_home_collapse_scale(t);
-            let w = (PHONE_W as f64 * scale_factor).round() as i32;
-            let h = (APP_H as f64 * scale_factor).round() as i32;
+            let w = (lw as f64 * scale_factor).round() as i32;
+            let h = (app_h as f64 * scale_factor).round() as i32;
 
-            let initial_cx = (PHONE_W as f64) / 2.0;
-            let initial_cy = (APP_Y as f64) + (APP_H as f64) / 2.0;
+            let initial_cx = (lw as f64) / 2.0;
+            let initial_cy = (APP_Y as f64) + (app_h as f64) / 2.0;
             let cx = initial_cx * (1.0 - t) + (target_icon_x as f64) * t;
             let cy = initial_cy * (1.0 - t) + (target_icon_y as f64) * t;
 
@@ -527,10 +529,11 @@ fn app_elements(
         } else {
             // Active window scaling down to card position during gesture pull-up
             let scale_factor = penumbra_gestures::compute_window_scale(nav_progress);
-            let w = (PHONE_W as f64 * scale_factor).round() as i32;
-            let h = (APP_H as f64 * scale_factor).round() as i32;
-            let x = ((PHONE_W - w) / 2).max(0);
-            let target_y = ((PHONE_H - CARD_H) / 2) as f64;
+            let w = (lw as f64 * scale_factor).round() as i32;
+            let h = (app_h as f64 * scale_factor).round() as i32;
+            let x = ((lw - w) / 2).max(0);
+            let card_h = (app_h as f64 * OVERVIEW_SCALE).round() as i32;
+            let target_y = ((lh - card_h) / 2) as f64;
             let y = (APP_Y as f64 * (1.0 - nav_progress) + target_y * nav_progress).round() as i32;
 
             let draw_scale = scale_factor * canvas.scale;
@@ -571,7 +574,7 @@ fn app_elements(
                 canvas.scale,
             ),
             canvas.scale,
-            canvas.rect(0, APP_Y, PHONE_W, APP_H),
+            canvas.rect(0, APP_Y, lw, app_h),
         ));
     }
     elements
@@ -581,16 +584,20 @@ fn app_elements(
 /// As the user pulls up higher towards the top of the screen (free play),
 /// all cards decrease in size together and lift up, keeping equal distance.
 fn compute_carousel_transform(server: &PenumbraServerState) -> (f64, i32) {
+    let (_, lh) = server.phone_logical_size;
+    let app_h = (lh - (PHONE_H - APP_H)).max(1);
+    let card_h = (app_h as f64 * OVERVIEW_SCALE).round() as i32;
+    let card_y = ((lh - card_h) / 2).max(APP_Y);
     if server.shell_state.mode == PhoneMode::Overview {
         if server.nav_gesture_active && server.nav_gesture_dy < 0.0 {
             // Dragging higher up in Overview: elastic zoom-out
             let drag_up = (-server.nav_gesture_dy).max(0.0);
-            let p_up = (drag_up / (PHONE_H as f64 * 0.7)).clamp(0.0, 1.0);
+            let p_up = (drag_up / (lh as f64 * 0.7)).clamp(0.0, 1.0);
             let scale = OVERVIEW_SCALE - p_up * 0.12; // 0.70 down to 0.58
             let y_lift = (p_up * 70.0).round() as i32;
-            (scale, CARD_Y - y_lift)
+            (scale, card_y - y_lift)
         } else {
-            (OVERVIEW_SCALE, CARD_Y)
+            (OVERVIEW_SCALE, card_y)
         }
     } else if (server.is_nav_animating() || server.nav_gesture_active)
         && server.nav_target != Some(penumbra_gestures::NavigationTarget::Home)
@@ -634,14 +641,16 @@ fn overview_elements(
     {
         return (cards, None);
     }
-    let phone_clip = canvas.rect(0, 0, PHONE_W, PHONE_H);
+    let (lw, lh) = server.phone_logical_size;
+    let app_h = (lh - (PHONE_H - APP_H)).max(1);
+    let phone_clip = canvas.rect(0, 0, lw, lh);
     let (scale, base_y) = compute_carousel_transform(server);
     let card_scale = scale * canvas.scale;
-    let w = (PHONE_W as f64 * scale).round() as i32;
-    let h = (APP_H as f64 * scale).round() as i32;
-    let step = ((CARD_STEP as f64) * (scale / OVERVIEW_SCALE)).round() as i32;
+    let w = (lw as f64 * scale).round() as i32;
+    let h = (app_h as f64 * scale).round() as i32;
+    let step = (w + 18).max(1);
 
-    let center_x = ((PHONE_W - w) / 2) as f64;
+    let center_x = ((lw - w) / 2) as f64;
 
     let is_expanding_to_fullscreen = server.shell_state.mode == PhoneMode::Overview
         && ((server.nav_gesture_active && server.nav_gesture_dy > 0.0)
@@ -652,7 +661,7 @@ fn overview_elements(
         if server.nav_target == Some(penumbra_gestures::NavigationTarget::Fullscreen) {
             (1.0 - server.nav_gesture_progress).clamp(0.0, 1.0)
         } else {
-            let denom = (PHONE_H as f64) * 0.40;
+            let denom = (lh as f64) * 0.40;
             (server.nav_gesture_dy / denom).clamp(0.0, 1.0)
         }
     } else {
@@ -673,7 +682,7 @@ fn overview_elements(
             base_y
         };
 
-        if x + w <= 0 || x >= PHONE_W {
+        if x + w <= 0 || x >= lw {
             continue;
         }
         let Some(toplevel) = task.window.toplevel() else {
@@ -696,9 +705,9 @@ fn overview_elements(
         if let Some(task) = server.phone_tasks.get(server.shell_state.overview_index) {
             if let Some(toplevel) = task.window.toplevel() {
                 let expand_scale = scale * (1.0 - p_expand) + 1.0 * p_expand;
-                let ew = (PHONE_W as f64 * expand_scale).round() as i32;
-                let eh = (APP_H as f64 * expand_scale).round() as i32;
-                let ex = ((PHONE_W - ew) / 2).max(0);
+                let ew = (lw as f64 * expand_scale).round() as i32;
+                let eh = (app_h as f64 * expand_scale).round() as i32;
+                let ex = ((lw - ew) / 2).max(0);
                 let ey = (base_y as f64 * (1.0 - p_expand) + APP_Y as f64 * p_expand).round() as i32;
                 let draw_scale = expand_scale * canvas.scale;
 
@@ -722,15 +731,48 @@ fn render_frame(state: &mut NativeState, buffer: &mut Dmabuf) -> Result<(), Box<
     let NativeState {
         primary,
         renderer,
-        canvas,
+        canvas: state_canvas,
         server,
         started,
         ..
     } = state;
-    let canvas = *canvas;
     let (width, height) = primary.surface.current_mode().size();
     let size: Size<i32, Physical> = (width as i32, height as i32).into();
-    let damage = Rectangle::from_size(size);
+    let transform = server.output_a.current_transform();
+    let transformed_size: Size<i32, Physical> = match transform {
+        smithay::utils::Transform::_90
+        | smithay::utils::Transform::_270
+        | smithay::utils::Transform::Flipped90
+        | smithay::utils::Transform::Flipped270 => (height as i32, width as i32).into(),
+        _ => size,
+    };
+    let damage = Rectangle::from_size(transformed_size);
+    let (logical_w, logical_h) = server.phone_logical_size;
+    let mut canvas = Canvas::new(
+        (transformed_size.w as u32, transformed_size.h as u32),
+        (logical_w.max(1) as u32, logical_h.max(1) as u32),
+    );
+    *state_canvas = canvas;
+
+    let mut rot_scrim_alpha: f32 = 0.0;
+    if let Some(start) = server.rotation_anim_start {
+        let elapsed = start.elapsed().as_secs_f64();
+        const ROT_ANIM_DUR: f64 = 0.28;
+        if elapsed < ROT_ANIM_DUR {
+            let raw_t = (elapsed / ROT_ANIM_DUR).clamp(0.0, 1.0);
+            let ease = 1.0 - (1.0 - raw_t).powi(3);
+            let s = 0.92 + 0.08 * ease;
+            canvas.scale *= s;
+            let scaled_w = logical_w as f64 * canvas.scale;
+            let scaled_h = logical_h as f64 * canvas.scale;
+            let extra_x = ((transformed_size.w as f64 - scaled_w) / (2.0 * canvas.scale)).round() as i32;
+            let extra_y = ((transformed_size.h as f64 - scaled_h) / (2.0 * canvas.scale)).round() as i32;
+            canvas.offset = (extra_x, extra_y);
+            rot_scrim_alpha = ((1.0 - ease) * 0.35) as f32;
+        } else {
+            server.rotation_anim_start = None;
+        }
+    }
 
     let qs_progress = if server.shell_state.drawer_dragging || server.shell_state.drawer_progress > 0.001 {
         server.shell_state.drawer_progress.clamp(0.0, 1.0)
@@ -740,7 +782,8 @@ fn render_frame(state: &mut NativeState, buffer: &mut Dmabuf) -> Result<(), Box<
         0.0
     };
     let app_drawer_progress = server.app_drawer_progress.clamp(0.0, 1.0);
-    let app_drawer_y_offset = ((1.0 - app_drawer_progress) * 873.0).round() as i32;
+    let drawer_span = (logical_h - (PHONE_H - APP_H - 32)).max(1) as f64;
+    let app_drawer_y_offset = ((1.0 - app_drawer_progress) * drawer_span).round() as i32;
     let blur_progress = qs_progress.max(app_drawer_progress);
 
     // Phone Layer 0: homescreen and wallpaper on the background layer (stationary, unshifted).
@@ -803,8 +846,9 @@ fn render_frame(state: &mut NativeState, buffer: &mut Dmabuf) -> Result<(), Box<
             && server.nav_switch_spring.is_none()
             && server.nav_switch_dx.abs() <= 0.5
         {
+            let app_h = (logical_h - (PHONE_H - APP_H)).max(1);
             let backing_buf = smithay::backend::renderer::element::solid::SolidColorBuffer::new(
-                (PHONE_W, APP_H),
+                (logical_w, app_h),
                 Color32F::new(0.0431, 0.0392, 0.0549, 1.0),
             );
             smithay::backend::renderer::element::AsRenderElements::<GlesRenderer>::render_elements(
@@ -852,6 +896,23 @@ fn render_frame(state: &mut NativeState, buffer: &mut Dmabuf) -> Result<(), Box<
         canvas.scale
     };
 
+    let rot_scrim: Vec<smithay::backend::renderer::element::solid::SolidColorRenderElement> =
+        if rot_scrim_alpha > 0.001 {
+            let rot_scrim_buf = smithay::backend::renderer::element::solid::SolidColorBuffer::new(
+                (logical_w, logical_h),
+                Color32F::new(0.02, 0.02, 0.03, rot_scrim_alpha),
+            );
+            smithay::backend::renderer::element::AsRenderElements::<GlesRenderer>::render_elements(
+                &rot_scrim_buf,
+                renderer,
+                canvas.loc(0, 0).into(),
+                smithay::utils::Scale::from(scale),
+                1.0,
+            )
+        } else {
+            Vec::new()
+        };
+
     // 1. Scene Capture Pass (when QuickSettings or AppDrawer gesture is active):
     // Render underlying phone layers (wallpaper, homescreen, apps, overview) into offscreen scene_tex
     let scene_tex_id = if blur_progress > 0.001 {
@@ -859,7 +920,7 @@ fn render_frame(state: &mut NativeState, buffer: &mut Dmabuf) -> Result<(), Box<
         let tex_id = scene_tex.tex_id();
         {
             let mut scene_target = renderer.bind(scene_tex)?;
-            let mut scene_frame = renderer.render(&mut scene_target, size, Transform::Normal)?;
+            let mut scene_frame = renderer.render(&mut scene_target, size, server.output_a.current_transform())?;
             scene_frame.clear(Color32F::new(0.02, 0.02, 0.03, 1.0), &[damage])?;
             draw_render_elements(&mut scene_frame, scale, &background, &[damage])?;
             if qs_progress > 0.001 && !bottom.is_empty() {
@@ -881,7 +942,7 @@ fn render_frame(state: &mut NativeState, buffer: &mut Dmabuf) -> Result<(), Box<
     };
 
     let mut framebuffer = renderer.bind(buffer)?;
-    let mut frame = renderer.render(&mut framebuffer, size, Transform::Normal)?;
+    let mut frame = renderer.render(&mut framebuffer, size, server.output_a.current_transform())?;
     frame.clear(Color32F::new(0.02, 0.02, 0.03, 1.0), &[damage])?;
 
     if let Some(scene_id) = scene_tex_id {
@@ -920,6 +981,9 @@ fn render_frame(state: &mut NativeState, buffer: &mut Dmabuf) -> Result<(), Box<
 
     draw_render_elements(&mut frame, scale, &top, &[damage])?;
     draw_render_elements(&mut frame, scale, &overlay, &[damage])?;
+    if !rot_scrim.is_empty() {
+        draw_render_elements::<GlesRenderer, _, _>(&mut frame, scale, &rot_scrim, &[damage])?;
+    }
 
     if std::path::Path::new("/tmp/open_shade").exists() {
         let _ = std::fs::remove_file("/tmp/open_shade");
@@ -1191,7 +1255,7 @@ fn render_external_frame(
     }
 
     let mut framebuffer = renderer.bind(buffer)?;
-    let mut frame = renderer.render(&mut framebuffer, size, Transform::Normal)?;
+    let mut frame = renderer.render(&mut framebuffer, size, server.output_a.current_transform())?;
     frame.clear(Color32F::new(0.04, 0.04, 0.06, 1.0), &[damage])?;
 
     draw_render_elements(&mut frame, 1.0, &background, &[damage])?;
@@ -1490,6 +1554,7 @@ pub fn run(_compositor: &mut PenumbraCompositor) -> Result<(), Box<dyn Error>> {
         minimized_desktop_windows: std::collections::HashSet::new(),
         pre_maximize_geometry: std::collections::HashMap::new(),
         phone_logical_size: (phone::PHONE_W, phone::PHONE_H),
+        rotation_anim_start: None,
         screen_blanked: false,
         saved_brightness: 2500,
         pending_phone_screenshot: false,
@@ -1734,6 +1799,7 @@ pub fn run(_compositor: &mut PenumbraCompositor) -> Result<(), Box<dyn Error>> {
             || state.server.nav_switch_active
             || state.server.is_nav_animating()
             || state.server.shell_state.drawer_dragging
+            || state.server.rotation_anim_start.is_some()
             || state.server.pending_phone_screenshot;
 
         // 1. Primary Phone Output Frame Rendering

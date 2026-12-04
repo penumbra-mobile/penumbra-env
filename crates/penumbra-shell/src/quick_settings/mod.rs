@@ -74,7 +74,11 @@ impl QuickSettingsConfig {
         keep(&mut self.available_tiles);
         for id in known {
             if !seen.contains(&id) {
-                self.available_tiles.push(id);
+                if id == "rotate-screen" {
+                    self.active_tiles.push(id);
+                } else {
+                    self.available_tiles.push(id);
+                }
             }
         }
         self

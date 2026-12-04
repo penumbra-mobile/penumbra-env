@@ -28,7 +28,7 @@ use smithay::{
 
 use crate::{
     native::Canvas,
-    phone::{card_transform, CARD_STEP, NAV_BAR_Y, PHONE_H, PHONE_W, STATUS_BAR_H, PhoneMode},
+    phone::{card_transform_for_size, NAV_BAR_H, OVERVIEW_SCALE, PHONE_H, PHONE_W, STATUS_BAR_H, PhoneMode},
     server::PenumbraServerState,
 };
 
@@ -170,6 +170,28 @@ impl InputState {
 
     pub fn time(&self) -> u32 {
         self.started.elapsed().as_millis() as u32
+    }
+
+    /// Maps a physical panel pixel onto the logical canvas, accounting for output rotation and clamped to its bounds.
+    fn panel_point_for(&self, server: &PenumbraServerState, x: f64, y: f64) -> Point<f64, Logical> {
+        let transform = server.output_a.current_transform();
+        let (pw, ph) = self.panel;
+        let phys_pt = transform.invert().transform_point_in(
+            Point::<f64, smithay::utils::Physical>::from((x, y)),
+            &smithay::utils::Size::from((pw as f64, ph as f64)),
+        );
+        let t_size = transform.transform_size(smithay::utils::Size::<i32, smithay::utils::Physical>::from((pw, ph)));
+        let (lw, lh) = server.phone_logical_size;
+        let canvas = crate::native::Canvas::new(
+            (t_size.w.max(1) as u32, t_size.h.max(1) as u32),
+            (lw.max(1) as u32, lh.max(1) as u32),
+        );
+        let (lx, ly) = canvas.to_logical(phys_pt.x, phys_pt.y);
+        (
+            lx.clamp(0.0, (lw - 1).max(0) as f64),
+            ly.clamp(0.0, (lh - 1).max(0) as f64),
+        )
+            .into()
     }
 
     /// Maps a physical panel pixel onto the logical canvas, clamped to its bounds.
@@ -444,7 +466,8 @@ pub(crate) fn handle(
                 return;
             }
             let (width, height) = input.panel;
-            let pos = input.panel_point(
+            let pos = input.panel_point_for(
+                server,
                 event.x_transformed(width),
                 event.y_transformed(height),
             );
@@ -464,7 +487,7 @@ pub(crate) fn handle(
             }
             if event.state() == ButtonState::Pressed {
                 let pos = server.pointer_location;
-                if pos.x >= PHONE_W as f64 {
+                if pos.x >= server.phone_logical_size.0 as f64 {
                     // Check layer-shell overlays/panels first (respecting wl_surface input_region)
                     // so clicking Panel/Dock/Launcher never steals keyboard focus to a window underneath.
                     let on_top_or_overlay = server.has_desktop_top_or_overlay_at(pos);
@@ -607,7 +630,8 @@ pub(crate) fn handle(
         InputEvent::TouchDown { event } => {
             let slot: i32 = event.slot().into();
             let (width, height) = input.panel;
-            let pos = input.panel_point(
+            let pos = input.panel_point_for(
+                server,
                 event.x_transformed(width),
                 event.y_transformed(height),
             );
@@ -636,9 +660,12 @@ pub(crate) fn handle(
             input.last_tap_pos = None;
 
             // Navigation bar or Overview gesture tracking:
-            // Intercept if touching the bottom navigation swipe area (matching navbar height exactly, y >= NAV_BAR_Y)
+            // Intercept if touching the bottom navigation swipe area (matching navbar height exactly, y >= nav_y)
             // OR if already in Overview mode (where the entire screen is an interactive task switcher).
-                    let is_nav_zone = pos.y >= NAV_BAR_Y as f64;
+                    let (lw, lh) = server.phone_logical_size;
+                    let nav_y = (lh - NAV_BAR_H) as f64;
+                    let is_nav_zone = pos.y >= nav_y;
+                    let _ = lw;
                     // Settle any pending horizontal app switch or Overview transition before starting a new gesture.
                     if is_nav_zone {
                         server.commit_pending_nav_switch();
@@ -655,7 +682,7 @@ pub(crate) fn handle(
                     let is_overview = server.shell_state.mode == PhoneMode::Overview;
                     let in_overview_zone = is_overview && pos.y >= STATUS_BAR_H as f64;
                     let osk_covers_nav = server.active_osk_height > 0
-                        && pos.y >= (PHONE_H - server.active_osk_height) as f64;
+                        && pos.y >= (lh - server.active_osk_height) as f64;
                     let app_drawer_open = server.app_drawer_progress > 0.05;
 
                     if !server.shell_state.is_locked
@@ -676,11 +703,13 @@ pub(crate) fn handle(
                                 server.shell_state.overview_scroll = server.overview_scroll;
 
                                 for (index, _) in server.phone_tasks.iter().enumerate() {
-                                    let (cx, cy, cw, ch, _) = card_transform(
+                                    let (cx, cy, cw, ch, _) = card_transform_for_size(
                                         index,
                                         server.overview_scroll,
                                         server.shell_state.overview_index,
                                         0.0,
+                                        server.phone_logical_size.0,
+                                        server.phone_logical_size.1,
                                     );
                                     if pos.x >= cx as f64
                                         && pos.x <= (cx + cw) as f64
@@ -731,7 +760,7 @@ pub(crate) fn handle(
             // Right half (x >= PHONE_W / 2 = 206px) -> Quick Settings screen (is_full_qs = true)
             let is_top_zone = pos.y <= (STATUS_BAR_H as f64 + 18.0);
             if !server.shell_state.is_locked && is_top_zone && !server.shell_state.drawer_open && input.shade_tracker.is_none() {
-                let is_qs = pos.x >= (PHONE_W as f64) / 2.0;
+                let is_qs = pos.x >= (server.phone_logical_size.0 as f64) / 2.0;
                 tracing::info!(x = pos.x, y = pos.y, is_qs, "Top edge shade drag started -> partition split");
                 let mut tracker = penumbra_gestures::VelocityTracker::new(0.8);
                 tracker.start(pos.x, pos.y, std::time::Duration::ZERO);
@@ -764,16 +793,17 @@ pub(crate) fn handle(
                         })
                 })
                 .unwrap_or(false);
+            let (lw_f, lh_f) = (server.phone_logical_size.0 as f64, server.phone_logical_size.1 as f64);
             let in_osk_region = server.active_osk_height > 0
-                && pos.y >= (PHONE_H as f64 - server.active_osk_height as f64);
+                && pos.y >= (lh_f - server.active_osk_height as f64);
 
             // Track potential Android lateral back gesture without swallowing the initial TouchDown.
             // Taps and edge buttons/keys pass through normally; if an inward horizontal swipe
             // commits, TouchMotion cancels the client touch sequence.
             const EDGE_ZONE: f64 = 24.0;
             let is_left_edge = pos.x <= EDGE_ZONE;
-            let is_right_edge = pos.x >= (PHONE_W as f64 - EDGE_ZONE);
-            let in_vertical_zone = pos.y >= 35.0 && pos.y <= (NAV_BAR_Y as f64 - 10.0);
+            let is_right_edge = pos.x >= (lw_f - EDGE_ZONE);
+            let in_vertical_zone = pos.y >= 35.0 && pos.y <= (lh_f - NAV_BAR_H as f64 - 10.0);
 
             if !server.shell_state.is_locked
                 && !is_kbd_target
@@ -898,7 +928,8 @@ pub(crate) fn handle(
             }
             let slot: i32 = event.slot().into();
             let (width, height) = input.panel;
-            let pos = input.panel_point(
+            let pos = input.panel_point_for(
+                server,
                 event.x_transformed(width),
                 event.y_transformed(height),
             );
@@ -923,7 +954,8 @@ pub(crate) fn handle(
                             server.nav_gesture_active = true;
                             server.shell_state.is_dragging = false;
                             server.shell_state.active_card_dy = 0.0;
-                            let denom = (PHONE_H as f64) * 0.40;
+                            let lh_f = server.phone_logical_size.1 as f64;
+                            let denom = lh_f * 0.40;
                             let active_dy = (dy - 20.0).max(0.0);
                             let t = (1.0 - (active_dy / denom)).clamp(0.0, 1.0);
                             server.nav_gesture_progress = t;
@@ -942,10 +974,10 @@ pub(crate) fn handle(
                             server.shell_state.active_card_dy = dy;
                         }
                         // Case B2: Upward drag from bottom nav bar in Overview mode -> cancel switcher to Home
-                        else if nav.grabbed_card.is_none() && nav.start_pos.y >= NAV_BAR_Y as f64 && dy < -18.0 && (-dy) > abs_dx * 1.2 && !nav.is_horizontal_scrub {
+                        else if nav.grabbed_card.is_none() && nav.start_pos.y >= (server.phone_logical_size.1 - NAV_BAR_H) as f64 && dy < -18.0 && (-dy) > abs_dx * 1.2 && !nav.is_horizontal_scrub {
                             server.shell_state.is_dragging = false;
                             server.nav_gesture_active = true;
-                            let denom = (PHONE_H as f64) * 0.35;
+                            let denom = (server.phone_logical_size.1 as f64) * 0.35;
                             let t = (-dy / denom).clamp(0.0, 1.0);
                             server.nav_gesture_progress = t;
                             server.nav_gesture_dy = dy;
@@ -958,7 +990,8 @@ pub(crate) fn handle(
                             server.nav_gesture_active = false;
                             server.shell_state.is_dragging = true;
                             server.shell_state.active_card_dy = 0.0;
-                            let delta_cards = dx / (CARD_STEP as f64);
+                            let card_step = ((server.phone_logical_size.0 as f64 * OVERVIEW_SCALE).round() + 18.0).max(1.0);
+                            let delta_cards = dx / card_step;
                             let max_idx = server.phone_tasks.len().saturating_sub(1) as f64;
                             let new_scroll = (nav.start_scroll + delta_cards).clamp(-0.25, max_idx + 0.25);
                             server.shell_state.overview_scroll = new_scroll;
@@ -987,7 +1020,7 @@ pub(crate) fn handle(
                         server.nav_switch_active = false;
                         server.nav_switch_dx = 0.0;
                         server.nav_gesture_active = true;
-                        let progress = penumbra_gestures::compute_normalized_progress(dy, PHONE_H as f64);
+                        let progress = penumbra_gestures::compute_normalized_progress(dy, server.phone_logical_size.1 as f64);
                         server.nav_gesture_progress = progress;
                         server.nav_gesture_dy = dy;
                         server.nav_gesture_vy = vy;
@@ -1038,13 +1071,14 @@ pub(crate) fn handle(
                         // Android 17 Material 3 Expressive progressive boundary resistance:
                         // 1:1 response up to 320px (compact shade threshold),
                         // then 0.85 resistance for full expansion up to 915px.
+                        let lh_f = server.phone_logical_size.1 as f64;
                         let shade_disp = if dy <= 320.0 {
                             dy
                         } else {
                             320.0 + (dy - 320.0) * 0.85
-                        }.clamp(0.0, PHONE_H as f64);
+                        }.clamp(0.0, lh_f);
 
-                        let progress = (shade_disp / PHONE_H as f64).clamp(0.0, 1.0);
+                        let progress = (shade_disp / lh_f).clamp(0.0, 1.0);
 
                         server.shell_state.drawer_open = true;
                         server.shell_state.drawer_dragging = true;
@@ -1148,7 +1182,8 @@ pub(crate) fn handle(
                         // 1. If pulling down to return to fullscreen
                         if server.nav_gesture_active && server.nav_gesture_dy > 0.0 {
                             server.nav_gesture_active = false;
-                            let denom = (PHONE_H as f64) * 0.40;
+                            let lh_f = server.phone_logical_size.1 as f64;
+                            let denom = lh_f * 0.40;
                             let p_expand = (server.nav_gesture_dy / denom).clamp(0.0, 1.0);
                             let to_fullscreen = vy > 350.0 || (vy > -200.0 && p_expand > 0.35);
                             let target = if to_fullscreen {
@@ -1195,7 +1230,8 @@ pub(crate) fn handle(
                                 // and always magnetically settles dead-center on a card.
                                 let max_idx = server.phone_tasks.len().saturating_sub(1) as f64;
                                 let current_scroll = server.overview_scroll;
-                                let v_cards = vx / (CARD_STEP as f64);
+                                let card_step = ((server.phone_logical_size.0 as f64 * OVERVIEW_SCALE).round() + 18.0).max(1.0);
+                                let v_cards = vx / card_step;
                                 let coast_distance = v_cards / 4.2;
                                 let projected_scroll = current_scroll + coast_distance;
                                 let target_idx = projected_scroll.round().clamp(0.0, max_idx);
@@ -1216,7 +1252,7 @@ pub(crate) fn handle(
                         }
 
                         // Bottom nav bar swipe up in Overview mode -> dismiss to Home
-                        if nav.grabbed_card.is_none() && nav.start_pos.y >= NAV_BAR_Y as f64 && (dy < -35.0 || vy < -300.0) {
+                        if nav.grabbed_card.is_none() && nav.start_pos.y >= (server.phone_logical_size.1 - NAV_BAR_H) as f64 && (dy < -35.0 || vy < -300.0) {
                             tracing::info!("Bottom nav bar swiped up in Overview -> dismiss to Home");
                             server.set_phone_home();
                             server.nav_gesture_active = false;
@@ -1231,11 +1267,13 @@ pub(crate) fn handle(
                         if dx.abs() < 24.0 && dy.abs() < 24.0 {
                             let mut tapped_card = None;
                             for (i, task) in server.phone_tasks.iter().enumerate() {
-                                let (cx, cy, cw, ch, _) = card_transform(
+                                let (cx, cy, cw, ch, _) = card_transform_for_size(
                                     i,
-                                    server.shell_state.overview_scroll,
+                                    server.overview_scroll,
                                     server.shell_state.overview_index,
                                     0.0,
+                                    server.phone_logical_size.0,
+                                    server.phone_logical_size.1,
                                 );
                                 if last_x >= cx as f64
                                     && last_x <= (cx + cw) as f64
@@ -1288,10 +1326,11 @@ pub(crate) fn handle(
                         server.nav_gesture_dy = 0.0;
                         server.nav_spring = None;
                         server.nav_target = None;
-                        let target = penumbra_gestures::arbitrate_horizontal_release(switch_dx, vx, PHONE_W as f64);
+                        let lw_f = server.phone_logical_size.0 as f64;
+                        let target = penumbra_gestures::arbitrate_horizontal_release(switch_dx, vx, lw_f);
                         let target_dx = match target {
-                            penumbra_gestures::NavigationTarget::NextApp => -(PHONE_W as f64),
-                            penumbra_gestures::NavigationTarget::PrevApp => PHONE_W as f64,
+                            penumbra_gestures::NavigationTarget::NextApp => -lw_f,
+                            penumbra_gestures::NavigationTarget::PrevApp => lw_f,
                             _ => 0.0,
                         };
                         let mut spring = penumbra_gestures::SpringSolver::horizontal_switch();
@@ -1305,7 +1344,8 @@ pub(crate) fn handle(
                     }
 
                     // If tap occurred in bottom-right keyboard button area without dragging:
-                    if nav.start_pos.y >= 880.0 && nav.start_pos.x >= 355.0 && dx.abs() < 15.0 && dy.abs() < 15.0 {
+                    let (lw_f, lh_f) = (server.phone_logical_size.0 as f64, server.phone_logical_size.1 as f64);
+                    if nav.start_pos.y >= (lh_f - NAV_BAR_H as f64 - 3.0) && nav.start_pos.x >= (lw_f - 57.0) && dx.abs() < 15.0 && dy.abs() < 15.0 {
                         penumbra_services::osk::toggle_configured_osk();
                         tracing::info!("Bottom-right keyboard button tapped -> toggling active virtual keyboard");
                         server.nav_gesture_active = false;
@@ -1334,7 +1374,7 @@ pub(crate) fn handle(
                     };
                     spring.reset(server.nav_gesture_progress);
                     spring.set_target(target_pos);
-                    let denom = (PHONE_H as f64) * 0.45;
+                    let denom = (server.phone_logical_size.1 as f64) * 0.45;
                     let v_norm = if denom > 0.0 { (-vy / denom).clamp(-15.0, 15.0) } else { 0.0 };
                     spring.set_velocity(v_norm);
                     server.nav_spring = Some(spring);
@@ -1347,7 +1387,8 @@ pub(crate) fn handle(
                         let mut scroll_spring = penumbra_gestures::SpringSolver::new(160.0, 0.94, 1.0);
                         scroll_spring.reset(server.overview_scroll);
                         scroll_spring.set_target(target_idx);
-                        let v_cards = (vx / (CARD_STEP as f64)).clamp(-8.0, 8.0);
+                        let card_step = ((server.phone_logical_size.0 as f64 * OVERVIEW_SCALE).round() + 18.0).max(1.0);
+                        let v_cards = (vx / card_step).clamp(-8.0, 8.0);
                         scroll_spring.set_velocity(v_cards);
                         server.overview_scroll_spring = Some(scroll_spring);
                         server.shell_state.overview_index = target_idx as usize;
@@ -1375,25 +1416,26 @@ pub(crate) fn handle(
                     let (_last_x, last_y) = shade.tracker.last_position();
                     let dy = last_y - shade.start_pos.y;
 
+                    let lh_f = server.phone_logical_size.1 as f64;
                     if shade.is_dragging {
                         let shade_disp = if dy <= 320.0 {
                             dy
                         } else {
                             320.0 + (dy - 320.0) * 0.85
-                        }.clamp(0.0, PHONE_H as f64);
+                        }.clamp(0.0, lh_f);
 
                         // Android 17 Material 3 Expressive snap rules:
                         let target_offset = if vy < -120.0 {
-                            -915.0
-                        } else if vy < -40.0 && shade_disp < 650.0 {
-                            -915.0
-                        } else if vy > 60.0 || shade_disp > 200.0 {
+                            -lh_f
+                        } else if vy < -40.0 && shade_disp < lh_f * 0.7 {
+                            -lh_f
+                        } else if vy > 60.0 || shade_disp > lh_f * 0.22 {
                             0.0
                         } else {
-                            -915.0
+                            -lh_f
                         };
 
-                        let is_open = target_offset > -900.0;
+                        let is_open = target_offset > -(lh_f - 15.0);
                         tracing::info!(
                             shade_disp,
                             vy,
@@ -1403,7 +1445,7 @@ pub(crate) fn handle(
                         );
                         server.shell_state.drawer_open = is_open;
                         server.shell_state.drawer_dragging = false;
-                        server.shell_state.drawer_pull_dy = if is_open { PHONE_H as f64 } else { 0.0 };
+                        server.shell_state.drawer_pull_dy = if is_open { lh_f } else { 0.0 };
                         server.shell_state.drawer_progress = if is_open { 1.0 } else { 0.0 };
                         server.shell_state.is_full_qs = shade.is_qs;
                         let _ = server.shell_state.save();
@@ -1412,7 +1454,7 @@ pub(crate) fn handle(
                         tracing::info!(is_qs = shade.is_qs, "Status bar tapped: expanding shade");
                         server.shell_state.drawer_open = true;
                         server.shell_state.drawer_dragging = false;
-                        server.shell_state.drawer_pull_dy = PHONE_H as f64;
+                        server.shell_state.drawer_pull_dy = lh_f;
                         server.shell_state.drawer_progress = 1.0;
                         server.shell_state.is_full_qs = shade.is_qs;
                         let _ = server.shell_state.save();

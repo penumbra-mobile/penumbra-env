@@ -219,7 +219,26 @@ pub fn registry() -> Vec<TileDefinition> {
         TileDefinition::new("flashlight", "Flashlight", "flashlight", "On", "Off", torch_on),
         TileDefinition::new("battery_saver", "Battery Saver", "battery", "On", "Off", saver_on),
         TileDefinition::new("dnd", "Do Not Disturb", "dnd", "Priority only", "Off", state.dnd_active),
-        TileDefinition::new("rotation", "Auto-rotate", "rotation", "Auto-rotate", "Portrait", state.auto_rotate),
+        TileDefinition::new(
+            "rotation",
+            "Auto-rotate",
+            "rotation",
+            "Auto-rotate",
+            if matches!(penumbra_services::DisplayConfig::load().rotation_deg, 90 | 270) {
+                "Landscape"
+            } else {
+                "Portrait"
+            },
+            state.auto_rotate,
+        ),
+        TileDefinition::new(
+            "rotate-screen",
+            "Orientation",
+            "rotation",
+            "Landscape",
+            "Portrait",
+            matches!(penumbra_services::DisplayConfig::load().rotation_deg, 90 | 270),
+        ),
         TileDefinition::new("airplane", "Airplane mode", "airplane", "On", "Off", airplane_on),
     ]
 }
@@ -237,7 +256,26 @@ pub fn registry_fast() -> Vec<TileDefinition> {
         TileDefinition::new("flashlight", "Flashlight", "flashlight", "On", "Off", torch_on),
         TileDefinition::new("battery_saver", "Battery Saver", "battery", "On", "Off", saver_on),
         TileDefinition::new("dnd", "Do Not Disturb", "dnd", "Priority only", "Off", state.dnd_active),
-        TileDefinition::new("rotation", "Auto-rotate", "rotation", "Auto-rotate", "Portrait", state.auto_rotate),
+        TileDefinition::new(
+            "rotation",
+            "Auto-rotate",
+            "rotation",
+            "Auto-rotate",
+            if matches!(penumbra_services::DisplayConfig::load().rotation_deg, 90 | 270) {
+                "Landscape"
+            } else {
+                "Portrait"
+            },
+            state.auto_rotate,
+        ),
+        TileDefinition::new(
+            "rotate-screen",
+            "Orientation",
+            "rotation",
+            "Landscape",
+            "Portrait",
+            matches!(penumbra_services::DisplayConfig::load().rotation_deg, 90 | 270),
+        ),
         TileDefinition::new("airplane", "Airplane mode", "airplane", "On", "Off", false),
     ]
 }
@@ -250,6 +288,7 @@ pub fn default_active_ids() -> Vec<String> {
         "battery_saver",
         "dnd",
         "rotation",
+        "rotate-screen",
     ]
     .iter()
     .map(|s| s.to_string())
