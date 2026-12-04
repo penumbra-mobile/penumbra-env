@@ -27,6 +27,7 @@ export component TopBarWindow inherits Window {
     in-out property <float> shade-progress: 0.0;
     in-out property <bool> solid: false;
     in-out property <int> notification-count: 0;
+    property <color> fg-color: root.solid ? Theme.on-surface : #ffffff;
 
     // Mobile Panel Camera Notch Cutout (logical px)
     in-out property <bool> notch-enabled: false;
@@ -86,7 +87,7 @@ export component TopBarWindow inherits Window {
         y: 0px;
         width: parent.width;
         height: parent.height;
-        background: root.solid ? Theme.surface-container-lowest : transparent;
+        background: root.solid ? Theme.surface-container-lowest : @linear-gradient(180deg, #00000066 0%, #00000000 100%);
         animate background { duration: 150ms; }
         opacity: Math.clamp(1.0 - root.shade-progress * 5.0, 0.0, 1.0);
 
@@ -119,7 +120,7 @@ export component TopBarWindow inherits Window {
                                   : root.wwan-signal >= 50 ? @image-url("icons/signal_cellular_3_bar.svg")
                                   : root.wwan-signal >= 25 ? @image-url("icons/signal_cellular_2_bar.svg")
                                   : @image-url("icons/signal_cellular_1_bar.svg");
-                            colorize: Theme.on-surface;
+                            colorize: root.fg-color;
                         }
                     }
 
@@ -153,7 +154,7 @@ export component TopBarWindow inherits Window {
                         source: root.wifi-signal >= 65 ? @image-url("icons/wifi.svg")
                               : root.wifi-signal >= 25 ? @image-url("icons/wifi_2_bar.svg")
                               : @image-url("icons/wifi_1_bar.svg");
-                        colorize: Theme.on-surface;
+                        colorize: root.fg-color;
                     }
                 }
 
@@ -241,7 +242,7 @@ export component TopBarWindow inherits Window {
                         width: 15px;
                         height: 15px;
                         source: @image-url("icons/do_not_disturb_on.svg");
-                        colorize: Theme.on-surface;
+                        colorize: root.fg-color;
                     }
                 }
 
@@ -252,7 +253,7 @@ export component TopBarWindow inherits Window {
                         height: 15px;
                         source: root.bt-connected ? @image-url("icons/bluetooth_connected.svg")
                               : @image-url("icons/bluetooth.svg");
-                        colorize: root.bt-connected ? Theme.primary : Theme.on-surface;
+                        colorize: root.bt-connected ? Theme.primary : root.fg-color;
                     }
                 }
 
@@ -356,7 +357,7 @@ export component TopBarWindow inherits Window {
             width: parent.width;
             height: parent.height;
             text: root.time-text;
-            color: Theme.on-surface;
+            color: root.fg-color;
             font-size: Theme.font-body;
             font-weight: 700;
             horizontal-alignment: center;
@@ -390,7 +391,7 @@ export component TopBarWindow inherits Window {
                     alignment: center;
                     Text {
                         text: root.time-text;
-                        color: Theme.on-surface;
+                        color: root.fg-color;
                         font-size: Theme.font-body;
                         font-weight: 700;
                         vertical-alignment: center;
@@ -495,7 +496,7 @@ export component TopBarWindow inherits Window {
                                   : root.wwan-signal >= 50 ? @image-url("icons/signal_cellular_3_bar.svg")
                                   : root.wwan-signal >= 25 ? @image-url("icons/signal_cellular_2_bar.svg")
                                   : @image-url("icons/signal_cellular_1_bar.svg");
-                            colorize: Theme.on-surface;
+                            colorize: root.fg-color;
                         }
                     }
 
@@ -529,7 +530,7 @@ export component TopBarWindow inherits Window {
                         source: root.wifi-signal >= 65 ? @image-url("icons/wifi.svg")
                               : root.wifi-signal >= 25 ? @image-url("icons/wifi_2_bar.svg")
                               : @image-url("icons/wifi_1_bar.svg");
-                        colorize: Theme.on-surface;
+                        colorize: root.fg-color;
                     }
                 }
 
@@ -560,7 +561,7 @@ export component TopBarWindow inherits Window {
                         height: 14px;
                         source: root.bt-connected ? @image-url("icons/bluetooth_connected.svg")
                               : @image-url("icons/bluetooth.svg");
-                        colorize: root.bt-connected ? Theme.primary : Theme.on-surface;
+                        colorize: root.bt-connected ? Theme.primary : root.fg-color;
                     }
                 }
 

@@ -974,15 +974,29 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     // 7b. Live MPRIS2 Media Applet (Firefox YouTube, Spotify, VLC, MPV, etc.)
     // -----------------------------------------------------------------------
     let active_mpris_bus = std::sync::Arc::new(std::sync::Mutex::new(None::<String>));
+    let active_mpris_pos = std::sync::Arc::new(std::sync::Mutex::new((String::new(), 0i64, 0i64)));
     {
         let bus_ref = std::sync::Arc::clone(&active_mpris_bus);
+        let pos_ref = std::sync::Arc::clone(&active_mpris_pos);
         let qs_weak_mpris = qs_weak.clone();
         let tx = ui_tx.clone();
         rt.spawn(async move {
+            let mut cached_art_path: Option<String> = None;
             loop {
                 let state = penumbra_services::mpris::poll_active_media().await;
                 if let Ok(mut guard) = bus_ref.lock() {
                     *guard = state.as_ref().map(|s| s.bus_name.clone());
+                }
+                if let Ok(mut guard) = pos_ref.lock() {
+                    *guard = state
+                        .as_ref()
+                        .map(|s| (s.track_id.clone(), s.position_us, s.length_us))
+                        .unwrap_or_default();
+                }
+                let next_art = state.as_ref().and_then(|s| s.art_path.clone());
+                let art_changed = next_art != cached_art_path;
+                if art_changed {
+                    cached_art_path = next_art.clone();
                 }
                 let weak = qs_weak_mpris.clone();
                 let _ = tx.send(Box::new(move || {
@@ -993,13 +1007,51 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
                             ui.set_media_artist(s.artist.into());
                             ui.set_media_player(s.player_name.into());
                             ui.set_media_progress(s.progress);
+                            ui.set_media_position_text(s.position_text.into());
+                            ui.set_media_duration_text(s.duration_text.into());
                             ui.set_media_playing(s.is_playing);
+                            if art_changed {
+                                if let Some(ref p) = s.art_path {
+                                    if let Ok(img) = slint::Image::load_from_path(std::path::Path::new(p)) {
+                                        ui.set_media_art(img);
+                                        ui.set_has_media_art(true);
+                                    } else {
+                                        ui.set_has_media_art(false);
+                                    }
+                                } else {
+                                    ui.set_has_media_art(false);
+                                }
+                            }
                         } else {
                             ui.set_media_active(false);
+                            ui.set_has_media_art(false);
                         }
                     }
                 }));
                 tokio::time::sleep(Duration::from_millis(1000)).await;
+            }
+        });
+    }
+    {
+        let bus_ref = std::sync::Arc::clone(&active_mpris_bus);
+        let pos_ref = std::sync::Arc::clone(&active_mpris_pos);
+        let rt_handle = rt.handle().clone();
+        let qs_weak_seek = qs_weak.clone();
+        qs.on_media_seek_to(move |ratio| {
+            let r = ratio.clamp(0.0, 1.0);
+            if let Some(ui) = qs_weak_seek.upgrade() {
+                ui.set_media_progress(r);
+            }
+            if let Some(bus) = bus_ref.lock().ok().and_then(|g| g.clone()) {
+                if let Ok(guard) = pos_ref.lock() {
+                    let (track_id, cur_us, len_us) = guard.clone();
+                    if len_us > 0 {
+                        let target_us = ((len_us as f64) * (r as f64)).round() as i64;
+                        rt_handle.spawn(async move {
+                            penumbra_services::mpris::send_player_set_position(&bus, &track_id, cur_us, target_us).await;
+                        });
+                    }
+                }
             }
         });
     }

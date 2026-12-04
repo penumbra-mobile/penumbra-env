@@ -48,6 +48,10 @@ export component QuickSettingsWindow inherits Window {
     in-out property <string> media-artist: "";
     in-out property <string> media-player: "";
     in-out property <float> media-progress: 0.0;
+    in-out property <string> media-position-text: "0:00";
+    in-out property <string> media-duration-text: "0:00";
+    in-out property <bool> has-media-art: false;
+    in-out property <image> media-art;
     in-out property <bool> media-playing: false;
 
     callback media-play-pause();
@@ -55,6 +59,7 @@ export component QuickSettingsWindow inherits Window {
     callback media-next();
     callback media-seek-back();
     callback media-seek-forward();
+    callback media-seek-to(float);
 
     callback close-requested();
     callback power-action();
@@ -116,6 +121,10 @@ export component QuickSettingsWindow inherits Window {
         media-artist: root.media-artist;
         media-player: root.media-player;
         media-progress: root.media-progress;
+        media-position-text: root.media-position-text;
+        media-duration-text: root.media-duration-text;
+        has-media-art: root.has-media-art;
+        media-art: root.media-art;
         media-playing: root.media-playing;
 
         media-play-pause => { root.media-play-pause(); }
@@ -123,6 +132,7 @@ export component QuickSettingsWindow inherits Window {
         media-next => { root.media-next(); }
         media-seek-back => { root.media-seek-back(); }
         media-seek-forward => { root.media-seek-forward(); }
+        media-seek-to(r) => { root.media-seek-to(r); }
 
         close-requested => { root.close-requested(); }
         power-action => { root.power-action(); }
