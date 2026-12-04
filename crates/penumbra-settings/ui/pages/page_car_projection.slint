@@ -1,0 +1,21 @@
+import { ConnectionManager, AutoTheme } from "../../../penumbra-auto-shell/ui/connection_manager.slint";
+
+export component PageCarProjection inherits Flickable {
+    in-out property <bool> dark-mode <=> AutoTheme.dark-mode;
+    in-out property <string> selected-mode <=> mgr.selected-mode;
+    in-out property <string> selected-transport <=> mgr.selected-transport;
+    in-out property <string> session-state <=> mgr.session-state;
+    in-out property <string> paired-device <=> mgr.paired-device;
+    in-out property <bool> connected <=> mgr.connected;
+
+    callback mode-changed(string);
+    callback transport-changed(string);
+    callback toggle-connection();
+
+    mgr := ConnectionManager {
+        width: parent.width;
+        mode-changed(m) => { root.mode-changed(m); }
+        transport-changed(t) => { root.transport-changed(t); }
+        toggle-connection => { root.toggle-connection(); }
+    }
+}

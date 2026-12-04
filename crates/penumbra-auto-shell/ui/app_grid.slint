@@ -1,0 +1,85 @@
+import { AutoTheme } from "theme.slint";
+
+export struct AutoAppItem {
+    name: string,
+    exec: string,
+    badge: string,
+}
+
+component AppTile inherits Rectangle {
+    in property <AutoAppItem> app;
+    callback launched(string);
+
+    height: 112px;
+    border-radius: 24px;
+    background: ta.pressed ? AutoTheme.surface-container-high : AutoTheme.surface-container;
+    border-width: 1px;
+    border-color: ta.pressed ? AutoTheme.specular-rim-active : AutoTheme.specular-rim;
+    animate background { duration: 120ms; easing: cubic-bezier(0.2, 0.0, 0.0, 1.0); }
+
+    VerticalLayout {
+        padding: 12px;
+        spacing: 8px;
+        alignment: center;
+
+        Rectangle {
+            width: 52px;
+            height: 52px;
+            x: (parent.width - self.width) / 2;
+            border-radius: 16px;
+            background: AutoTheme.primary;
+
+            Text {
+                text: root.app.badge;
+                color: AutoTheme.on-primary;
+                font-size: 20px;
+                font-weight: 700;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+
+        Text {
+            text: root.app.name;
+            color: AutoTheme.on-surface;
+            font-size: 13px;
+            font-weight: 500;
+            horizontal-alignment: center;
+            overflow: elide;
+        }
+    }
+
+    ta := TouchArea {
+        clicked => { root.launched(root.app.exec); }
+    }
+}
+
+export component AutoAppGrid inherits Flickable {
+    in property <[AutoAppItem]> apps: [];
+    in property <int> cols: 4;
+    callback launch-app(string);
+
+    content-height: grid.preferred-height;
+
+    grid := VerticalLayout {
+        width: root.width;
+        padding: 8px;
+        spacing: 12px;
+
+        for row-idx in Math.ceil(root.apps.length / root.cols): HorizontalLayout {
+            spacing: 12px;
+
+            for col-idx in root.cols: Rectangle {
+                height: 112px;
+                horizontal-stretch: 1;
+                background: transparent;
+
+                if (row-idx * root.cols + col-idx) < root.apps.length: AppTile {
+                    width: parent.width;
+                    app: root.apps[row-idx * root.cols + col-idx];
+                    launched(exec) => { root.launch-app(exec); }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,30 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: penumbra-auto-shell 0.1.0\n"
+"Language: it\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Home"
+msgstr "Home"
+
+msgid "Nav"
+msgstr "Nav"
+
+msgid "Media"
+msgstr "Media"
+
+msgid "Calls"
+msgstr "Chiamate"
+
+msgid "Navigation"
+msgstr "Navigazione"
+
+msgid "Ready for turn-by-turn guidance"
+msgstr "Pronto per le indicazioni svolta dopo svolta"
+
+msgid "No active playback"
+msgstr "Nessuna riproduzione attiva"
+
+msgid "Waiting for headunit connection"
+msgstr "In attesa di connessione all'unità principale"

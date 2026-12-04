@@ -1,0 +1,92 @@
+import { AutoTheme } from "theme.slint";
+
+component DockItem inherits Rectangle {
+    in property <string> label;
+    in property <bool> active: false;
+    callback clicked();
+
+    height: AutoTheme.min-tap-target;
+    min-width: 68px;
+    border-radius: AutoTheme.radius-tile;
+    background: root.active ? AutoTheme.primary : (ta.pressed ? AutoTheme.surface-container-high : transparent);
+    border-width: 1px;
+    border-color: root.active ? AutoTheme.primary : (ta.has-hover ? AutoTheme.specular-rim-active : AutoTheme.specular-rim);
+
+    Text {
+        text: root.label;
+        color: root.active ? AutoTheme.on-primary : AutoTheme.on-surface;
+        font-size: 14px;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    ta := TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+export component AutoDock inherits Rectangle {
+    in property <string> clock-text: "12:00";
+    in property <int> active-tab: 0;
+    callback tab-selected(int);
+
+    background: AutoTheme.surface-container;
+    border-radius: AutoTheme.radius-card;
+    border-width: 1px;
+    border-color: AutoTheme.specular-rim;
+
+    HorizontalLayout {
+        padding: 8px;
+        spacing: 8px;
+        alignment: space-between;
+
+        DockItem { label: "Nav"; active: root.active-tab == 0; clicked => { root.tab-selected(0); } }
+        DockItem { label: "Media"; active: root.active-tab == 1; clicked => { root.tab-selected(1); } }
+        DockItem { label: "Phone"; active: root.active-tab == 2; clicked => { root.tab-selected(2); } }
+        DockItem { label: "Apps"; active: root.active-tab == 3; clicked => { root.tab-selected(3); } }
+
+        Text {
+            text: root.clock-text;
+            color: AutoTheme.on-surface;
+            font-size: 15px;
+            font-weight: 700;
+            vertical-alignment: center;
+        }
+    }
+}
+
+export component AutoRail inherits Rectangle {
+    in property <string> clock-text: "12:00";
+    in property <int> active-tab: 0;
+    callback tab-selected(int);
+
+    width: 84px;
+    background: AutoTheme.surface-container;
+    border-radius: AutoTheme.radius-card;
+    border-width: 1px;
+    border-color: AutoTheme.specular-rim;
+
+    VerticalLayout {
+        padding: 8px;
+        spacing: 10px;
+        alignment: space-between;
+
+        Text {
+            text: root.clock-text;
+            color: AutoTheme.on-surface;
+            font-size: 16px;
+            font-weight: 700;
+            horizontal-alignment: center;
+        }
+
+        VerticalLayout {
+            spacing: 8px;
+            DockItem { label: "Nav"; active: root.active-tab == 0; clicked => { root.tab-selected(0); } }
+            DockItem { label: "Media"; active: root.active-tab == 1; clicked => { root.tab-selected(1); } }
+            DockItem { label: "Phone"; active: root.active-tab == 2; clicked => { root.tab-selected(2); } }
+        }
+
+        DockItem { label: "Apps"; active: root.active-tab == 3; clicked => { root.tab-selected(3); } }
+    }
+}

@@ -1,0 +1,124 @@
+import { Theme } from "../theme.slint";
+
+export struct WirelessDisplaySink {
+    id: string,
+    name: string,
+    protocol: string,
+    address: string,
+    attached: bool,
+}
+
+component SinkRow inherits Rectangle {
+    in property <WirelessDisplaySink> sink;
+    in property <bool> is-first: false;
+    in property <bool> is-last: false;
+    callback toggle-attach(string);
+
+    height: 68px;
+    border-top-left-radius: is-first ? 24px : 6px;
+    border-top-right-radius: is-first ? 24px : 6px;
+    border-bottom-left-radius: is-last ? 24px : 6px;
+    border-bottom-right-radius: is-last ? 24px : 6px;
+    background: sink.attached ? Theme.surface-container-high : Theme.surface-low;
+    border-width: 1px;
+    border-color: sink.attached ? #ffffff33 : #ffffff14;
+
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        spacing: 12px;
+
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            horizontal-stretch: 1;
+
+            Text {
+                text: root.sink.name;
+                color: Theme.on-surface;
+                font-size: 15px;
+                font-weight: 500;
+                overflow: elide;
+            }
+            Text {
+                text: root.sink.protocol + " · " + root.sink.address;
+                color: Theme.on-surface-variant;
+                font-size: 12px;
+                overflow: elide;
+            }
+        }
+
+        Rectangle {
+            width: 96px;
+            height: 36px;
+            y: (parent.height - self.height) / 2;
+            border-radius: 18px;
+            background: root.sink.attached ? Theme.surface-low : Theme.primary;
+
+            Text {
+                text: root.sink.attached ? @tr("Detach") : @tr("Attach");
+                color: root.sink.attached ? Theme.on-surface : Theme.on-primary;
+                font-size: 13px;
+                font-weight: 600;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+
+            TouchArea {
+                clicked => { root.toggle-attach(root.sink.id); }
+            }
+        }
+    }
+}
+
+export component PageWirelessDisplays inherits Flickable {
+    in property <[WirelessDisplaySink]> sinks: [];
+    in property <bool> scanning: false;
+    callback scan-requested();
+    callback toggle-attach(string);
+
+    content-height: col.preferred-height;
+
+    col := VerticalLayout {
+        width: root.width;
+        padding: 16px;
+        spacing: 16px;
+
+        // Scan action pill
+        Rectangle {
+            height: 48px;
+            border-radius: 24px;
+            background: Theme.primary;
+
+            Text {
+                text: root.scanning ? @tr("Scanning for displays...") : @tr("Scan for Wireless Displays");
+                color: Theme.on-primary;
+                font-size: 14px;
+                font-weight: 600;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+
+            TouchArea {
+                clicked => { root.scan-requested(); }
+            }
+        }
+
+        if root.sinks.length == 0: Text {
+            text: @tr("No Chromecast or Miracast displays found.");
+            color: Theme.on-surface-variant;
+            font-size: 14px;
+            horizontal-alignment: center;
+        }
+
+        if root.sinks.length > 0: VerticalLayout {
+            spacing: 4px;
+            for s[idx] in root.sinks: SinkRow {
+                sink: s;
+                is-first: idx == 0;
+                is-last: idx == root.sinks.length - 1;
+                toggle-attach(id) => { root.toggle-attach(id); }
+            }
+        }
+    }
+}

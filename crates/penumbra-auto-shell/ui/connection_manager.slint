@@ -1,0 +1,423 @@
+import { AutoTheme } from "theme.slint";
+
+export { AutoTheme }
+
+component SegmentedOption inherits Rectangle {
+    in property <string> label;
+    in property <bool> active: false;
+    callback clicked();
+
+    height: 44px;
+    horizontal-stretch: 1;
+    border-radius: 22px;
+    background: active ? AutoTheme.primary : transparent;
+    animate background { duration: 180ms; easing: cubic-bezier(0.2, 0.0, 0.0, 1.0); }
+
+    Text {
+        text: root.label;
+        color: root.active ? AutoTheme.on-primary : AutoTheme.on-surface-variant;
+        font-size: 14px;
+        font-weight: root.active ? 600 : 500;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+component ProtocolRow inherits Rectangle {
+    in property <string> title;
+    in property <string> detail;
+    in property <bool> selected: false;
+    in property <bool> is-first: false;
+    in property <bool> is-last: false;
+    callback clicked();
+
+    height: 68px;
+    border-top-left-radius: is-first ? 24px : 6px;
+    border-top-right-radius: is-first ? 24px : 6px;
+    border-bottom-left-radius: is-last ? 24px : 6px;
+    border-bottom-right-radius: is-last ? 24px : 6px;
+    background: selected ? AutoTheme.surface-container-high : AutoTheme.surface-container;
+    border-width: 1px;
+    border-color: selected ? #ffffff33 : #ffffff10;
+    animate background { duration: 150ms; easing: cubic-bezier(0.2, 0.0, 0.0, 1.0); }
+
+    HorizontalLayout {
+        padding-left: 18px;
+        padding-right: 18px;
+        spacing: 12px;
+
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            horizontal-stretch: 1;
+
+            Text {
+                text: root.title;
+                color: AutoTheme.on-surface;
+                font-size: 16px;
+                font-weight: 500;
+            }
+
+            Text {
+                text: root.detail;
+                color: AutoTheme.on-surface-variant;
+                font-size: 13px;
+            }
+        }
+
+        Rectangle {
+            width: 22px;
+            height: 22px;
+            y: (parent.height - self.height) / 2;
+            border-radius: 11px;
+            border-width: 2px;
+            border-color: root.selected ? AutoTheme.primary : AutoTheme.on-surface-variant;
+            background: transparent;
+
+            if root.selected: Rectangle {
+                width: 10px;
+                height: 10px;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                border-radius: 5px;
+                background: AutoTheme.primary;
+            }
+        }
+    }
+
+    TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+component SpecRow inherits Rectangle {
+    in property <string> label;
+    in property <string> value;
+
+    height: 54px;
+    border-radius: 16px;
+    background: AutoTheme.surface-container;
+    border-width: 1px;
+    border-color: #ffffff10;
+
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        spacing: 12px;
+
+        Text {
+            text: root.label;
+            color: AutoTheme.on-surface-variant;
+            font-size: 13px;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+
+        Text {
+            text: root.value;
+            color: AutoTheme.on-surface;
+            font-size: 14px;
+            font-weight: 500;
+            vertical-alignment: center;
+        }
+    }
+}
+
+export component ConnectionManager inherits Rectangle {
+    in-out property <string> selected-mode: "android-auto";
+    in-out property <string> selected-transport: "wireless";
+    in-out property <string> session-state: "Disconnected";
+    in-out property <string> paired-device: "No car paired";
+    in-out property <bool> connected: false;
+    in-out property <bool> show-details: false;
+
+    callback mode-changed(string);
+    callback transport-changed(string);
+    callback toggle-connection();
+
+    background: AutoTheme.surface-lowest;
+
+    if !root.show-details: VerticalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-top: 12px;
+        padding-bottom: 24px;
+        spacing: 16px;
+
+        // Live connection status strip
+        HorizontalLayout {
+            padding-left: 4px;
+            padding-right: 4px;
+            spacing: 10px;
+
+            Rectangle {
+                width: 10px;
+                height: 10px;
+                y: (parent.height - self.height) / 2;
+                border-radius: 5px;
+                background: root.connected ? #81c995 : AutoTheme.on-surface-variant;
+            }
+
+            Text {
+                text: root.session-state + " · " + root.paired-device;
+                color: AutoTheme.on-surface-variant;
+                font-size: 13px;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+        }
+
+        // Segmented transport switch (Wireless vs Wired)
+        Rectangle {
+            height: 52px;
+            border-radius: 26px;
+            background: AutoTheme.surface-container;
+            border-width: 1px;
+            border-color: #ffffff14;
+
+            HorizontalLayout {
+                padding: 4px;
+                spacing: 4px;
+
+                SegmentedOption {
+                    label: "Wireless";
+                    active: root.selected-transport == "wireless";
+                    clicked => {
+                        root.selected-transport = "wireless";
+                        root.transport-changed("wireless");
+                    }
+                }
+
+                SegmentedOption {
+                    label: "Wired (USB)";
+                    active: root.selected-transport == "usb";
+                    clicked => {
+                        root.selected-transport = "usb";
+                        if (root.selected-mode == "chromecast" || root.selected-mode == "miracast") {
+                            root.selected-mode = "android-auto";
+                            root.mode-changed("android-auto");
+                        }
+                        root.transport-changed("usb");
+                    }
+                }
+            }
+        }
+
+        // Protocol list (wireless-only protocols hidden on Wired USB)
+        VerticalLayout {
+            spacing: 4px;
+
+            ProtocolRow {
+                title: "Android Auto";
+                detail: root.selected-transport == "wireless"
+                    ? "Wi-Fi TCP (5277) + Bluetooth"
+                    : "USB AOA2";
+                selected: root.selected-mode == "android-auto";
+                is-first: true;
+                is-last: false;
+                clicked => {
+                    root.selected-mode = "android-auto";
+                    root.mode-changed("android-auto");
+                }
+            }
+
+            ProtocolRow {
+                title: "Apple CarPlay";
+                detail: root.selected-transport == "wireless"
+                    ? "AirPlay + Bluetooth iAP2"
+                    : "USB iAP2";
+                selected: root.selected-mode == "car-play";
+                is-first: false;
+                is-last: false;
+                clicked => {
+                    root.selected-mode = "car-play";
+                    root.mode-changed("car-play");
+                }
+            }
+
+            if root.selected-transport == "wireless": ProtocolRow {
+                title: "Chromecast";
+                detail: "Google Cast (TLS 8009)";
+                selected: root.selected-mode == "chromecast";
+                is-first: false;
+                is-last: false;
+                clicked => {
+                    root.selected-mode = "chromecast";
+                    root.mode-changed("chromecast");
+                }
+            }
+
+            if root.selected-transport == "wireless": ProtocolRow {
+                title: "Miracast";
+                detail: "Wi-Fi Display (RTSP 7236)";
+                selected: root.selected-mode == "miracast";
+                is-first: false;
+                is-last: false;
+                clicked => {
+                    root.selected-mode = "miracast";
+                    root.mode-changed("miracast");
+                }
+            }
+
+            ProtocolRow {
+                title: "Baidu CarLife";
+                detail: root.selected-transport == "wireless"
+                    ? "Wi-Fi TCP (7240)"
+                    : "USB FunctionFS";
+                selected: root.selected-mode == "car-life";
+                is-first: false;
+                is-last: true;
+                clicked => {
+                    root.selected-mode = "car-life";
+                    root.mode-changed("car-life");
+                }
+            }
+        }
+
+        // Actions: Configure + Connect
+        HorizontalLayout {
+            spacing: 10px;
+
+            Rectangle {
+                height: 52px;
+                horizontal-stretch: 1;
+                border-radius: 26px;
+                background: AutoTheme.surface-container-high;
+                border-width: 1px;
+                border-color: #ffffff18;
+
+                Text {
+                    text: "Configure";
+                    color: AutoTheme.on-surface;
+                    font-size: 15px;
+                    font-weight: 600;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+
+                TouchArea {
+                    clicked => { root.show-details = true; }
+                }
+            }
+
+            Rectangle {
+                height: 52px;
+                horizontal-stretch: 2;
+                border-radius: 26px;
+                background: root.connected ? AutoTheme.surface-container-high : AutoTheme.primary;
+                border-width: 1px;
+                border-color: #ffffff24;
+
+                Text {
+                    text: root.connected ? "Disconnect" : "Connect";
+                    color: root.connected ? AutoTheme.on-surface : AutoTheme.on-primary;
+                    font-size: 15px;
+                    font-weight: 600;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+
+                TouchArea {
+                    clicked => { root.toggle-connection(); }
+                }
+            }
+        }
+    }
+
+    // Per-protocol specifics page
+    if root.show-details: VerticalLayout {
+        padding: 16px;
+        spacing: 12px;
+
+        HorizontalLayout {
+            spacing: 12px;
+
+            Rectangle {
+                width: 76px;
+                height: 36px;
+                border-radius: 18px;
+                background: AutoTheme.surface-container-high;
+
+                Text {
+                    text: "Back";
+                    color: AutoTheme.on-surface;
+                    font-size: 13px;
+                    font-weight: 600;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+
+                TouchArea {
+                    clicked => { root.show-details = false; }
+                }
+            }
+
+            Text {
+                text: root.selected-mode == "android-auto" ? "Android Auto"
+                    : root.selected-mode == "car-play" ? "Apple CarPlay"
+                    : root.selected-mode == "chromecast" ? "Chromecast"
+                    : root.selected-mode == "miracast" ? "Miracast"
+                    : "Baidu CarLife";
+                color: AutoTheme.on-surface;
+                font-size: 18px;
+                font-weight: 600;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+        }
+
+        SpecRow {
+            label: "Transport";
+            value: root.selected-transport == "wireless" ? "Wireless" : "Wired (USB)";
+        }
+
+        if root.selected-mode == "android-auto": SpecRow {
+            label: "Endpoint";
+            value: root.selected-transport == "wireless" ? "TCP 5277 (WPP)" : "/dev/ffs-aap (AOA2)";
+        }
+        if root.selected-mode == "android-auto": SpecRow {
+            label: "TLS Identity";
+            value: "Self-signed (OpenAuto) / Custom PEM";
+        }
+        if root.selected-mode == "android-auto": SpecRow {
+            label: "Video";
+            value: "1280x720 @ 60 fps (H.264)";
+        }
+
+        if root.selected-mode == "car-play": SpecRow {
+            label: "Endpoint";
+            value: root.selected-transport == "wireless" ? "AirPlay 7000 + iAP2" : "/dev/ffs-iap2";
+        }
+        if root.selected-mode == "car-play": SpecRow {
+            label: "Auth";
+            value: "Accessory Certificate Pinning";
+        }
+
+        if root.selected-mode == "chromecast": SpecRow {
+            label: "Discovery";
+            value: "_googlecast._tcp.local (mDNS)";
+        }
+        if root.selected-mode == "chromecast": SpecRow {
+            label: "Endpoint";
+            value: "CastV2 TLS 8009 (CC1AD845)";
+        }
+
+        if root.selected-mode == "miracast": SpecRow {
+            label: "Endpoint";
+            value: "WFD RTSP 7236";
+        }
+        if root.selected-mode == "miracast": SpecRow {
+            label: "Video";
+            value: "1280x720 @ 30 fps";
+        }
+
+        if root.selected-mode == "car-life": SpecRow {
+            label: "Endpoint";
+            value: root.selected-transport == "wireless" ? "TCP 7240 / 8240 / 9240" : "/dev/ffs-carlife";
+        }
+    }
+}

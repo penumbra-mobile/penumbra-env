@@ -1,0 +1,17 @@
+export global AutoTheme {
+    in-out property <bool> dark-mode: true;
+    out property <color> surface-lowest: dark-mode ? #0b0a0e : #fef7ff;
+    out property <color> surface-container: dark-mode ? #1e1b24 : #f3edf7;
+    out property <color> surface-container-high: dark-mode ? #27232e : #e6e0e9;
+    out property <color> primary: dark-mode ? #adc6ff : #2e5490;
+    out property <color> on-primary: dark-mode ? #0f2d5e : #ffffff;
+    out property <color> on-surface: dark-mode ? #eef0f6 : #1c1b1f;
+    out property <color> on-surface-variant: dark-mode ? #c4c6d0 : #49454f;
+    out property <color> specular-rim: dark-mode ? #ffffff14 : #00000012;
+    out property <color> specular-rim-active: dark-mode ? #ffffff33 : #00000028;
+
+    out property <length> radius-card: 24px;
+    out property <length> radius-tile: 18px;
+    out property <length> radius-pill: 9999px;
+    out property <length> min-tap-target: 56px;
+}

@@ -1,0 +1,13 @@
+[Unit]
+Description=Penumbra Automotive USB FunctionFS Gadget Setup
+After=local-fs.target sys-kernel-config.mount
+Requires=sys-kernel-config.mount
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c 'modprobe usb_f_fs 2>/dev/null || true; mkdir -p /dev/ffs-aap /dev/ffs-iap2 && (mountpoint -q /dev/ffs-aap || mount -t functionfs aap /dev/ffs-aap || true)'
+ExecStop=/bin/sh -c 'umount /dev/ffs-aap /dev/ffs-iap2 2>/dev/null || true'
+
+[Install]
+WantedBy=multi-user.target

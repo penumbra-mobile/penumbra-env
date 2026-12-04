@@ -1,0 +1,30 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: penumbra-auto-shell 0.1.0\n"
+"Language: ro\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Home"
+msgstr "Acasă"
+
+msgid "Nav"
+msgstr "Nav"
+
+msgid "Media"
+msgstr "Media"
+
+msgid "Calls"
+msgstr "Apeluri"
+
+msgid "Navigation"
+msgstr "Navigație"
+
+msgid "Ready for turn-by-turn guidance"
+msgstr "Pregătit pentru ghidare pas cu pas"
+
+msgid "No active playback"
+msgstr "Nicio redare activă"
+
+msgid "Waiting for headunit connection"
+msgstr "Se așteaptă conexiunea cu unitatea auto"

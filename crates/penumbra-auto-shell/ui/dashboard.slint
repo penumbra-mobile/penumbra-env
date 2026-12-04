@@ -1,0 +1,138 @@
+import { AutoTheme } from "theme.slint";
+
+component MediaButton inherits Rectangle {
+    in property <string> label;
+    callback clicked();
+
+    height: 44px;
+    horizontal-stretch: 1;
+    border-radius: 22px;
+    background: ta.pressed ? AutoTheme.surface-container-high : AutoTheme.surface-container;
+    border-width: 1px;
+    border-color: ta.pressed ? AutoTheme.specular-rim-active : AutoTheme.specular-rim;
+
+    Text {
+        text: root.label;
+        color: AutoTheme.on-surface;
+        font-size: 14px;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    ta := TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+component NavSurface inherits Rectangle {
+    in property <string> protocol-name;
+
+    background: AutoTheme.surface-container;
+    border-radius: AutoTheme.radius-card;
+    border-width: 1px;
+    border-color: AutoTheme.specular-rim;
+
+    VerticalLayout {
+        padding: 20px;
+        spacing: 8px;
+        alignment: space-between;
+
+        Text {
+            text: root.protocol-name;
+            color: AutoTheme.primary;
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        Text {
+            text: "Navigation ready";
+            color: AutoTheme.on-surface;
+            font-size: 22px;
+            font-weight: 700;
+        }
+
+        Text {
+            text: "Waiting for active route";
+            color: AutoTheme.on-surface-variant;
+            font-size: 14px;
+        }
+    }
+}
+
+component MediaSurface inherits Rectangle {
+    in property <string> track-title: "No media playing";
+    in property <string> track-artist: "Connect phone audio";
+    callback media-action(string);
+
+    background: AutoTheme.surface-container;
+    border-radius: AutoTheme.radius-card;
+    border-width: 1px;
+    border-color: AutoTheme.specular-rim;
+
+    VerticalLayout {
+        padding: 18px;
+        spacing: 12px;
+        alignment: space-between;
+
+        VerticalLayout {
+            spacing: 4px;
+            Text {
+                text: root.track-title;
+                color: AutoTheme.on-surface;
+                font-size: 17px;
+                font-weight: 600;
+                overflow: elide;
+            }
+            Text {
+                text: root.track-artist;
+                color: AutoTheme.on-surface-variant;
+                font-size: 13px;
+                overflow: elide;
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 8px;
+            MediaButton { label: "Prev"; clicked => { root.media-action("prev"); } }
+            MediaButton { label: "Play"; clicked => { root.media-action("play-pause"); } }
+            MediaButton { label: "Next"; clicked => { root.media-action("next"); } }
+        }
+    }
+}
+
+export component AutoDashboard inherits Rectangle {
+    in property <string> protocol-name: "Android Auto";
+    in property <bool> is-wide: true;
+    callback media-action(string);
+
+    background: transparent;
+
+    if root.is-wide: HorizontalLayout {
+        spacing: 14px;
+
+        NavSurface {
+            horizontal-stretch: 3;
+            protocol-name: root.protocol-name;
+        }
+
+        MediaSurface {
+            horizontal-stretch: 2;
+            media-action(act) => { root.media-action(act); }
+        }
+    }
+
+    if !root.is-wide: VerticalLayout {
+        spacing: 14px;
+
+        NavSurface {
+            vertical-stretch: 3;
+            protocol-name: root.protocol-name;
+        }
+
+        MediaSurface {
+            vertical-stretch: 2;
+            media-action(act) => { root.media-action(act); }
+        }
+    }
+}

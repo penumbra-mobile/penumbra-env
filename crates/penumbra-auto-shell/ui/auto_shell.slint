@@ -1,0 +1,70 @@
+import { AutoTheme } from "theme.slint";
+import { AutoDock, AutoRail } from "dock.slint";
+import { AutoDashboard } from "dashboard.slint";
+import { AutoAppGrid, AutoAppItem } from "app_grid.slint";
+
+export { AutoAppItem }
+
+export component AutoShellWindow inherits Window {
+    title: "Penumbra Auto Shell";
+    width: 1280px;
+    height: 720px;
+    background: AutoTheme.surface-lowest;
+
+    in property <string> protocol-name: "Android Auto";
+    in property <string> clock-text: "12:00";
+    in property <[AutoAppItem]> apps: [];
+    in-out property <int> active-tab: 0;
+    callback launch-app(string);
+
+    property <bool> use-left-rail: root.width >= 900px;
+
+    if root.use-left-rail: HorizontalLayout {
+        padding: 14px;
+        spacing: 14px;
+
+        AutoRail {
+            clock-text: root.clock-text;
+            active-tab: root.active-tab;
+            tab-selected(idx) => { root.active-tab = idx; }
+        }
+
+        if root.active-tab != 3: AutoDashboard {
+            horizontal-stretch: 1;
+            protocol-name: root.protocol-name;
+            is-wide: true;
+        }
+
+        if root.active-tab == 3: AutoAppGrid {
+            horizontal-stretch: 1;
+            cols: 5;
+            apps: root.apps;
+            launch-app(exec) => { root.launch-app(exec); }
+        }
+    }
+
+    if !root.use-left-rail: VerticalLayout {
+        padding: 14px;
+        spacing: 12px;
+
+        if root.active-tab != 3: AutoDashboard {
+            vertical-stretch: 1;
+            protocol-name: root.protocol-name;
+            is-wide: root.width >= 720px;
+        }
+
+        if root.active-tab == 3: AutoAppGrid {
+            vertical-stretch: 1;
+            cols: root.width >= 600px ? 4 : 2;
+            apps: root.apps;
+            launch-app(exec) => { root.launch-app(exec); }
+        }
+
+        AutoDock {
+            height: 72px;
+            clock-text: root.clock-text;
+            active-tab: root.active-tab;
+            tab-selected(idx) => { root.active-tab = idx; }
+        }
+    }
+}
