@@ -86,17 +86,9 @@ pub fn open_settings_page(page: &str) {
 pub fn execute_power_action(action: &str) {
     info!("Penumbra Applets: Executing power action '{}'", action);
     match action {
-        "reboot" => {
-            let _ = std::process::Command::new("systemctl").arg("reboot").spawn();
-        }
-        "poweroff" => {
-            let _ = std::process::Command::new("systemctl").arg("poweroff").spawn();
-        }
-        "logout" => {
-            let _ = std::process::Command::new("loginctl")
-                .args(["terminate-user", &std::env::var("USER").unwrap_or_default()])
-                .spawn();
-        }
+        "reboot" => penumbra_services::power::reboot(),
+        "poweroff" => penumbra_services::power::poweroff(),
+        "logout" => penumbra_services::power::logout(),
         "lock" => {
             if let Ok(dir) = std::env::var("XDG_RUNTIME_DIR") {
                 let _ = std::fs::write(format!("{}/penumbra-shell-cmd", dir), "lock");

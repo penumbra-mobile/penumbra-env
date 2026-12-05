@@ -896,24 +896,17 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
 
     qs.on_power_off(|| {
         info!("Power Dialog: Turn OFF requested");
-        let _ = std::process::Command::new("systemctl").arg("poweroff").spawn();
+        penumbra_services::power::poweroff();
     });
 
     qs.on_reboot(|| {
         info!("Power Dialog: Reboot requested");
-        let _ = std::process::Command::new("systemctl").arg("reboot").spawn();
+        penumbra_services::power::reboot();
     });
 
     qs.on_logout(|| {
         info!("Power Dialog: Logout requested");
-        if let Ok(user) = std::env::var("USER") {
-            let _ = std::process::Command::new("loginctl")
-                .args(["terminate-user", &user])
-                .spawn();
-        }
-        let _ = std::process::Command::new("pkill")
-            .args(["-u", &format!("{}", unsafe { libc::getuid() })])
-            .spawn();
+        penumbra_services::power::logout();
     });
 
     {

@@ -12,6 +12,7 @@ pub mod messaging;
 pub mod mpris;
 pub mod network;
 pub mod osk;
+pub mod power;
 pub mod security;
 pub mod sensor;
 pub mod sound;
