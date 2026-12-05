@@ -10,7 +10,7 @@ depends="
 	musl mesa-dri-gallium mesa-egl mesa-gles
 	libdrm libinput libseat eudev wayland-libs
 	libxkbcommon fontconfig freetype dbus openssl sqlite-libs zlib
-	greetd cage gtk+3.0
+	greetd cage gtk+3.0 bash
 "
 options="!check !strip !docs !libtool"
 

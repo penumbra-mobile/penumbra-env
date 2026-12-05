@@ -2,4 +2,6 @@
 Name=Penumbra Mobile
 Comment=Penumbra Modular Wayland Desktop Environment
 Exec=/usr/local/bin/penumbra-native-session
+TryExec=/usr/local/bin/penumbra-native-session
 Type=Application
+DesktopNames=Penumbra

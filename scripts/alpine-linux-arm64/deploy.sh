@@ -189,8 +189,10 @@ uname -a
 uptime
 echo "=== Display Manager ==="
 for svc in gdm tinydm greetd phosh; do
-    if systemctl is-active "$svc" >/dev/null 2>&1; then
-        echo "Active service: $svc"
+    if command -v systemctl >/dev/null 2>&1 && systemctl is-active "$svc" >/dev/null 2>&1; then
+        echo "Active service (systemd): $svc"
+    elif command -v rc-service >/dev/null 2>&1 && rc-service "$svc" status >/dev/null 2>&1; then
+        echo "Active service (openrc): $svc"
     fi
 done
 echo "=== Penumbra Processes ==="
@@ -323,6 +325,7 @@ install -m 0755 "$STAGING_DIR"/penumbra-native-session /usr/local/bin/penumbra-n
 # 3. Install desktop entries and icons
 install -m 0644 "$STAGING_DIR"/penumbra.desktop /usr/share/wayland-sessions/penumbra.desktop
 sed -i "s|^Exec=.*|Exec=/usr/local/bin/penumbra-${SESSION_MODE}-session|" /usr/share/wayland-sessions/penumbra.desktop
+sed -i "s|^TryExec=.*|TryExec=/usr/local/bin/penumbra-${SESSION_MODE}-session|" /usr/share/wayland-sessions/penumbra.desktop
 install -m 0644 "$STAGING_DIR"/penumbra-settings.desktop "$STAGING_DIR"/penumbra-keyboard.desktop "$STAGING_DIR"/penumbra-calls.desktop "$STAGING_DIR"/penumbra-messaging.desktop "$STAGING_DIR"/penumbra-contacts.desktop "$STAGING_DIR"/penumbra-clock.desktop /usr/share/applications/
 install -d /usr/share/icons/hicolor/scalable/apps
 install -m 0644 "$STAGING_DIR"/penumbra-settings.svg "$STAGING_DIR"/penumbra-calls.svg "$STAGING_DIR"/penumbra-messaging.svg "$STAGING_DIR"/penumbra-contacts.svg "$STAGING_DIR"/penumbra-clock.svg /usr/share/icons/hicolor/scalable/apps/
@@ -355,8 +358,15 @@ addgroup "${PENUMBRA_LOGIN_USER}" audio 2>/dev/null || usermod -aG audio "${PENU
 # Ensure local timezone is synchronized (EET/Europe/Bucharest)
 timedatectl set-timezone Europe/Bucharest 2>/dev/null || true
 
-# Ensure greetd user and configuration
-if id greetd >/dev/null 2>&1; then
+gdm_active=false
+if (command -v systemctl >/dev/null 2>&1 && systemctl is-active gdm >/dev/null 2>&1) || \
+   (command -v rc-service >/dev/null 2>&1 && rc-service gdm status >/dev/null 2>&1) || \
+   pgrep -x gdm >/dev/null 2>&1; then
+    gdm_active=true
+fi
+
+# Ensure greetd user and configuration (skip when GDM is the active display manager)
+if [ "$gdm_active" = false ] && id greetd >/dev/null 2>&1; then
     addgroup greetd video 2>/dev/null || usermod -aG video greetd 2>/dev/null || true
     addgroup greetd input 2>/dev/null || usermod -aG input greetd 2>/dev/null || true
     mkdir -p /etc/greetd
@@ -375,9 +385,12 @@ fi
 rm -rf "$STAGING_DIR"
 
 # 6. Install core Alpine runtime dependencies
-runtime_packages="greetd cage mesa-dri-gallium mesa-egl mesa-gles libseat libinput wayland-libs libxkbcommon fontconfig dbus gtk+3.0"
+runtime_packages="bash mesa-dri-gallium mesa-egl mesa-gles libseat libinput wayland-libs libxkbcommon fontconfig dbus gtk+3.0"
+if [ "$gdm_active" = false ]; then
+    runtime_packages="greetd cage $runtime_packages"
+fi
 if command -v apk >/dev/null 2>&1; then
-    apk add --no-cache $runtime_packages 2>/dev/null || apk add --no-cache greetd cage libseat libinput wayland-libs libxkbcommon fontconfig dbus 2>/dev/null || true
+    apk add --no-cache $runtime_packages 2>/dev/null || apk add --no-cache bash libseat libinput wayland-libs libxkbcommon fontconfig dbus 2>/dev/null || true
 fi
 
 # 7. Session restart if requested
@@ -391,6 +404,15 @@ if [ "$RESTART_SESSION" = true ]; then
     elif command -v systemctl >/dev/null 2>&1 && systemctl is-active tinydm >/dev/null 2>&1; then
         echo "[DEVICE] Restarting tinydm service..."
         systemctl restart tinydm
+    elif command -v rc-service >/dev/null 2>&1 && rc-service gdm status >/dev/null 2>&1; then
+        echo "[DEVICE] Restarting GDM service (OpenRC)..."
+        rc-service gdm restart
+    elif command -v rc-service >/dev/null 2>&1 && rc-service greetd status >/dev/null 2>&1; then
+        echo "[DEVICE] Restarting greetd service (OpenRC)..."
+        rc-service greetd restart
+    elif command -v rc-service >/dev/null 2>&1 && rc-service tinydm status >/dev/null 2>&1; then
+        echo "[DEVICE] Restarting tinydm service (OpenRC)..."
+        rc-service tinydm restart
     else
         echo "[DEVICE] No standard active display manager detected, killing stale penumbra sessions..."
         pkill -u "${PENUMBRA_LOGIN_USER}" -x penumbra-comp || true
