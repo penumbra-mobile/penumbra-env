@@ -205,7 +205,7 @@ impl ShellState {
 
     /// Decodes state from a 104-byte binary buffer.
     pub fn from_bytes(buf: &[u8]) -> Option<(Self, u32)> {
-        if buf.len() < Self::BINARY_SIZE || &buf[0..4] != &Self::MAGIC {
+        if buf.len() < Self::BINARY_SIZE || buf[0..4] != Self::MAGIC {
             return None;
         }
         let seq = u32::from_le_bytes(buf[4..8].try_into().ok()?);
@@ -266,7 +266,7 @@ impl ShellState {
     pub fn save_with_seq(&self, seq: u32) -> std::io::Result<()> {
         let bin_path = runtime_path(SHELL_STATE_BIN);
         let bytes = self.to_bytes(seq);
-        let _ = std::fs::write(&bin_path, &bytes);
+        let _ = std::fs::write(&bin_path, bytes);
 
         // Notify socket listeners (non-blocking, ignores ENOENT / ECONNREFUSED)
         if let Ok(sock) = std::os::unix::net::UnixDatagram::unbound() {

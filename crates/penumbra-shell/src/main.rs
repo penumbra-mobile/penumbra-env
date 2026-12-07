@@ -1664,9 +1664,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         });
     }
 
-    // -------------------------------------------------------------------------
     // Wallpaper & Style Management (Scanned Folders, File Browser & Persistence)
-    // -------------------------------------------------------------------------
     let refresh_wallpapers = {
         let ui_weak = ui_weak.clone();
         let layout_config = Rc::clone(&layout_config);

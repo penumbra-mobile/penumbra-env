@@ -36,17 +36,9 @@ impl NotificationItem {
 }
 
 /// Persistent notification store (`~/.config/penumbra/notifications.json`).
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NotificationStore {
     pub items: Vec<NotificationItem>,
-}
-
-impl Default for NotificationStore {
-    fn default() -> Self {
-        Self {
-            items: Vec::new(),
-        }
-    }
 }
 
 pub fn config_path() -> PathBuf {

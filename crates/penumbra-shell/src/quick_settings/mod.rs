@@ -147,7 +147,10 @@ mod tests {
             available_tiles: vec![],
         }
         .sanitized();
-        assert_eq!(c.active_tiles, vec!["internet".to_string()]);
+        assert_eq!(
+            c.active_tiles,
+            vec!["internet".to_string(), "rotate-screen".to_string()]
+        );
         assert_eq!(
             c.active_tiles.len() + c.available_tiles.len(),
             tile::registry().len()

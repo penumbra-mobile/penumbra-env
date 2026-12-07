@@ -51,7 +51,7 @@ pub fn discover_installed_apps() -> Vec<InstalledApp> {
     }
 
     // Sort alphabetically by application name
-    apps.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    apps.sort_by_key(|a| a.name.to_lowercase());
     info!("Discovered {} installed XDG applications", apps.len());
     apps
 }

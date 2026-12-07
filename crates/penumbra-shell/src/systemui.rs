@@ -68,9 +68,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         .enable_all()
         .build()?;
 
-    // -----------------------------------------------------------------------
-    // 1. Layer-Shell Configurations
-    // -----------------------------------------------------------------------
+    // Layer-Shell Configurations
     let initial_notch = penumbra_services::DisplaysConfig::load().notch;
     let top_bar_h = if initial_notch.enabled {
         (initial_notch.y + initial_notch.height + 6).max(42) as u32
@@ -111,9 +109,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         .with_exclusive_zone(-1)
         .with_keyboard_interactivity(KeyboardInteractivity::None);
 
-    // -----------------------------------------------------------------------
-    // 2. Multi-Window Instantiation on Shared Platform
-    // -----------------------------------------------------------------------
+    // Multi-Window Instantiation on Shared Platform
     // Initialize platform with TopBar config
     layer_shell_slint::init(top_bar_config)?;
     let top_bar = TopBarWindow::new()?;
@@ -212,9 +208,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
 
     info!("Instantiated TopBar, QuickSettings, NavBar, and Lockscreen layer-shell surfaces");
 
-    // -----------------------------------------------------------------------
-    // 3. Unified Monet Dynamic Theming
-    // -----------------------------------------------------------------------
+    // Unified Monet Dynamic Theming
     let initial_palette = penumbra_shell::theme::load_current_theme();
     {
         let t_bar = Theme::get(&top_bar);
@@ -294,9 +288,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         });
     }
 
-    // -----------------------------------------------------------------------
-    // 4. Spring Physics Engine (Stiffness: 300.0, Damping: 26.0)
-    // -----------------------------------------------------------------------
+    // Spring Physics Engine (Stiffness: 300.0, Damping: 26.0)
     let spring_state = Rc::new(RefCell::new(
         Spring::from_physics(700.0, 44.0, 1.0)
             .with_position(-915.0)
@@ -398,9 +390,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     };
     let animate_to = Rc::new(animate_to);
 
-    // -----------------------------------------------------------------------
-    // 5. In-Memory Direct TopBar -> QuickSettings Drag Handoff (Zero Latency)
-    // -----------------------------------------------------------------------
+    // In-Memory Direct TopBar -> QuickSettings Drag Handoff (Zero Latency)
     let top_drag_velocity = Rc::new(RefCell::new(0.0f64));
     let last_top_pull_y = Rc::new(RefCell::new(0.0f64));
     let last_top_pull_time = Rc::new(RefCell::new(Instant::now()));
@@ -495,9 +485,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         });
     }
 
-    // -----------------------------------------------------------------------
-    // 6. QuickSettings Own Drag & Kinetic Handlers
-    // -----------------------------------------------------------------------
+    // QuickSettings Own Drag & Kinetic Handlers
     let qs_drag_velocity = Rc::new(RefCell::new(0.0f64));
     let last_qs_drag_time = Rc::new(RefCell::new(Instant::now()));
 
@@ -617,9 +605,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         });
     }
 
-    // -----------------------------------------------------------------------
-    // 7. Tile Engine (Registry + Persistent Config)
-    // -----------------------------------------------------------------------
+    // Tile Engine (Registry + Persistent Config)
     let registry: Rc<RefCell<Vec<TileDefinition>>> = Rc::new(RefCell::new(tile::registry_fast()));
     let qs_config = Rc::new(RefCell::new(QuickSettingsConfig::load()));
     tracing::debug!("SystemUI init: tile registry loaded");
@@ -792,9 +778,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         });
     }
 
-    // -----------------------------------------------------------------------
-    // 8. Notifications Stack
-    // -----------------------------------------------------------------------
+    // Notifications Stack
     let notifs_store = Rc::new(std::cell::RefCell::new(penumbra_shell::notifications::NotificationStore::load()));
     let notifs_items = notifs_store.borrow().items.iter().map(|n| NotificationData {
         id: n.id.clone().into(),
@@ -878,9 +862,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         });
     }
 
-    // -----------------------------------------------------------------------
-    // 9. Hardware Controls & System Dialogs
-    // -----------------------------------------------------------------------
+    // Hardware Controls & System Dialogs
     {
         let qs_weak = qs_weak.clone();
         qs.on_power_action(move || {
@@ -963,9 +945,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         });
     }
 
-    // -----------------------------------------------------------------------
-    // 7b. Live MPRIS2 Media Applet (Firefox YouTube, Spotify, VLC, MPV, etc.)
-    // -----------------------------------------------------------------------
+    // Live MPRIS2 Media Applet (Firefox YouTube, Spotify, VLC, MPV, etc.)
     let active_mpris_bus = std::sync::Arc::new(std::sync::Mutex::new(None::<String>));
     let active_mpris_pos = std::sync::Arc::new(std::sync::Mutex::new((String::new(), 0i64, 0i64)));
     {
@@ -1156,9 +1136,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         });
     }
 
-    // -----------------------------------------------------------------------
-    // 10. Navigation Bar Callbacks
-    // -----------------------------------------------------------------------
+    // Navigation Bar Callbacks
     nav_bar.on_keyboard_toggle_clicked(|| {
         penumbra_services::osk::toggle_configured_osk();
         info!("Navigation: Toggled active virtual keyboard");
@@ -1188,9 +1166,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     nav_bar.on_nav_next_app(|| {});
     nav_bar.on_nav_prev_app(|| {});
 
-    // -----------------------------------------------------------------------
-    // 10. Mobile Lockscreen Controller (In-House Cross-Distro PAM/Hash Engine)
-    // -----------------------------------------------------------------------
+    // Mobile Lockscreen Controller (In-House Cross-Distro PAM/Hash Engine)
     let pin_buffer = Rc::new(RefCell::new(String::new()));
     let last_known_locked = Rc::new(Cell::new(false));
     let do_unlock = {
@@ -1397,9 +1373,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         });
     }
 
-    // -----------------------------------------------------------------------
-    // 11. Unified Telemetry: Single Clock Timer & Single Tokio Runtime
-    // -----------------------------------------------------------------------
+    // Unified Telemetry: Single Clock Timer & Single Tokio Runtime
     let clock_timer = Timer::default();
     {
         let tb = top_bar_weak.clone();
@@ -1781,9 +1755,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         });
     }
 
-    // -----------------------------------------------------------------------
-    // 12. External IPC Watcher (Volume Modal & External Commands)
-    // -----------------------------------------------------------------------
+    // External IPC Watcher (Volume Modal & External Commands)
     let ipc_timer = Timer::default();
     {
         let animate_to = Rc::clone(&animate_to);
