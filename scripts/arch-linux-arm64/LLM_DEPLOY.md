@@ -15,7 +15,7 @@ This phone runs **Arch Linux ARM64 (glibc)** with SSH user **`kupfer`** at **`17
 | Target triple | `aarch64-unknown-linux-gnu` |
 | Device IP (USB) | `172.16.42.1` |
 | SSH user | `kupfer` (SSH key authentication configured) |
-| `sudo` on device | Requires interactive TTY password (`ssh -t`) |
+| `sudo` on device | Interactive TTY (`ssh -t`) or `--sudo-password <PW>` / `PENUMBRA_SUDO_PASSWORD` |
 | Build script | `./scripts/arch-linux-arm64/build.sh` |
 | Deploy script | `./scripts/arch-linux-arm64/deploy.sh --ip 172.16.42.1 --user kupfer` |
 | Release output dir | `target/cross/aarch64-unknown-linux-gnu/release/` |
@@ -114,7 +114,13 @@ ssh kupfer@172.16.42.1 "pkill -f '/usr/local/bin/$APP' || true; sleep 0.3; \
 
 `deploy.sh` stages files over SSH and runs `ssh -t kupfer@172.16.42.1 "sudo ... install.sh"`, which **prompts for the `sudo` password on the TTY** (passwords are never stored in scripts).
 
-- If an LLM tool environment cannot provide an interactive TTY password prompt for `sudo`:
+- **If the user explicitly provides the `sudo` password in the current session**, pass it via `--sudo-password` or `PENUMBRA_SUDO_PASSWORD` so `deploy.sh` feeds it automatically over its built-in Python PTY wrapper:
+  ```bash
+  ./scripts/arch-linux-arm64/deploy.sh --ip 172.16.42.1 --user kupfer --sudo-password <PW>
+  # or:
+  PENUMBRA_SUDO_PASSWORD=<PW> ./scripts/arch-linux-arm64/deploy.sh --ip 172.16.42.1 --user kupfer
+  ```
+- **If no `sudo` password has been provided** and your tool environment cannot interact with a TTY prompt:
   1. Complete the cross-compilation (`./scripts/arch-linux-arm64/build.sh` or single-package `cargo build`).
-  2. Inform the user that the AArch64 binaries are built and ask them to run the `deploy.sh` command in their terminal (or provide TTY input) to enter `sudo`.
-  - **Never** hardcode, store, or guess `sudo` passwords.
+  2. Inform the user that the AArch64 binaries are built and ask them to run the `deploy.sh` command in their terminal (or provide the password) to complete `sudo` installation.
+  - **Never** hardcode, commit, or guess `sudo` passwords.

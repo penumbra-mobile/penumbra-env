@@ -13,6 +13,7 @@ remote_stage="penumbra-arch-deploy"
 DEVICE_IP="${DEVICE_IP:-}"
 DEVICE_USER="${DEVICE_USER:-$(id -un)}"
 DEVICE_PORT="${DEVICE_PORT:-22}"
+SUDO_PASSWORD="${PENUMBRA_SUDO_PASSWORD:-}"
 BUILD_FIRST=false
 RESTART_SESSION=true
 CHECK_STATUS_ONLY=false
@@ -70,6 +71,7 @@ ${BOLD}Options:${NC}
   --ip <ADDRESS>        Device address (required unless DEVICE_IP is set).
   --user <USER>         SSH user on the device (default: local user or \$DEVICE_USER).
   --port <PORT>         SSH port (default: 22 or \$DEVICE_PORT).
+  --sudo-password <PW>  Feed sudo password via PTY (or set PENUMBRA_SUDO_PASSWORD).
   -h, --help            Show this help message.
 
 ${BOLD}Examples:${NC}
@@ -108,6 +110,11 @@ while (($# > 0)); do
         --port)
             (($# >= 2)) || { log_error "Missing value for $1"; exit 2; }
             DEVICE_PORT="$2"
+            shift
+            ;;
+        --sudo-password)
+            (($# >= 2)) || { log_error "Missing value for $1"; exit 2; }
+            SUDO_PASSWORD="$2"
             shift
             ;;
         -h|--help)
@@ -289,7 +296,45 @@ log_success "Files staged on device."
 log_info "Installing on device (sudo will prompt on the device terminal)..."
 printf -v remote_install 'sudo env PENUMBRA_LOGIN_USER=%q RESTART_SESSION=%q bash %s/install.sh; status=$?; rm -rf %s; exit $status' \
     "$DEVICE_USER" "$RESTART_SESSION" "$remote_stage" "$remote_stage"
-ssh -t "${ssh_opts[@]}" "$remote" "$remote_install"
+if [[ -n "$SUDO_PASSWORD" ]]; then
+    command -v python3 >/dev/null 2>&1 || { log_error "python3 is required for --sudo-password PTY automation"; exit 1; }
+    PENUMBRA_INTERNAL_SUDO_PW="$SUDO_PASSWORD" python3 - "$remote" "$remote_install" "${ssh_opts[@]}" <<'PY_PTY'
+import os, pty, select, sys
+
+remote = sys.argv[1]
+remote_install = sys.argv[2]
+ssh_opts = sys.argv[3:]
+pw = os.environ["PENUMBRA_INTERNAL_SUDO_PW"].encode() + b"\n"
+
+pid, fd = pty.fork()
+if pid == 0:
+    os.execvp("ssh", ["ssh", "-t", *ssh_opts, remote, remote_install])
+
+buf = b""
+sent = False
+while True:
+    r, _, _ = select.select([fd], [], [], 180)
+    if not r:
+        break
+    try:
+        data = os.read(fd, 4096)
+    except OSError:
+        break
+    if not data:
+        break
+    sys.stdout.buffer.write(data)
+    sys.stdout.flush()
+    buf += data
+    if not sent and b"password" in buf.lower():
+        os.write(fd, pw)
+        sent = True
+
+_, status = os.waitpid(pid, 0)
+sys.exit(os.waitstatus_to_exitcode(status))
+PY_PTY
+else
+    ssh -t "${ssh_opts[@]}" "$remote" "$remote_install"
+fi
 log_success "Installation complete."
 
 log_info "Verifying shared library resolution on device..."
