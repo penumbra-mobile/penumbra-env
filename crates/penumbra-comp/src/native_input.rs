@@ -27,8 +27,7 @@ use smithay::{
 };
 
 use crate::{
-    native::Canvas,
-    phone::{card_transform_for_size, NAV_BAR_H, OVERVIEW_SCALE, PHONE_H, PHONE_W, STATUS_BAR_H, PhoneMode},
+    phone::{card_transform_for_size, NAV_BAR_H, OVERVIEW_SCALE, STATUS_BAR_H, PhoneMode},
     server::PenumbraServerState,
 };
 
@@ -109,7 +108,6 @@ pub(crate) struct ShadeTouchTracker {
 pub(crate) struct InputState {
     pointer: PointerHandle<PenumbraServerState>,
     touch_handle: TouchHandle<PenumbraServerState>,
-    canvas: Canvas,
     /// Panel size in physical pixels.
     panel: (i32, i32),
     serial: u32,
@@ -137,13 +135,11 @@ impl InputState {
     pub(crate) fn new(
         pointer: PointerHandle<PenumbraServerState>,
         touch_handle: TouchHandle<PenumbraServerState>,
-        canvas: Canvas,
         panel: (i32, i32),
     ) -> Self {
         Self {
             pointer,
             touch_handle,
-            canvas,
             panel,
             serial: 0,
             started: std::time::Instant::now(),
@@ -193,12 +189,6 @@ impl InputState {
         )
             .into()
     }
-
-    /// Maps a physical panel pixel onto the logical canvas, clamped to its bounds.
-    fn panel_point(&self, x: f64, y: f64) -> Point<f64, Logical> {
-        let (lx, ly) = self.canvas.to_logical(x, y);
-        clamp_to_canvas(lx, ly)
-    }
 }
 
 /// Forwards a single tap (down + up + frame) to the surface under `pos`.
@@ -235,14 +225,6 @@ fn forward_tap(
         },
     );
     input.touch_handle.frame(server);
-}
-
-fn clamp_to_canvas(x: f64, y: f64) -> Point<f64, Logical> {
-    (
-        x.clamp(0.0, (PHONE_W - 1) as f64),
-        y.clamp(0.0, (PHONE_H - 1) as f64),
-    )
-        .into()
 }
 
 fn clamp_pointer_motion(

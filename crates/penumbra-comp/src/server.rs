@@ -348,7 +348,7 @@ impl PenumbraServerState {
                     continue;
                 }
                 if let Some(loc) = self.space.element_location(window) {
-                    let win_rect = Rectangle::new(loc.into(), window.geometry().size.into());
+                    let win_rect = Rectangle::new(loc, window.geometry().size);
                     if win_rect.intersection(unplugged_geo).is_some() {
                         windows_to_move.push((window.clone(), loc));
                     }
@@ -1073,7 +1073,7 @@ impl PenumbraServerState {
                         self.nav_gesture_dy = 0.0;
                         self.set_phone_home();
                     }
-                    Some(NavigationTarget::Fullscreen) | _ => {
+                    _ => {
                         let target_id = self.phone_tasks.get(self.shell_state.overview_index).map(|t| t.id);
                         self.nav_gesture_progress = 0.0;
                         self.nav_gesture_dy = 0.0;
@@ -2268,7 +2268,6 @@ impl XdgShellHandler for PenumbraServerState {
                     keyboard.set_focus(self, Some(surf), serial);
                 }
             }
-            return;
         } else {
             info!(
                 "Routing application to Output B [External Desktop]: floating inside usable zone"

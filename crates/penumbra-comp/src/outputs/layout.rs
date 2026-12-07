@@ -31,7 +31,7 @@ pub fn compute_default_multi_display_layout(
 ) -> Vec<LayoutDisplay> {
     let mut result = Vec::with_capacity(1 + external_displays.len());
 
-    // 1. Primary phone canvas always at origin (0, 0)
+    // Primary phone canvas always at origin (0, 0)
     result.push(LayoutDisplay {
         id: "Phone-DSI-1".to_string(),
         is_phone: true,
@@ -39,7 +39,7 @@ pub fn compute_default_multi_display_layout(
         position: (0, 0).into(),
     });
 
-    // 2. Arrange N external desktop displays horizontally to the right
+    // Arrange N external desktop displays horizontally to the right
     let mut current_x = PHONE_CANVAS_WIDTH;
     for (id, size) in external_displays {
         result.push(LayoutDisplay {

@@ -1687,7 +1687,7 @@ pub fn run(_compositor: &mut PenumbraCompositor) -> Result<(), Box<dyn Error>> {
         display,
         server,
         clients: Vec::new(),
-        input: InputState::new(pointer, touch, canvas, panel),
+        input: InputState::new(pointer, touch, panel),
         started: now,
         last_ipc_poll: now,
         last_osk_poll: now,

@@ -111,7 +111,7 @@ impl BlurredWallpaperCache {
         let img = image::open(path)?;
         let rgba = img.to_rgba8();
 
-        // 1. Downscale to 1/4 resolution using triangle filter for fast downsampling
+        // Downscale to 1/4 resolution using triangle filter for fast downsampling
         let downsampled = image::imageops::resize(
             &rgba,
             down_w,
@@ -119,7 +119,7 @@ impl BlurredWallpaperCache {
             image::imageops::FilterType::Triangle,
         );
 
-        // 2. Dual-kawase blur passes
+        // Dual-kawase blur passes
         let blurred = apply_dual_kawase(&downsampled, 3);
 
         Ok(Self {

@@ -455,7 +455,6 @@ fn run_shell(args: CliArgs) -> Result<(), Box<dyn std::error::Error>> {
 
     let launcher_handle = launcher_opt.map(|l| l.as_weak());
 
-    // Helper closure to toggle launcher
     let toggle_launcher = {
         let launcher_weak = launcher_handle.clone();
         move || {

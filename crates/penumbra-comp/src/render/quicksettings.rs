@@ -148,7 +148,7 @@ impl QuickSettingsBackdropPipeline {
             self.width, self.height, self.down_w, self.down_h
         );
 
-        // 1. Compile Shaders
+        // Compile shaders
         let vert_shader = compile_shader(gl, ffi::VERTEX_SHADER, VERTEX_SHADER_SRC)?;
         let kawase_down_frag = compile_shader(gl, ffi::FRAGMENT_SHADER, KAWASE_DOWN_SRC)?;
         let kawase_blur_frag = compile_shader(gl, ffi::FRAGMENT_SHADER, KAWASE_BLUR_SRC)?;
@@ -164,7 +164,7 @@ impl QuickSettingsBackdropPipeline {
         gl.DeleteShader(kawase_blur_frag);
         gl.DeleteShader(backdrop_frag);
 
-        // 2. Query Uniform and Attribute Locations for Kawase Down Program
+        // Query uniform and attribute locations for Kawase Down program
         let u_tex_name = CString::new("u_tex").unwrap();
         let u_half_pixel_name = CString::new("u_half_pixel").unwrap();
         let u_offset_name = CString::new("u_offset").unwrap();
@@ -181,7 +181,7 @@ impl QuickSettingsBackdropPipeline {
         self.kawase_blur_u_offset = gl.GetUniformLocation(self.kawase_blur_program, u_offset_name.as_ptr());
         self.kawase_blur_a_position = gl.GetAttribLocation(self.kawase_blur_program, a_position_name.as_ptr());
 
-        // 3. Query Uniform and Attribute Locations for Backdrop Program
+        // Query uniform and attribute locations for Backdrop program
         let u_scene_name = CString::new("u_scene_tex").unwrap();
         let u_blur_name = CString::new("u_blur_tex").unwrap();
         let u_prog_name = CString::new("u_progress").unwrap();
@@ -191,7 +191,7 @@ impl QuickSettingsBackdropPipeline {
         self.backdrop_u_progress = gl.GetUniformLocation(self.backdrop_program, u_prog_name.as_ptr());
         self.backdrop_a_position = gl.GetAttribLocation(self.backdrop_program, a_position_name.as_ptr());
 
-        // 4. Create VBO for Fullscreen Quad in NDC [-1, 1]
+        // Create VBO for fullscreen quad in NDC [-1, 1]
         let vertices: [f32; 8] = [
             -1.0, -1.0,
              1.0, -1.0,
@@ -208,7 +208,7 @@ impl QuickSettingsBackdropPipeline {
         );
         gl.BindBuffer(ffi::ARRAY_BUFFER, 0);
 
-        // 5. Create Downsampled Framebuffers & Textures
+        // Create downsampled framebuffers & textures
         if self.ping_fbo != 0 {
             gl.DeleteFramebuffers(1, &self.ping_fbo);
             self.ping_fbo = 0;
@@ -273,9 +273,7 @@ impl QuickSettingsBackdropPipeline {
 
         gl.BindBuffer(ffi::ARRAY_BUFFER, self.vbo);
 
-        // =========================================================================
         // Pass 1: Downsample from full-res scene_tex (412x915) into ping_fbo (103x228)
-        // =========================================================================
         gl.BindFramebuffer(ffi::FRAMEBUFFER, self.ping_fbo);
         gl.Viewport(0, 0, self.down_w, self.down_h);
 
@@ -305,9 +303,7 @@ impl QuickSettingsBackdropPipeline {
         );
         gl.DrawArrays(ffi::TRIANGLE_STRIP, 0, 4);
 
-        // =========================================================================
         // Pass 2: Multi-Pass Dual-Kawase Dispersion Blur (5 ping-pong passes)
-        // =========================================================================
         gl.UseProgram(self.kawase_blur_program);
         gl.EnableVertexAttribArray(self.kawase_blur_a_position as u32);
         gl.VertexAttribPointer(
@@ -363,9 +359,7 @@ impl QuickSettingsBackdropPipeline {
 
         gl.DisableVertexAttribArray(self.kawase_blur_a_position as u32);
 
-        // =========================================================================
         // Pass 3: Progressive Cross-Fade Pass onto Destination Framebuffer
-        // =========================================================================
         gl.BindFramebuffer(ffi::FRAMEBUFFER, prev_fbo as u32);
         gl.Viewport(0, 0, viewport_w, viewport_h);
 
@@ -474,7 +468,7 @@ impl Default for QuickSettingsBackdropPipeline {
     }
 }
 
-/// Helper function to compile a GLES shader.
+/// Compiles a GLES shader.
 unsafe fn compile_shader(
     gl: &ffi::Gles2,
     shader_type: ffi::types::GLenum,
@@ -510,7 +504,7 @@ unsafe fn compile_shader(
     Ok(shader)
 }
 
-/// Helper function to link a GLES program.
+/// Links a GLES program.
 unsafe fn link_program(
     gl: &ffi::Gles2,
     vert: ffi::types::GLuint,
@@ -545,7 +539,7 @@ unsafe fn link_program(
     Ok(program)
 }
 
-/// Helper function to create an FBO and texture pair.
+/// Creates an FBO and texture pair.
 unsafe fn create_fbo_and_texture(
     gl: &ffi::Gles2,
     width: i32,

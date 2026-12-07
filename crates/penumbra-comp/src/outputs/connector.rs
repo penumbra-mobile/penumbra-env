@@ -101,7 +101,7 @@ pub fn find_compatible_crtc(
         .flat_map(|encoder_info| resources.filter_crtcs(encoder_info.possible_crtcs()))
         .collect::<Vec<_>>();
 
-    // 1. Try currently assigned CRTC if not occupied
+    // Try currently assigned CRTC if not occupied
     let current_crtc = connector_info
         .current_encoder()
         .and_then(|encoder_handle| drm_fd.get_encoder(encoder_handle).ok())
@@ -112,7 +112,7 @@ pub fn find_compatible_crtc(
         return Some(crtc);
     }
 
-    // 2. Try an idle compatible CRTC
+    // Try an idle compatible CRTC
     let idle_crtc = compatible_crtcs.iter().copied().find(|crtc_handle| {
         !occupied_crtcs.contains(crtc_handle)
             && drm_fd
@@ -125,7 +125,7 @@ pub fn find_compatible_crtc(
         return Some(crtc);
     }
 
-    // 3. Fallback to any compatible CRTC not in occupied list
+    // Fallback to any compatible CRTC not in occupied list
     compatible_crtcs
         .into_iter()
         .find(|crtc_handle| !occupied_crtcs.contains(crtc_handle))
@@ -138,7 +138,7 @@ pub fn display_configuration(
 ) -> std::collections::HashMap<connector::Handle, Option<crtc::Handle>> {
     let mut map = std::collections::HashMap::new();
 
-    // 1. Keep established mappings from current encoders to reduce flicker
+    // Keep established mappings from current encoders to reduce flicker
     for &conn_handle in resources.connectors() {
         if let Ok(conn) = drm_fd.get_connector(conn_handle, true) {
             if let Some(enc_handle) = conn.current_encoder() {
@@ -153,7 +153,7 @@ pub fn display_configuration(
         }
     }
 
-    // 2. Match all remaining connected connectors to available CRTCs
+    // Match all remaining connected connectors to available CRTCs
     for &conn_handle in resources.connectors() {
         if map.contains_key(&conn_handle) {
             continue;
