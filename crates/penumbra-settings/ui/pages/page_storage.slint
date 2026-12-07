@@ -1,0 +1,176 @@
+import { Theme } from "../theme.slint";
+import { Icon } from "../icon.slint";
+import { SettingsSectionCard, SettingsSectionHeader } from "../components/settings_section.slint";
+
+export struct StorageMountData {
+    mount-point: string,
+    device: string,
+    fs-type: string,
+    used-label: string,
+    total-label: string,
+    free-label: string,
+    used-ratio: float,
+}
+
+export component PageStorage inherits Flickable {
+    in property <string> storage-summary: "Calculating...";
+    in property <[StorageMountData]> mounts: [];
+    callback refresh-storage();
+
+    VerticalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-top: 8px;
+        padding-bottom: 96px;
+        spacing: 12px;
+
+        SettingsSectionCard {
+            VerticalLayout {
+                padding: 16px;
+                spacing: 10px;
+
+                HorizontalLayout {
+                    alignment: space-between;
+                    spacing: 12px;
+
+                    HorizontalLayout {
+                        spacing: 12px;
+                        Rectangle {
+                            width: 42px;
+                            height: 42px;
+                            border-radius: 21px;
+                            background: #f9d868;
+
+                            Icon {
+                                name: "storage";
+                                icon-size: 20px;
+                                icon-color: #3b2e00;
+                                x: (parent.width - self.width) / 2;
+                                y: (parent.height - self.height) / 2;
+                            }
+                        }
+
+                        VerticalLayout {
+                            alignment: center;
+                            spacing: 2px;
+
+                            Text {
+                                text: @tr("Internal storage");
+                                font-size: 16px;
+                                font-weight: 600;
+                                color: Theme.on-surface;
+                            }
+                            Text {
+                                text: root.storage-summary;
+                                font-size: Theme.font-caption;
+                                color: Theme.on-surface-variant;
+                            }
+                        }
+                    }
+
+                    TouchArea {
+                        width: 36px;
+                        height: 36px;
+                        clicked => { root.refresh-storage(); }
+
+                        Rectangle {
+                            width: 36px;
+                            height: 36px;
+                            border-radius: 18px;
+                            background: Theme.surface-container-high;
+
+                            Icon {
+                                name: "refresh";
+                                icon-size: 16px;
+                                icon-color: Theme.on-surface;
+                                x: (parent.width - self.width) / 2;
+                                y: (parent.height - self.height) / 2;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        SettingsSectionHeader {
+            title: @tr("Mounted filesystems");
+        }
+
+        SettingsSectionCard {
+            VerticalLayout {
+                padding-top: 6px;
+                padding-bottom: 6px;
+
+                if root.mounts.length == 0: Rectangle {
+                    height: 72px;
+                    Text {
+                        text: @tr("No mounted storage volumes detected");
+                        font-size: Theme.font-body;
+                        color: Theme.on-surface-variant;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+
+                for mount[idx] in root.mounts: VerticalLayout {
+                    padding-left: 16px;
+                    padding-right: 16px;
+                    padding-top: 12px;
+                    padding-bottom: 12px;
+                    spacing: 8px;
+
+                    HorizontalLayout {
+                        alignment: space-between;
+                        Text {
+                            text: mount.mount-point;
+                            font-size: Theme.font-body;
+                            font-weight: 600;
+                            color: Theme.on-surface;
+                        }
+                        Text {
+                            text: mount.used-label + " / " + mount.total-label;
+                            font-size: Theme.font-caption;
+                            color: Theme.on-surface-variant;
+                        }
+                    }
+
+                    Rectangle {
+                        height: 8px;
+                        border-radius: 4px;
+                        background: Theme.surface-highest;
+                        clip: true;
+
+                        Rectangle {
+                            x: 0px;
+                            y: 0px;
+                            width: parent.width * clamp(mount.used-ratio, 0.0, 1.0);
+                            height: parent.height;
+                            border-radius: 4px;
+                            background: mount.used-ratio > 0.85 ? #f2b8b5 : Theme.primary;
+                        }
+                    }
+
+                    HorizontalLayout {
+                        alignment: space-between;
+                        Text {
+                            text: mount.device + " (" + mount.fs-type + ")";
+                            font-size: 11px;
+                            color: Theme.on-surface-variant;
+                            overflow: elide;
+                        }
+                        Text {
+                            text: mount.free-label + " " + @tr("free");
+                            font-size: 11px;
+                            color: Theme.on-surface-variant;
+                        }
+                    }
+
+                    if idx < root.mounts.length - 1: Rectangle {
+                        height: 1px;
+                        background: #ffffff0c;
+                    }
+                }
+            }
+        }
+    }
+}

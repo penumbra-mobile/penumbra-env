@@ -406,7 +406,7 @@ impl NetworkBackend {
             if let Ok(dev) = builder.build().await {
                 dev.state_reason()
                     .await
-                    .unwrap_or_else(|_| (if active_ssid.is_empty() { 30 } else { 100 }, 0))
+                    .unwrap_or((if active_ssid.is_empty() { 30 } else { 100 }, 0))
             } else {
                 (if active_ssid.is_empty() { 30 } else { 100 }, 0)
             }
@@ -566,13 +566,6 @@ impl NetworkBackend {
                         prev.status_reason.clone(),
                         String::new(),
                     )
-                } else if !reason_str.is_empty() && reason_code != 39 {
-                    (
-                        "disconnected".into(),
-                        "Disconnected".into(),
-                        reason_str.into(),
-                        String::new(),
-                    )
                 } else {
                     (
                         "disconnected".into(),
@@ -616,15 +609,11 @@ impl NetworkBackend {
                                     while let Some(_sig) = stream.next().await {
                                         let enabled = NetworkManagerProxyProxy::new(&conn_sig)
                                             .await
-                                            .ok()
-                                            .map(|nm| nm)
-                                            .is_some();
+                                            .is_ok();
                                         let wifi_on = if enabled {
                                             NetworkManagerProxyProxy::new(&conn_sig)
                                                 .await
-                                                .ok()
-                                                .map(|nm| nm)
-                                                .is_some()
+                                                .is_ok()
                                         } else {
                                             false
                                         };

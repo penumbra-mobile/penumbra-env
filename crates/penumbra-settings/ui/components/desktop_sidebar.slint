@@ -158,13 +158,19 @@ export component DesktopSidebar inherits Rectangle {
                     { id: "wifi", title: @tr("Network & Wi-Fi"), icon-name: "wifi", icon-bg: #82d3e5, icon-tint: #00363f },
                     { id: "mobile", title: @tr("Mobile & eSIM"), icon-name: "phone", icon-bg: #80cbc4, icon-tint: #003731 },
                     { id: "bluetooth", title: @tr("Bluetooth Devices"), icon-name: "bluetooth", icon-bg: #90d5ff, icon-tint: #003354 },
+                    { id: "wireless-displays", title: @tr("Wireless Displays"), icon-name: "devices", icon-bg: #b4e5ff, icon-tint: #00354e },
+                    { id: "car-projection", title: @tr("Car Projection"), icon-name: "bluetooth", icon-bg: #a8e6cf, icon-tint: #003828 },
+                    { id: "apps", title: @tr("Apps"), icon-name: "apps", icon-bg: #a8c7fa, icon-tint: #042b59 },
+                    { id: "notifications", title: @tr("Notifications & Modes"), icon-name: "notifications", icon-bg: #ffb3ba, icon-tint: #491019 },
                     { id: "display", title: @tr("Displays & Convergence"), icon-name: "display", icon-bg: #ffcc80, icon-tint: #4e2600 },
                     { id: "appearance", title: @tr("Wallpaper & style"), icon-name: "palette", icon-bg: #e2bc9d, icon-tint: #3c1e05 },
                     { id: "sound", title: @tr("Sound & Volume"), icon-name: "sound", icon-bg: #ffb4a9, icon-tint: #680003 },
+                    { id: "storage", title: @tr("Storage"), icon-name: "storage", icon-bg: #f9d868, icon-tint: #3b2e00 },
                     { id: "battery", title: @tr("Battery & Power"), icon-name: "battery", icon-bg: #a3e8b0, icon-tint: #073919 },
                     { id: "keyboard", title: @tr("Keyboard & Input"), icon-name: "keyboard", icon-bg: #d0bcff, icon-tint: #381e72 },
-                    { id: "security", title: @tr("Security & Lock"), icon-name: "security", icon-bg: #ffb3b8, icon-tint: #680016 },
-                    { id: "about", title: @tr("About Device"), icon-name: "about", icon-bg: #c4c7c5, icon-tint: #1f2020 },
+                    { id: "security", title: @tr("Security & Lock"), icon-name: "shield", icon-bg: #ffb3b8, icon-tint: #680016 },
+                    { id: "datetime", title: @tr("Date, Time & Language"), icon-name: "clock", icon-bg: #80cbc4, icon-tint: #003731 },
+                    { id: "about", title: @tr("About Device"), icon-name: "info", icon-bg: #c4c7c5, icon-tint: #1f2020 },
                 ];
 
                 for cat in self.categories: Rectangle {

@@ -1,0 +1,175 @@
+import { Theme } from "../theme.slint";
+import { Icon } from "../icon.slint";
+import { SettingsTile } from "../components/settings_tile.slint";
+import { SettingsSectionCard, SettingsSectionHeader } from "../components/settings_section.slint";
+
+export component PageDateTime inherits Flickable {
+    in property <string> current-time: "--:--";
+    in property <string> current-date: "Today";
+    in property <string> timezone: "UTC";
+    in-out property <bool> ntp-enabled: true;
+    in-out property <bool> use-24h: true;
+    in-out property <string> current-language: "en";
+
+    callback toggle-ntp(bool);
+    callback toggle-24h(bool);
+    callback language-changed(string);
+
+    VerticalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-top: 8px;
+        padding-bottom: 96px;
+        spacing: 12px;
+
+        SettingsSectionCard {
+            VerticalLayout {
+                padding: 18px;
+                spacing: 4px;
+
+                HorizontalLayout {
+                    spacing: 14px;
+                    Rectangle {
+                        width: 44px;
+                        height: 44px;
+                        border-radius: 22px;
+                        background: #a8c7fa;
+
+                        Icon {
+                            name: "clock";
+                            icon-size: 22px;
+                            icon-color: #042b59;
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                        }
+                    }
+
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: 2px;
+                        Text {
+                            text: root.current-time;
+                            font-size: 24px;
+                            font-weight: 700;
+                            color: Theme.on-surface;
+                        }
+                        Text {
+                            text: root.current-date + " • " + root.timezone;
+                            font-size: Theme.font-caption;
+                            color: Theme.on-surface-variant;
+                            overflow: elide;
+                        }
+                    }
+                }
+            }
+        }
+
+        SettingsSectionHeader {
+            title: @tr("Date & time");
+        }
+
+        SettingsSectionCard {
+            VerticalLayout {
+                padding-top: 4px;
+                padding-bottom: 4px;
+
+                SettingsTile {
+                    icon-name: "clock";
+                    icon-bg: #80cbc4;
+                    icon-tint: #003731;
+                    title: @tr("Set time automatically");
+                    subtitle: root.ntp-enabled ? @tr("Synced via NTP") : @tr("Manual time");
+                    is-switch: true;
+                    switch-checked <=> root.ntp-enabled;
+                    is-first: true;
+                    is-last: false;
+                    toggled(v) => { root.toggle-ntp(v); }
+                }
+
+                SettingsTile {
+                    icon-name: "settings";
+                    icon-bg: #d0bcff;
+                    icon-tint: #381e72;
+                    title: @tr("Use 24-hour format");
+                    subtitle: root.use-24h ? "14:30" : "2:30 PM";
+                    is-switch: true;
+                    switch-checked <=> root.use-24h;
+                    is-first: false;
+                    is-last: true;
+                    show-divider: false;
+                    toggled(v) => { root.toggle-24h(v); }
+                }
+            }
+        }
+
+        SettingsSectionHeader {
+            title: @tr("Region & language");
+        }
+
+        SettingsSectionCard {
+            VerticalLayout {
+                padding: 14px;
+                spacing: 10px;
+
+                Text {
+                    text: @tr("System language");
+                    font-size: Theme.font-body;
+                    font-weight: 700;
+                    color: Theme.on-surface;
+                }
+
+                Text {
+                    text: @tr("Applies to Penumbra Shell, Settings, and Linux apps (falls back to English when untranslated).");
+                    font-size: Theme.font-caption;
+                    color: Theme.on-surface-variant;
+                    wrap: word-wrap;
+                }
+
+                VerticalLayout {
+                    spacing: 6px;
+                    for lang in [
+                        { code: "en", label: @tr("English (Default)") },
+                        { code: "ro", label: @tr("Română (Romanian)") },
+                        { code: "de", label: @tr("Deutsch (German)") },
+                        { code: "fr", label: @tr("Français (French)") },
+                        { code: "es", label: @tr("Español (Spanish)") },
+                        { code: "it", label: @tr("Italiano (Italian)") },
+                    ]: Rectangle {
+                        height: 40px;
+                        border-radius: 14px;
+                        background: root.current-language == lang.code ? Theme.primary-container : Theme.surface-low;
+                        border-width: root.current-language == lang.code ? 1.5px : 1px;
+                        border-color: root.current-language == lang.code ? Theme.primary : #ffffff14;
+
+                        HorizontalLayout {
+                            padding-left: 14px;
+                            padding-right: 14px;
+                            alignment: space-between;
+                            Text {
+                                text: lang.label;
+                                font-size: 13px;
+                                font-weight: root.current-language == lang.code ? 700 : 500;
+                                color: root.current-language == lang.code ? Theme.on-primary-container : Theme.on-surface;
+                                vertical-alignment: center;
+                            }
+                            if root.current-language == lang.code: Text {
+                                text: "✓";
+                                font-size: 13px;
+                                font-weight: 700;
+                                color: Theme.primary;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        TouchArea {
+                            clicked => {
+                                root.current-language = lang.code;
+                                root.language-changed(lang.code);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

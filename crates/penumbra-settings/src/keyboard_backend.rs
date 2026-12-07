@@ -53,12 +53,12 @@ pub struct PhysicalKeyboardEntry {
 fn get_application_search_dirs() -> Vec<PathBuf> {
     let mut dirs = Vec::new();
 
-    // 1. User local applications
+    // User local applications
     if let Ok(home) = std::env::var("HOME") {
         dirs.push(PathBuf::from(home).join(".local/share/applications"));
     }
 
-    // 2. Custom XDG directories
+    // Custom XDG directories
     if let Ok(xdg_data_home) = std::env::var("XDG_DATA_HOME") {
         dirs.push(PathBuf::from(xdg_data_home).join("applications"));
     }
@@ -70,11 +70,11 @@ fn get_application_search_dirs() -> Vec<PathBuf> {
         }
     }
 
-    // 3. System application paths
+    // System application paths
     dirs.push(PathBuf::from("/usr/local/share/applications"));
     dirs.push(PathBuf::from("/usr/share/applications"));
 
-    // 4. Local repository data directory (for local testing/development)
+    // Local repository data directory (for local testing/development)
     if let Ok(cwd) = std::env::current_dir() {
         let local_data = cwd.join("data");
         if local_data.is_dir() {

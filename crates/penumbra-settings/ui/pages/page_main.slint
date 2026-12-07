@@ -344,14 +344,26 @@ export component PageMain inherits Rectangle {
 
                         SettingsTile {
                             icon-name: "devices";
-                            icon-bg: #7dd8fc; // pastel cyan
-                            icon-tint: #00354e; // deep navy
+                            icon-bg: #7dd8fc;
+                            icon-tint: #00354e;
                             title: @tr("Connected devices");
                             subtitle: root.bt-status;
                             show-chevron: false;
                             is-first: false;
                             is-last: false;
                             clicked => { root.navigate-to("bluetooth"); }
+                        }
+
+                        SettingsTile {
+                            icon-name: "devices";
+                            icon-bg: #b4e5ff;
+                            icon-tint: #00354e;
+                            title: @tr("Wireless displays");
+                            subtitle: @tr("Cast & Miracast sinks");
+                            show-chevron: false;
+                            is-first: false;
+                            is-last: false;
+                            clicked => { root.navigate-to("wireless-displays"); }
                         }
 
                         SettingsTile {
@@ -376,26 +388,26 @@ export component PageMain inherits Rectangle {
 
                         SettingsTile {
                             icon-name: "apps";
-                            icon-bg: #a8c7fa; // pastel periwinkle
-                            icon-tint: #042b59; // deep navy
+                            icon-bg: #a8c7fa;
+                            icon-tint: #042b59;
                             title: @tr("Apps");
                             subtitle: root.apps-summary;
                             show-chevron: false;
                             is-first: true;
                             is-last: false;
-                            clicked => { root.navigate-to("about"); }
+                            clicked => { root.navigate-to("apps"); }
                         }
 
                         SettingsTile {
                             icon-name: "notifications";
-                            icon-bg: #ffb3ba; // pastel rose
-                            icon-tint: #491019; // deep wine
+                            icon-bg: #ffb3ba;
+                            icon-tint: #491019;
                             title: @tr("Notifications");
-                            subtitle: @tr("Notification history, conversations");
+                            subtitle: @tr("Notification history, lock screen privacy");
                             show-chevron: false;
                             is-first: false;
                             is-last: true;
-                            clicked => { root.navigate-to("sound"); }
+                            clicked => { root.navigate-to("notifications"); }
                         }
                     }
                 }
@@ -420,14 +432,14 @@ export component PageMain inherits Rectangle {
 
                         SettingsTile {
                             icon-name: "dnd";
-                            icon-bg: #e8b4cb; // pastel mauve
-                            icon-tint: #3b1424; // deep plum
+                            icon-bg: #e8b4cb;
+                            icon-tint: #3b1424;
                             title: @tr("Modes");
-                            subtitle: @tr("Do Not Disturb, Bedtime, Driving");
+                            subtitle: @tr("Do Not Disturb, quiet hours");
                             show-chevron: false;
                             is-first: false;
                             is-last: true;
-                            clicked => { root.navigate-to("sound"); }
+                            clicked => { root.navigate-to("notifications"); }
                         }
                     }
                 }
@@ -492,14 +504,14 @@ export component PageMain inherits Rectangle {
 
                         SettingsTile {
                             icon-name: "storage";
-                            icon-bg: #f9d868; // pastel yellow
-                            icon-tint: #3b2e00; // deep amber/brown
+                            icon-bg: #f9d868;
+                            icon-tint: #3b2e00;
                             title: @tr("Storage");
                             subtitle: root.storage-summary;
                             show-chevron: false;
                             is-first: true;
                             is-last: false;
-                            clicked => { root.navigate-to("about"); }
+                            clicked => { root.navigate-to("storage"); }
                         }
 
                         SettingsTile {
@@ -516,7 +528,7 @@ export component PageMain inherits Rectangle {
                     }
                 }
 
-                // Card Group 6: System & About Phone
+                // System, Time & About Phone
                 SettingsSectionCard {
                     VerticalLayout {
                         padding-top: 4px;
@@ -524,8 +536,8 @@ export component PageMain inherits Rectangle {
 
                         SettingsTile {
                             icon-name: "keyboard";
-                            icon-bg: #80cbc4; // pastel teal
-                            icon-tint: #004d40; // deep pine/teal
+                            icon-bg: #80cbc4;
+                            icon-tint: #004d40;
                             title: @tr("Keyboard");
                             subtitle: @tr("On-screen keyboard, physical keyboard");
                             show-chevron: false;
@@ -535,9 +547,21 @@ export component PageMain inherits Rectangle {
                         }
 
                         SettingsTile {
+                            icon-name: "clock";
+                            icon-bg: #a8c7fa;
+                            icon-tint: #042b59;
+                            title: @tr("Date, time & language");
+                            subtitle: @tr("Clock, timezone, system locale");
+                            show-chevron: false;
+                            is-first: false;
+                            is-last: false;
+                            clicked => { root.navigate-to("datetime"); }
+                        }
+
+                        SettingsTile {
                             icon-name: "info";
-                            icon-bg: #d0bcff; // pastel lavender
-                            icon-tint: #381e72; // deep violet
+                            icon-bg: #d0bcff;
+                            icon-tint: #381e72;
                             title: @tr("About phone");
                             subtitle: root.device-summary;
                             show-chevron: false;

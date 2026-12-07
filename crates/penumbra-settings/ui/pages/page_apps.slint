@@ -1,0 +1,219 @@
+import { Theme } from "../theme.slint";
+import { Icon } from "../icon.slint";
+import { SettingsTile } from "../components/settings_tile.slint";
+import { SettingsSectionCard, SettingsSectionHeader } from "../components/settings_section.slint";
+
+export struct InstalledAppData {
+    desktop-id: string,
+    name: string,
+    summary: string,
+    exec: string,
+}
+
+export component PageApps inherits Flickable {
+    in property <string> default-browser: "System default";
+    in property <string> default-mail: "Not set";
+    in property <string> default-files: "System default";
+    in property <string> default-terminal: "foot";
+    in property <[InstalledAppData]> installed-apps: [];
+
+    callback launch-app(string);
+    callback refresh-apps();
+
+    VerticalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-top: 8px;
+        padding-bottom: 96px;
+        spacing: 12px;
+
+        SettingsSectionHeader {
+            title: @tr("Default apps");
+        }
+
+        SettingsSectionCard {
+            VerticalLayout {
+                padding-top: 4px;
+                padding-bottom: 4px;
+
+                SettingsTile {
+                    icon-name: "network";
+                    icon-bg: #7dd8fc;
+                    icon-tint: #00354e;
+                    title: @tr("Web browser");
+                    subtitle: root.default-browser;
+                    is-first: true;
+                    is-last: false;
+                }
+
+                SettingsTile {
+                    icon-name: "apps";
+                    icon-bg: #a8c7fa;
+                    icon-tint: #042b59;
+                    title: @tr("File manager");
+                    subtitle: root.default-files;
+                    is-first: false;
+                    is-last: false;
+                }
+
+                SettingsTile {
+                    icon-name: "keyboard";
+                    icon-bg: #a3e8b0;
+                    icon-tint: #073919;
+                    title: @tr("Terminal");
+                    subtitle: root.default-terminal;
+                    is-first: false;
+                    is-last: false;
+                }
+
+                SettingsTile {
+                    icon-name: "notifications";
+                    icon-bg: #e8b4cb;
+                    icon-tint: #3b1424;
+                    title: @tr("Mail client");
+                    subtitle: root.default-mail;
+                    is-first: false;
+                    is-last: true;
+                    show-divider: false;
+                }
+            }
+        }
+
+        HorizontalLayout {
+            padding-left: 8px;
+            padding-right: 4px;
+            padding-top: 6px;
+            alignment: space-between;
+
+            Text {
+                text: @tr("Installed applications ({})", root.installed-apps.length);
+                font-size: 14px;
+                font-weight: 500;
+                color: Theme.subheader;
+                vertical-alignment: center;
+            }
+
+            TouchArea {
+                width: 36px;
+                height: 36px;
+                clicked => { root.refresh-apps(); }
+
+                Rectangle {
+                    width: 36px;
+                    height: 36px;
+                    border-radius: 18px;
+                    background: Theme.surface-container-high;
+
+                    Icon {
+                        name: "refresh";
+                        icon-size: 16px;
+                        icon-color: Theme.on-surface;
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                    }
+                }
+            }
+        }
+
+        SettingsSectionCard {
+            VerticalLayout {
+                padding-top: 4px;
+                padding-bottom: 4px;
+
+                if root.installed-apps.length == 0: Rectangle {
+                    height: 72px;
+                    Text {
+                        text: @tr("No desktop applications found");
+                        font-size: Theme.font-body;
+                        color: Theme.on-surface-variant;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+
+                for app[idx] in root.installed-apps: Rectangle {
+                    min-height: 68px;
+                    background: row-touch.pressed ? Theme.surface-high.with-alpha(0.7) : transparent;
+
+                    HorizontalLayout {
+                        padding-left: 16px;
+                        padding-right: 16px;
+                        padding-top: 10px;
+                        padding-bottom: 10px;
+                        spacing: 12px;
+
+                        VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                width: 38px;
+                                height: 38px;
+                                border-radius: 19px;
+                                background: Theme.primary-container;
+
+                                Icon {
+                                    name: "apps";
+                                    icon-size: 18px;
+                                    icon-color: Theme.on-primary-container;
+                                    x: (parent.width - self.width) / 2;
+                                    y: (parent.height - self.height) / 2;
+                                }
+                            }
+                        }
+
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            spacing: 2px;
+
+                            Text {
+                                text: app.name;
+                                font-size: Theme.font-body;
+                                font-weight: 500;
+                                color: Theme.on-surface;
+                                overflow: elide;
+                            }
+
+                            Text {
+                                text: app.summary;
+                                font-size: Theme.font-caption;
+                                color: Theme.on-surface-variant;
+                                overflow: elide;
+                            }
+                        }
+
+                        VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                width: 64px;
+                                height: 30px;
+                                border-radius: 15px;
+                                background: Theme.surface-container-high;
+
+                                Text {
+                                    text: @tr("Open");
+                                    font-size: 12px;
+                                    font-weight: 600;
+                                    color: Theme.primary;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                            }
+                        }
+                    }
+
+                    if idx < root.installed-apps.length - 1: Rectangle {
+                        x: 66px;
+                        y: parent.height - 1px;
+                        width: parent.width - 82px;
+                        height: 1px;
+                        background: #ffffff0c;
+                    }
+
+                    row-touch := TouchArea {
+                        clicked => { root.launch-app(app.exec); }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -156,7 +156,7 @@ pub fn scan_wallpapers(folders: &[String]) -> Vec<DiscoveredWallpaper> {
     let mut seen_paths = HashSet::new();
     let supported_exts = ["png", "jpg", "jpeg", "webp", "bmp"];
 
-    // 1. Scan configured folders (depth <= 2, skip hidden and Screenshots)
+    // Scan configured folders (depth <= 2, skip hidden and Screenshots)
     for folder in folders {
         let root_dir = Path::new(folder);
         if !root_dir.exists() || !root_dir.is_dir() {
@@ -220,7 +220,7 @@ pub fn scan_wallpapers(folders: &[String]) -> Vec<DiscoveredWallpaper> {
         }
     }
 
-    // 2. Also discover GNOME-packaged wallpapers from gnome-background-properties/*.xml
+    // Also discover GNOME-packaged wallpapers from gnome-background-properties/*.xml
     let mut xml_dirs = vec![
         PathBuf::from("/usr/share/gnome-background-properties"),
         PathBuf::from("/usr/local/share/gnome-background-properties"),
@@ -279,7 +279,7 @@ pub fn scan_wallpapers(folders: &[String]) -> Vec<DiscoveredWallpaper> {
         }
     }
 
-    items.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    items.sort_by_key(|a| a.name.to_lowercase());
     items
 }
 

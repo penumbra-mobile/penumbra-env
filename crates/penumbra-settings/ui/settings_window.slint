@@ -11,13 +11,17 @@ import { PageCarProjection } from "pages/page_car_projection.slint";
 import { PageWirelessDisplays, WirelessDisplaySink } from "pages/page_wireless_displays.slint";
 import { PageDisplay, DisplayItemData } from "pages/page_display.slint";
 import { PageAppearance, WallpaperEntry } from "pages/page_appearance.slint";
+import { PageApps, InstalledAppData } from "pages/page_apps.slint";
+import { PageNotifications, NotificationHistoryData } from "pages/page_notifications.slint";
+import { PageStorage, StorageMountData } from "pages/page_storage.slint";
+import { PageDateTime } from "pages/page_datetime.slint";
 import { PageBattery } from "pages/page_battery.slint";
 import { PageSound, AudioDeviceData, AudioProfileData, AudioStreamData, SoundOptionData } from "pages/page_sound.slint";
 import { PageAbout } from "pages/page_about.slint";
 import { PageKeyboard, VirtualKeyboardData, PhysicalKeyboardData } from "pages/page_keyboard.slint";
 import { PageSecurity } from "pages/page_security.slint";
 
-export { WifiApData, ApnEntryData, ESimProfileData, BtDeviceData, SearchResultData, VirtualKeyboardData, PhysicalKeyboardData, DisplayItemData, WallpaperEntry, AudioDeviceData, AudioProfileData, AudioStreamData }
+export { WifiApData, ApnEntryData, ESimProfileData, BtDeviceData, SearchResultData, VirtualKeyboardData, PhysicalKeyboardData, DisplayItemData, WallpaperEntry, AudioDeviceData, AudioProfileData, AudioStreamData, InstalledAppData, NotificationHistoryData, StorageMountData }
 
 // Component: SettingsWindow
 // Convergent Universal Settings Application Window.
@@ -310,6 +314,30 @@ export component SettingsWindow inherits Window {
     callback set-auto-lock-timeout(int);
     callback toggle-sensitive-notifications(bool);
 
+    // Apps, Notifications, Storage & Date/Time properties and callbacks
+    in property <string> default-browser: "System default";
+    in property <string> default-mail: "Not set";
+    in property <string> default-files: "System default";
+    in property <string> default-terminal: "foot";
+    in property <[InstalledAppData]> installed-apps: [];
+    callback launch-app(string);
+    callback refresh-apps();
+
+    in property <[NotificationHistoryData]> notifications-history: [];
+    callback clear-notifications();
+    callback refresh-notifications();
+
+    in property <[StorageMountData]> storage-mounts: [];
+    callback refresh-storage();
+
+    in property <string> dt-current-time: "--:--";
+    in property <string> dt-current-date: "Today";
+    in property <string> dt-timezone: "UTC";
+    in-out property <bool> dt-ntp-enabled: true;
+    in-out property <bool> dt-use-24h: true;
+    callback toggle-ntp(bool);
+    callback toggle-24h(bool);
+
     // Mobile slide animation
     in-out property <float> subpage-slide: root.is-subpage ? 1.0 : 0.0;
     animate subpage-slide {
@@ -325,6 +353,10 @@ export component SettingsWindow inherits Window {
         root.active-page == "wireless-displays" ? "Wireless Displays" :
         root.active-page == "display" ? "Displays & Convergence" :
         root.active-page == "appearance" ? "Wallpaper & style" :
+        root.active-page == "apps" ? "Apps" :
+        root.active-page == "notifications" ? "Notifications" :
+        root.active-page == "storage" ? "Storage" :
+        root.active-page == "datetime" ? "Date, time & language" :
         root.active-page == "battery" ? "Battery & Power" :
         root.active-page == "sound" ? "Sound & Vibration" :
         root.active-page == "about" ? "About Device" :
@@ -630,7 +662,47 @@ export component SettingsWindow inherits Window {
                     storage-info: root.storage-info;
                     uptime-info: root.uptime-info;
                     compositor-info: root.compositor-info;
+                }
+
+                if root.active-page == "apps": PageApps {
+                    width: 100%; height: 100%;
+                    default-browser: root.default-browser;
+                    default-mail: root.default-mail;
+                    default-files: root.default-files;
+                    default-terminal: root.default-terminal;
+                    installed-apps: root.installed-apps;
+                    launch-app(exec) => { root.launch-app(exec); }
+                    refresh-apps => { root.refresh-apps(); }
+                }
+
+                if root.active-page == "notifications": PageNotifications {
+                    width: 100%; height: 100%;
+                    dnd-enabled <=> root.dnd-enabled;
+                    hide-sensitive-notifications <=> root.hide-sensitive-notifications;
+                    notifications: root.notifications-history;
+                    toggle-dnd(v) => { root.toggle-dnd(v); }
+                    toggle-sensitive-notifications(v) => { root.toggle-sensitive-notifications(v); }
+                    clear-notifications => { root.clear-notifications(); }
+                    refresh-notifications => { root.refresh-notifications(); }
+                }
+
+                if root.active-page == "storage": PageStorage {
+                    width: 100%; height: 100%;
+                    storage-summary: root.storage-summary;
+                    mounts: root.storage-mounts;
+                    refresh-storage => { root.refresh-storage(); }
+                }
+
+                if root.active-page == "datetime": PageDateTime {
+                    width: 100%; height: 100%;
+                    current-time: root.dt-current-time;
+                    current-date: root.dt-current-date;
+                    timezone: root.dt-timezone;
+                    ntp-enabled <=> root.dt-ntp-enabled;
+                    use-24h <=> root.dt-use-24h;
                     current-language <=> root.current-language;
+                    toggle-ntp(v) => { root.toggle-ntp(v); }
+                    toggle-24h(v) => { root.toggle-24h(v); }
                     language-changed(code) => { root.language-changed(code); }
                 }
 
@@ -968,7 +1040,51 @@ export component SettingsWindow inherits Window {
                     storage-info: root.storage-info;
                     uptime-info: root.uptime-info;
                     compositor-info: root.compositor-info;
+                }
+
+                if root.active-page == "apps": PageApps {
+                    width: 100%;
+                    height: 100%;
+                    default-browser: root.default-browser;
+                    default-mail: root.default-mail;
+                    default-files: root.default-files;
+                    default-terminal: root.default-terminal;
+                    installed-apps: root.installed-apps;
+                    launch-app(exec) => { root.launch-app(exec); }
+                    refresh-apps => { root.refresh-apps(); }
+                }
+
+                if root.active-page == "notifications": PageNotifications {
+                    width: 100%;
+                    height: 100%;
+                    dnd-enabled <=> root.dnd-enabled;
+                    hide-sensitive-notifications <=> root.hide-sensitive-notifications;
+                    notifications: root.notifications-history;
+                    toggle-dnd(v) => { root.toggle-dnd(v); }
+                    toggle-sensitive-notifications(v) => { root.toggle-sensitive-notifications(v); }
+                    clear-notifications => { root.clear-notifications(); }
+                    refresh-notifications => { root.refresh-notifications(); }
+                }
+
+                if root.active-page == "storage": PageStorage {
+                    width: 100%;
+                    height: 100%;
+                    storage-summary: root.storage-summary;
+                    mounts: root.storage-mounts;
+                    refresh-storage => { root.refresh-storage(); }
+                }
+
+                if root.active-page == "datetime": PageDateTime {
+                    width: 100%;
+                    height: 100%;
+                    current-time: root.dt-current-time;
+                    current-date: root.dt-current-date;
+                    timezone: root.dt-timezone;
+                    ntp-enabled <=> root.dt-ntp-enabled;
+                    use-24h <=> root.dt-use-24h;
                     current-language <=> root.current-language;
+                    toggle-ntp(v) => { root.toggle-ntp(v); }
+                    toggle-24h(v) => { root.toggle-24h(v); }
                     language-changed(code) => { root.language-changed(code); }
                 }
 

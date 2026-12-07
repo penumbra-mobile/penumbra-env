@@ -196,7 +196,7 @@ export component PageDisplay inherits Rectangle {
             padding-bottom: 96px;
             spacing: 14px;
 
-            // 1. Multi-Display Visual Arrangement Canvas
+            // Multi-Display Visual Arrangement Canvas
             SettingsSectionHeader { title: @tr("Display arrangement & convergence"); }
 
             DisplayCanvas {
@@ -249,7 +249,7 @@ export component PageDisplay inherits Rectangle {
                 }
             }
 
-            // 2. Selected Display Scaling & Resolution Card
+            // Selected Display Scaling & Resolution Card
             if root.selected-display-index < root.displays.length: VerticalLayout {
                 spacing: 8px;
                 property <DisplayItemData> cur: root.displays[root.selected-display-index];
@@ -729,14 +729,14 @@ export component PageDisplay inherits Rectangle {
                 }
             }
 
-            // 3. Brightness Slider Card
+            // Brightness Slider Card
             SettingsSectionHeader { title: @tr("Backlight brightness"); }
             BrightnessSliderCard {
                 value <=> root.brightness;
                 changed(v) => { root.brightness-changed(v); }
             }
 
-            // 4. Night Light Section (COSMIC Adapted)
+            // Night Light Section (COSMIC Adapted)
             VerticalLayout {
                 spacing: 8px;
                 SettingsSectionHeader { title: @tr("Night light & color"); }
@@ -943,7 +943,7 @@ export component PageDisplay inherits Rectangle {
                 }
             }
 
-            // 5. Screen Timeout
+            // Screen Timeout
             VerticalLayout {
                 spacing: 8px;
                 SettingsSectionHeader { title: @tr("Screen timeout"); }

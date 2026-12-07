@@ -268,7 +268,7 @@ export component PageSound inherits Rectangle {
             padding-bottom: 32px;
             spacing: 20px;
 
-            // --- OUTPUT GROUP ---
+            // Output group
             VerticalLayout {
                 spacing: 8px;
                 HorizontalLayout {
@@ -355,7 +355,7 @@ export component PageSound inherits Rectangle {
                 }
             }
 
-            // --- INPUT GROUP ---
+            // Input group
             VerticalLayout {
                 spacing: 8px;
                 SettingsSectionHeader { title: @tr("Input"); }
@@ -417,7 +417,7 @@ export component PageSound inherits Rectangle {
                 }
             }
 
-            // --- SOUNDS GROUP (Navigation rows to Volume Levels & Alert Sound subpages) ---
+            // Sounds group (navigation rows to Volume Levels & Alert Sound subpages)
             VerticalLayout {
                 spacing: 8px;
                 SettingsSectionHeader { title: @tr("Sounds"); }
@@ -777,7 +777,7 @@ export component PageSound inherits Rectangle {
                 padding: 20px;
                 spacing: 14px;
 
-                // --- MODAL: TEST SPEAKERS (cc-output-test-window.blp 1:1) ---
+                // Modal: Test Speakers (cc-output-test-window.blp 1:1)
                 if root.modal == "test-speakers": VerticalLayout {
                     spacing: 14px;
                     Text {
@@ -818,7 +818,7 @@ export component PageSound inherits Rectangle {
                     }
                 }
 
-                // --- MODAL: OUTPUT DEVICE PICKER ---
+                // Modal: Output Device Picker
                 if root.modal == "out-dev": VerticalLayout {
                     spacing: 8px;
                     Text { text: @tr("Output Device"); font-size: 18px; font-weight: 700; color: Theme.on-surface; }
@@ -839,7 +839,7 @@ export component PageSound inherits Rectangle {
                     }
                 }
 
-                // --- MODAL: OUTPUT PROFILE PICKER ---
+                // Modal: Output Profile Picker
                 if root.modal == "out-prof": VerticalLayout {
                     spacing: 8px;
                     Text { text: @tr("Configuration"); font-size: 18px; font-weight: 700; color: Theme.on-surface; }
@@ -860,7 +860,7 @@ export component PageSound inherits Rectangle {
                     }
                 }
 
-                // --- MODAL: INPUT DEVICE PICKER ---
+                // Modal: Input Device Picker
                 if root.modal == "in-dev": VerticalLayout {
                     spacing: 8px;
                     Text { text: @tr("Input Device"); font-size: 18px; font-weight: 700; color: Theme.on-surface; }
@@ -881,7 +881,7 @@ export component PageSound inherits Rectangle {
                     }
                 }
 
-                // --- MODAL: INPUT PROFILE PICKER ---
+                // Modal: Input Profile Picker
                 if root.modal == "in-prof": VerticalLayout {
                     spacing: 8px;
                     Text { text: @tr("Configuration"); font-size: 18px; font-weight: 700; color: Theme.on-surface; }

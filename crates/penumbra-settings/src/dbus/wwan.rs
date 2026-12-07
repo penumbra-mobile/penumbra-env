@@ -100,7 +100,7 @@ impl WwanBackend {
             return state;
         };
 
-        // 1. Query ModemManager1
+        // Query ModemManager1
         if let Ok(mm_proxy) = Proxy::new(
             &conn,
             "org.freedesktop.ModemManager1",
@@ -183,7 +183,7 @@ impl WwanBackend {
             }
         }
 
-        // 2. Query NetworkManager WWAN enabled & GSM APN connections
+        // Query NetworkManager WWAN enabled & GSM APN connections
         if let Ok(nm_proxy) = Proxy::new(
             &conn,
             "org.freedesktop.NetworkManager",

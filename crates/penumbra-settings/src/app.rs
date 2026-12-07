@@ -26,8 +26,9 @@ use crate::{AudioDeviceData, AudioProfileData, AudioStreamData};
 
 use crate::dbus::{BluetoothBackend, NetworkBackend, PowerBackend, WwanBackend};
 use crate::{
-    ApnEntryData, BtDeviceData, DisplayItemData, ESimProfileData, PhysicalKeyboardData,
-    SettingsWindow, VirtualKeyboardData, WifiApData,
+    ApnEntryData, BtDeviceData, DisplayItemData, ESimProfileData, InstalledAppData,
+    NotificationHistoryData, PhysicalKeyboardData, SettingsWindow, StorageMountData,
+    VirtualKeyboardData, WifiApData,
 };
 
 /// Sets up reactive state bindings and user interaction callbacks for `SettingsWindow`.
@@ -47,7 +48,7 @@ pub fn setup_app(
 ) {
     let ui_weak = window.as_weak();
 
-    // 1. Initial State Population from real D-Bus backends
+    // Initial State Population from real D-Bus backends
     {
         let net = net_backend.current();
         window.set_wifi_enabled(net.wifi_enabled);
@@ -191,7 +192,7 @@ pub fn setup_app(
         window.set_selected_notification_sound(active_notif_path.into());
         window.set_selected_notification_label(active_notif_label.into());
 
-        sync_audio_state(&window);
+        sync_audio_state(window);
 
         // Live-sync PipeWire/PulseAudio device, profile, volume, and stream changes.
         let audio_weak = window.as_weak();
@@ -317,7 +318,7 @@ pub fn setup_app(
         info!("Search dismissed in Settings -> hiding on-screen virtual keyboard");
     });
 
-    // 2. Reactive Network Subscription (dynamic scans from NetworkManager)
+    // Reactive Network Subscription (dynamic scans from NetworkManager)
     {
         let mut rx = net_backend.subscribe();
         let weak = ui_weak.clone();
@@ -356,7 +357,7 @@ pub fn setup_app(
         });
     }
 
-    // 3. Reactive Bluetooth Subscription (dynamic ObjectManager updates from BlueZ)
+    // Reactive Bluetooth Subscription (dynamic ObjectManager updates from BlueZ)
     {
         let mut rx = bt_backend.subscribe();
         let weak = ui_weak.clone();
@@ -389,7 +390,7 @@ pub fn setup_app(
         });
     }
 
-    // 4. Reactive Power Subscription (battery telemetry from UPower)
+    // Reactive Power Subscription (battery telemetry from UPower)
     {
         let mut rx = power_backend.subscribe();
         let weak = ui_weak.clone();
@@ -409,7 +410,7 @@ pub fn setup_app(
         });
     }
 
-    // 5. Connect User Action Callbacks to Background Tasks
+    // Connect User Action Callbacks to Background Tasks
     {
         let net = net_backend.clone();
         let rt = rt_handle.clone();
@@ -1293,7 +1294,7 @@ pub fn setup_app(
         });
     }
 
-    // 10. Mobile Network / ModemManager / APN & eSIM (LPA)
+    // Mobile Network / ModemManager / APN & eSIM (LPA)
     let active_modem_path = Arc::new(std::sync::Mutex::new(String::new()));
     let active_sim_path = Arc::new(std::sync::Mutex::new(String::new()));
 
@@ -1418,7 +1419,7 @@ pub fn setup_app(
             let refresh = refresh.clone();
             rt_handle.spawn(async move {
                 let _ = WwanBackend::set_data_roaming(roaming).await;
-                let _ = slint::invoke_from_event_loop(move || refresh());
+                let _ = slint::invoke_from_event_loop(refresh);
             });
         });
     }
@@ -1516,14 +1517,14 @@ pub fn setup_app(
             let refresh = refresh.clone();
             rt_handle.spawn(async move {
                 let _ = WwanBackend::delete_apn(&p).await;
-                let _ = slint::invoke_from_event_loop(move || refresh());
+                let _ = slint::invoke_from_event_loop(refresh);
             });
         });
     }
 
     {
         let refresh = refresh_mobile.clone();
-        window.on_esim_refresh(move || refresh());
+        window.on_esim_refresh(refresh);
     }
 
     {
@@ -1597,6 +1598,124 @@ pub fn setup_app(
             });
         });
     }
+
+    bind_system_extra_pages(window);
+}
+
+fn sync_apps_state(window: &SettingsWindow) {
+    let defaults = crate::apps_manager::query_default_apps();
+    window.set_default_browser(defaults.browser.into());
+    window.set_default_mail(defaults.mail.into());
+    window.set_default_files(defaults.files.into());
+    window.set_default_terminal(defaults.terminal.into());
+
+    let apps = crate::apps_manager::list_installed_apps();
+    let app_models: Vec<InstalledAppData> = apps
+        .into_iter()
+        .map(|a| InstalledAppData {
+            desktop_id: a.desktop_id.into(),
+            name: a.name.into(),
+            summary: a.summary.into(),
+            exec: a.exec.into(),
+        })
+        .collect();
+    window.set_installed_apps(ModelRc::from(Rc::new(VecModel::from(app_models))));
+}
+
+fn sync_notifications_state(window: &SettingsWindow) {
+    let list = crate::system_extra::load_notifications();
+    let models: Vec<NotificationHistoryData> = list
+        .into_iter()
+        .map(|n| NotificationHistoryData {
+            app_name: n.app_name.into(),
+            title: n.title.into(),
+            body: n.body.into(),
+            timestamp: n.timestamp.into(),
+        })
+        .collect();
+    window.set_notifications_history(ModelRc::from(Rc::new(VecModel::from(models))));
+}
+
+fn sync_storage_state(window: &SettingsWindow) {
+    let mounts = crate::system_extra::list_storage_mounts();
+    let models: Vec<StorageMountData> = mounts
+        .into_iter()
+        .map(|m| StorageMountData {
+            mount_point: m.mount_point.into(),
+            device: m.device.into(),
+            fs_type: m.fs_type.into(),
+            used_label: m.used_label.into(),
+            total_label: m.total_label.into(),
+            free_label: m.free_label.into(),
+            used_ratio: m.used_ratio,
+        })
+        .collect();
+    window.set_storage_mounts(ModelRc::from(Rc::new(VecModel::from(models))));
+}
+
+fn sync_datetime_state(window: &SettingsWindow) {
+    let dt = crate::system_extra::read_datetime_state();
+    window.set_dt_current_time(dt.current_time.into());
+    window.set_dt_current_date(dt.current_date.into());
+    window.set_dt_timezone(dt.timezone.into());
+    window.set_dt_ntp_enabled(dt.ntp_enabled);
+    window.set_dt_use_24h(dt.use_24h);
+}
+
+fn bind_system_extra_pages(window: &SettingsWindow) {
+    sync_apps_state(window);
+    sync_notifications_state(window);
+    sync_storage_state(window);
+    sync_datetime_state(window);
+
+    let weak = window.as_weak();
+    window.on_refresh_apps(move || {
+        if let Some(ui) = weak.upgrade() {
+            sync_apps_state(&ui);
+        }
+    });
+
+    window.on_launch_app(|exec| {
+        crate::apps_manager::launch_app(exec.as_str());
+    });
+
+    let weak = window.as_weak();
+    window.on_refresh_notifications(move || {
+        if let Some(ui) = weak.upgrade() {
+            sync_notifications_state(&ui);
+        }
+    });
+
+    let weak = window.as_weak();
+    window.on_clear_notifications(move || {
+        crate::system_extra::clear_notifications();
+        if let Some(ui) = weak.upgrade() {
+            sync_notifications_state(&ui);
+        }
+    });
+
+    let weak = window.as_weak();
+    window.on_refresh_storage(move || {
+        if let Some(ui) = weak.upgrade() {
+            sync_storage_state(&ui);
+        }
+    });
+
+    let weak = window.as_weak();
+    window.on_toggle_ntp(move |enabled| {
+        crate::system_extra::set_ntp_enabled(enabled);
+        if let Some(ui) = weak.upgrade() {
+            sync_datetime_state(&ui);
+        }
+    });
+
+    let weak = window.as_weak();
+    window.on_toggle_24h(move |use_24h| {
+        crate::system_extra::save_datetime_prefs(&crate::system_extra::DateTimePrefs { use_24h });
+        if let Some(ui) = weak.upgrade() {
+            sync_datetime_state(&ui);
+        }
+    });
 }
 
 fn friendly_bt_type(icon: &str) -> &'static str {

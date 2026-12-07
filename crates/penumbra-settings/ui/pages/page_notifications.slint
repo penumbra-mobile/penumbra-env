@@ -1,0 +1,198 @@
+import { Theme } from "../theme.slint";
+import { Icon } from "../icon.slint";
+import { SettingsTile } from "../components/settings_tile.slint";
+import { SettingsSectionCard, SettingsSectionHeader } from "../components/settings_section.slint";
+
+export struct NotificationHistoryData {
+    app-name: string,
+    title: string,
+    body: string,
+    timestamp: string,
+}
+
+export component PageNotifications inherits Flickable {
+    in-out property <bool> dnd-enabled: false;
+    in-out property <bool> hide-sensitive-notifications: false;
+    in property <[NotificationHistoryData]> notifications: [];
+
+    callback toggle-dnd(bool);
+    callback toggle-sensitive-notifications(bool);
+    callback clear-notifications();
+    callback refresh-notifications();
+
+    VerticalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-top: 8px;
+        padding-bottom: 96px;
+        spacing: 12px;
+
+        SettingsSectionHeader {
+            title: @tr("Modes & privacy");
+        }
+
+        SettingsSectionCard {
+            VerticalLayout {
+                padding-top: 4px;
+                padding-bottom: 4px;
+
+                SettingsTile {
+                    icon-name: "dnd";
+                    icon-bg: #e8b4cb;
+                    icon-tint: #3b1424;
+                    title: @tr("Do Not Disturb");
+                    subtitle: root.dnd-enabled
+                        ? @tr("Silencing notification sounds and banners")
+                        : @tr("Allowing all notifications");
+                    is-switch: true;
+                    switch-checked <=> root.dnd-enabled;
+                    is-first: true;
+                    is-last: false;
+                    toggled(v) => { root.toggle-dnd(v); }
+                }
+
+                SettingsTile {
+                    icon-name: "lock";
+                    icon-bg: #80d8ff;
+                    icon-tint: #00354e;
+                    title: @tr("Sensitive notifications");
+                    subtitle: root.hide-sensitive-notifications
+                        ? @tr("Hidden on lock screen")
+                        : @tr("Show content on lock screen");
+                    is-switch: true;
+                    switch-checked: !root.hide-sensitive-notifications;
+                    is-first: false;
+                    is-last: true;
+                    show-divider: false;
+                    toggled(v) => {
+                        root.hide-sensitive-notifications = !v;
+                        root.toggle-sensitive-notifications(!v);
+                    }
+                }
+            }
+        }
+
+        HorizontalLayout {
+            padding-left: 8px;
+            padding-right: 4px;
+            padding-top: 6px;
+            alignment: space-between;
+
+            Text {
+                text: @tr("Recent notifications");
+                font-size: 14px;
+                font-weight: 500;
+                color: Theme.subheader;
+                vertical-alignment: center;
+            }
+
+            if root.notifications.length > 0: TouchArea {
+                width: 82px;
+                height: 32px;
+                clicked => { root.clear-notifications(); }
+
+                Rectangle {
+                    width: 82px;
+                    height: 32px;
+                    border-radius: 16px;
+                    background: Theme.surface-container-high;
+
+                    Text {
+                        text: @tr("Clear all");
+                        font-size: 12px;
+                        font-weight: 600;
+                        color: Theme.primary;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+        }
+
+        SettingsSectionCard {
+            VerticalLayout {
+                padding-top: 4px;
+                padding-bottom: 4px;
+
+                if root.notifications.length == 0: Rectangle {
+                    height: 84px;
+                    Text {
+                        text: @tr("No recent notifications");
+                        font-size: Theme.font-body;
+                        color: Theme.on-surface-variant;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+
+                for notif[idx] in root.notifications: Rectangle {
+                    min-height: 70px;
+
+                    HorizontalLayout {
+                        padding-left: 16px;
+                        padding-right: 16px;
+                        padding-top: 10px;
+                        padding-bottom: 10px;
+                        spacing: 12px;
+
+                        VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                width: 38px;
+                                height: 38px;
+                                border-radius: 19px;
+                                background: #ffb3ba;
+
+                                Icon {
+                                    name: "notifications";
+                                    icon-size: 18px;
+                                    icon-color: #491019;
+                                    x: (parent.width - self.width) / 2;
+                                    y: (parent.height - self.height) / 2;
+                                }
+                            }
+                        }
+
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            spacing: 2px;
+
+                            HorizontalLayout {
+                                alignment: space-between;
+                                Text {
+                                    text: notif.title != "" ? notif.title : notif.app-name;
+                                    font-size: Theme.font-body;
+                                    font-weight: 500;
+                                    color: Theme.on-surface;
+                                    overflow: elide;
+                                }
+                                if notif.timestamp != "": Text {
+                                    text: notif.timestamp;
+                                    font-size: 11px;
+                                    color: Theme.on-surface-variant;
+                                    vertical-alignment: center;
+                                }
+                            }
+
+                            if notif.body != "": Text {
+                                text: notif.body;
+                                font-size: Theme.font-caption;
+                                color: Theme.on-surface-variant;
+                                overflow: elide;
+                            }
+                        }
+                    }
+
+                    if idx < root.notifications.length - 1: Rectangle {
+                        x: 66px;
+                        y: parent.height - 1px;
+                        width: parent.width - 82px;
+                        height: 1px;
+                        background: #ffffff0c;
+                    }
+                }
+            }
+        }
+    }
+}

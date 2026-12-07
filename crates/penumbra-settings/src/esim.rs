@@ -62,7 +62,9 @@ fn find_lpac_exe() -> Option<String> {
     None
 }
 
-static DETECTED_BACKEND: OnceLock<Mutex<Option<(String, Vec<(String, String)>)>>> = OnceLock::new();
+type DetectedLpacBackend = (String, Vec<(String, String)>);
+
+static DETECTED_BACKEND: OnceLock<Mutex<Option<DetectedLpacBackend>>> = OnceLock::new();
 
 fn parse_lpac_lpa_payload(stdout: &str) -> Option<Result<serde_json::Value, String>> {
     // lpac may emit multiple JSON lines (progress + final lpa)

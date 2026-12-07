@@ -59,20 +59,15 @@ pub struct BluetoothState {
     pub is_available: bool,
 }
 
+type ManagedObjects = HashMap<OwnedObjectPath, HashMap<String, HashMap<String, OwnedValue>>>;
+
 #[zbus::proxy(
     interface = "org.freedesktop.DBus.ObjectManager",
     default_service = "org.bluez",
     default_path = "/"
 )]
 trait BluezObjectManagerProxy {
-    fn get_managed_objects(
-        &self,
-    ) -> zbus::Result<
-        HashMap<
-            OwnedObjectPath,
-            HashMap<String, HashMap<String, OwnedValue>>,
-        >,
-    >;
+    fn get_managed_objects(&self) -> zbus::Result<ManagedObjects>;
 
     #[zbus(signal)]
     fn interfaces_added(
@@ -325,8 +320,10 @@ impl BluetoothBackend {
             Ok(p) => p,
             Err(err) => {
                 warn!("BluetoothBackend: Failed to bind ObjectManager: {err}");
-                let mut state = BluetoothState::default();
-                state.is_available = false;
+                let state = BluetoothState {
+                    is_available: false,
+                    ..Default::default()
+                };
                 let _ = state_tx.send(state);
                 return;
             }
@@ -336,8 +333,10 @@ impl BluetoothBackend {
             Ok(objs) => objs,
             Err(err) => {
                 warn!("BluetoothBackend: Failed to query GetManagedObjects: {err}");
-                let mut state = BluetoothState::default();
-                state.is_available = false;
+                let state = BluetoothState {
+                    is_available: false,
+                    ..Default::default()
+                };
                 let _ = state_tx.send(state);
                 return;
             }

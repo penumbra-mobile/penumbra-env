@@ -24,11 +24,13 @@
 //! ```
 
 mod app;
+mod apps_manager;
 mod dbus;
 pub mod esim;
 pub mod keyboard_backend;
 mod routes;
 mod search;
+mod system_extra;
 mod system_info;
 mod wallpaper;
 
@@ -74,7 +76,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .enable_all()
         .build()?;
 
-    // 1. Single-Instance Check via D-Bus:
+    // Single-Instance Check via D-Bus:
     // If an instance is already running, route the requested page to it and exit cleanly.
     let already_running = rt.block_on(async {
         dbus::try_activate_existing(initial_page.as_str()).await
@@ -85,12 +87,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Ok(());
     }
 
-    // 2. Primary Instance Setup:
+    // Primary Instance Setup:
     // Claim org.penumbra.Settings on the user session bus and listen for incoming runtime activations.
     let (page_tx, mut page_rx) = tokio::sync::mpsc::unbounded_channel::<String>();
     let _dbus_conn = rt.block_on(async { dbus::start_service(page_tx).await });
 
-    // 3. Initialize Hardware Backends
+    // Initialize Hardware Backends
     let (net_backend, bt_backend, power_backend) = rt.block_on(async {
         (
             Arc::new(NetworkBackend::new().await),
@@ -99,7 +101,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         )
     });
 
-    // 4. Instantiate Slint SettingsWindow
+    // Instantiate Slint SettingsWindow
     let window = SettingsWindow::new()?;
     window.window().set_size(slint::LogicalSize::new(412.0, 841.0));
     let ui_weak = window.as_weak();
@@ -184,7 +186,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     });
 
-    // 5. Handle runtime D-Bus activation requests from subsequent CLI launches or quick settings
+    // Handle runtime D-Bus activation requests from subsequent CLI launches or quick settings
     let weak = ui_weak.clone();
     rt.spawn(async move {
         while let Some(requested_page_str) = page_rx.recv().await {
@@ -219,15 +221,15 @@ mod tests {
             return;
         };
 
-        // 1. Mobile phone geometry test (< 720px)
+        // Mobile phone geometry test (< 720px)
         window.window().set_size(slint::LogicalSize::new(412.0, 841.0));
         assert!(window.window().size().width < 720);
 
-        // 2. Desktop external display geometry test (>= 720px)
+        // Desktop external display geometry test (>= 720px)
         window.window().set_size(slint::LogicalSize::new(960.0, 680.0));
         assert!(window.window().size().width >= 720);
 
-        // 3. Displays model binding test
+        // Displays model binding test
         let displays = vec![
             DisplayItemData {
                 id: "DSI-1".into(),

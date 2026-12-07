@@ -53,7 +53,7 @@ impl SystemInfo {
             .trim()
             .to_string();
 
-        // 1. Check ARM DeviceTree model first (e.g. "Fairphone 4")
+        // Check ARM DeviceTree model first (e.g. "Fairphone 4")
         let dt_model = fs::read("/proc/device-tree/model")
             .ok()
             .map(|b| {
@@ -161,7 +161,7 @@ fn read_cpu_model() -> String {
         })
         .unwrap_or(8);
 
-    // 1. Check Qualcomm / ARM SoC sysfs
+    // Check Qualcomm / ARM SoC sysfs
     let soc_family = read_trimmed("/sys/devices/soc0/family");
     let soc_machine = read_trimmed("/sys/devices/soc0/machine");
     if !soc_machine.is_empty() {
@@ -173,7 +173,7 @@ fn read_cpu_model() -> String {
         return format!("{family} ({soc_machine}) {num_cores}-Core");
     }
 
-    // 2. Check /proc/cpuinfo
+    // Check /proc/cpuinfo
     if let Ok(content) = fs::read_to_string("/proc/cpuinfo") {
         for line in content.lines() {
             if line.starts_with("model name") || line.starts_with("Hardware") {
@@ -322,7 +322,7 @@ fn read_wifi_mac() -> String {
 }
 
 fn read_bluetooth_mac() -> String {
-    // 1. Check /sys/class/bluetooth/hci*
+    // Check /sys/class/bluetooth/hci*
     if let Ok(entries) = fs::read_dir("/sys/class/bluetooth") {
         for entry in entries.flatten() {
             let addr_file = entry.path().join("address");
@@ -335,7 +335,7 @@ fn read_bluetooth_mac() -> String {
         }
     }
 
-    // 2. Query org.bluez.Adapter1.Address over system D-Bus
+    // Query org.bluez.Adapter1.Address over system D-Bus
     if let Some(mac) = penumbra_services::status::read_bluetooth_adapter_mac() {
         return mac;
     }

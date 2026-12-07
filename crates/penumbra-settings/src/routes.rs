@@ -30,10 +30,20 @@ pub enum Page {
     Mobile,
     /// Bluetooth adapter power toggle, active discovery, and paired device management.
     Bluetooth,
+    CarProjection,
+    WirelessDisplays,
     /// Screen brightness sliders, auto-brightness, dark theme, and display metrics.
     Display,
     /// Wallpaper & style, Dynamic Monet palette, themed icons, and icon shape.
     Appearance,
+    /// Installed applications and default app handlers.
+    Apps,
+    /// Notification settings, Do Not Disturb, and recent history.
+    Notifications,
+    /// Mounted filesystems and disk usage.
+    Storage,
+    /// Date, time, timezone, and system language.
+    DateTime,
     /// Battery health diagnostics, charge telemetry, and power saving modes.
     Battery,
     /// Volume channels (Media, Call, Ring) and Do Not Disturb controls.
@@ -57,8 +67,14 @@ impl Page {
             Page::Wifi => "wifi",
             Page::Mobile => "mobile",
             Page::Bluetooth => "bluetooth",
+            Page::CarProjection => "car-projection",
+            Page::WirelessDisplays => "wireless-displays",
             Page::Display => "display",
             Page::Appearance => "appearance",
+            Page::Apps => "apps",
+            Page::Notifications => "notifications",
+            Page::Storage => "storage",
+            Page::DateTime => "datetime",
             Page::Battery => "battery",
             Page::Sound => "sound",
             Page::About => "about",
@@ -78,8 +94,14 @@ impl Page {
             Page::Wifi => "Network & internet",
             Page::Mobile => "Mobile network & eSIM",
             Page::Bluetooth => "Connected devices",
+            Page::CarProjection => "Car Projection",
+            Page::WirelessDisplays => "Wireless displays",
             Page::Display => "Display",
             Page::Appearance => "Wallpaper & style",
+            Page::Apps => "Apps",
+            Page::Notifications => "Notifications",
+            Page::Storage => "Storage",
+            Page::DateTime => "Date, time & language",
             Page::Battery => "Battery",
             Page::Sound => "Sound & vibration",
             Page::About => "About phone",
@@ -117,9 +139,19 @@ impl FromStr for Page {
             "wifi" | "wi-fi" | "network" | "internet" | "wlan" => Page::Wifi,
             "mobile" | "cellular" | "wwan" | "apn" | "sim" | "esim" | "modem" => Page::Mobile,
             "bluetooth" | "bt" => Page::Bluetooth,
+            "car-projection" | "car" | "projection" => Page::CarProjection,
+            "wireless-displays" | "wireless_displays" | "cast" | "miracast" => {
+                Page::WirelessDisplays
+            }
             "display" | "brightness" | "screen" => Page::Display,
             "appearance" | "style" | "theme" | "wallpaper" | "personalization" | "monet" => {
                 Page::Appearance
+            }
+            "apps" | "applications" | "default_apps" => Page::Apps,
+            "notifications" | "dnd" | "modes" => Page::Notifications,
+            "storage" | "disk" | "disks" => Page::Storage,
+            "datetime" | "time" | "date" | "clock" | "timezone" | "language" | "region" => {
+                Page::DateTime
             }
             "battery" | "power" | "battery_saver" => Page::Battery,
             "sound" | "audio" | "volume" => Page::Sound,
@@ -152,6 +184,12 @@ mod tests {
         assert_eq!(Page::from_str("fingerprint").unwrap(), Page::Security);
         assert_eq!(Page::Security.as_str(), "security");
         assert_eq!(Page::from_str("main").unwrap(), Page::Main);
+        assert_eq!(Page::from_str("apps").unwrap(), Page::Apps);
+        assert_eq!(Page::from_str("notifications").unwrap(), Page::Notifications);
+        assert_eq!(Page::from_str("storage").unwrap(), Page::Storage);
+        assert_eq!(Page::from_str("datetime").unwrap(), Page::DateTime);
+        assert_eq!(Page::from_str("cast").unwrap(), Page::WirelessDisplays);
+        assert_eq!(Page::from_str("car-projection").unwrap(), Page::CarProjection);
         assert_eq!(Page::from_str("unknown_foo").unwrap(), Page::Main);
     }
 }
