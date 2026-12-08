@@ -326,8 +326,8 @@ export component AppDrawer inherits Rectangle {
     VerticalLayout {
         padding-top: 8px;
         padding-bottom: 0px;
-        padding-left: 16px;
-        padding-right: 16px;
+        padding-left: 0px;
+        padding-right: 0px;
         spacing: 10px;
         alignment: start;
 
@@ -641,7 +641,7 @@ export component AppDrawer inherits Rectangle {
                     x: Math.mod(idx, root.num-cols) * list-content.col-w + (list-content.col-w - self.width) / 2;
                     y: Math.floor(idx / root.num-cols) * 116px;
                     app: app;
-                    base-x: 16px + Math.mod(idx, root.num-cols) * list-content.col-w + (list-content.col-w - self.width) / 2;
+                    base-x: Math.mod(idx, root.num-cols) * list-content.col-w + (list-content.col-w - self.width) / 2;
                     is-list-at-top: root.scroll-y >= -1px;
                     clicked => {
                         root.app-clicked(app.id);
