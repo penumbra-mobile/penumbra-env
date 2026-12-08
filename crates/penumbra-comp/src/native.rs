@@ -980,12 +980,14 @@ fn render_frame(state: &mut NativeState, buffer: &mut Dmabuf) -> Result<(), Box<
             (PHONE_W as u32, PHONE_H as u32),
             panel_scale,
         );
+        let sx = (panel_off.0 as f64 * panel_scale).round() as i32;
+        let sy = (panel_off.1 as f64 * panel_scale).round() as i32;
         let sw = (PHONE_W as f64 * panel_scale).round() as i32;
         let sh = (PHONE_H as f64 * panel_scale).round() as i32;
         // 2. Downsample & Dual-Kawase Pass + 3. Progressive Cross-Fade Pass
         frame.with_context(|gl| unsafe {
             gl.Enable(smithay::backend::renderer::gles::ffi::SCISSOR_TEST);
-            gl.Scissor(panel_off.0, panel_off.1, sw, sh);
+            gl.Scissor(sx, sy, sw, sh);
             server.qs_backdrop_pipeline.render_blur_and_backdrop(
                 gl,
                 scene_id,
