@@ -926,7 +926,19 @@ fn render_frame(state: &mut NativeState, buffer: &mut Dmabuf) -> Result<(), Box<
             Vec::new()
         };
 
-    // 1. Scene Capture Pass (when QuickSettings or AppDrawer gesture is active):
+    let back_pill = if let Some(bi) = server.back_indicator {
+        crate::back_indicator::render_back_indicator_elements(
+            renderer,
+            bi,
+            (logical_w, logical_h),
+            canvas.offset,
+            scale.round() as i32,
+        )
+    } else {
+        Vec::new()
+    };
+
+    // Scene Capture Pass (when QuickSettings or AppDrawer gesture is active):
     // Render underlying phone layers (wallpaper, homescreen, apps, overview) into offscreen scene_tex
     let scene_tex_id = if blur_progress > 0.001 {
         let scene_tex = server.qs_backdrop_pipeline.ensure_scene_texture(renderer, width as i32, height as i32)?;
@@ -996,6 +1008,9 @@ fn render_frame(state: &mut NativeState, buffer: &mut Dmabuf) -> Result<(), Box<
     draw_render_elements(&mut frame, scale, &overlay, &[damage])?;
     if !rot_scrim.is_empty() {
         draw_render_elements::<GlesRenderer, _, _>(&mut frame, scale, &rot_scrim, &[damage])?;
+    }
+    if !back_pill.is_empty() {
+        draw_render_elements::<GlesRenderer, _, _>(&mut frame, scale, &back_pill, &[damage])?;
     }
 
     if std::path::Path::new("/tmp/open_shade").exists() {
@@ -1546,6 +1561,7 @@ pub fn run(_compositor: &mut PenumbraCompositor) -> Result<(), Box<dyn Error>> {
         external_outputs: std::collections::BTreeMap::new(),
         is_convergence_active: false,
         is_native: true,
+        back_indicator: None,
         pointer_location: (0.0, 0.0).into(),
         cursor_status: smithay::input::pointer::CursorImageStatus::Named(
             smithay::input::pointer::CursorIcon::Default,

@@ -1053,21 +1053,38 @@ pub(crate) fn handle(
 
             if let Some(ref mut edge) = input.edge_gesture {
                 if edge.slot == slot {
-                    if edge.triggered {
-                        return;
-                    }
                     let dx = pos.x - edge.start_pos.x;
                     let dy = (pos.y - edge.start_pos.y).abs();
-                    if dy > 24.0 && dy > dx.abs() * 1.2 {
+                    let inward = if edge.from_left { dx } else { -dx };
+
+                    if !edge.triggered && dy > 24.0 && dy > dx.abs() * 1.2 {
                         // Vertical scroll along the edge: release gesture tracking so scrolling continues cleanly
                         input.edge_gesture = None;
-                    } else if (edge.from_left && dx > 35.0 && dx > dy * 1.1)
-                        || (!edge.from_left && dx < -35.0 && (-dx) > dy * 1.1)
-                    {
-                        edge.triggered = true;
-                        input.touches.remove(&slot);
-                        input.touch_handle.cancel(server);
-                        input.touch_handle.frame(server);
+                        server.back_indicator = None;
+                        server.primary_dirty = true;
+                    } else if inward > 8.0 && (edge.triggered || inward > dy * 1.05) {
+                        if inward > 38.0 && !edge.triggered {
+                            edge.triggered = true;
+                            input.touches.remove(&slot);
+                            input.touch_handle.cancel(server);
+                            input.touch_handle.frame(server);
+                        } else if inward < 20.0 && edge.triggered {
+                            edge.triggered = false;
+                        }
+                        server.back_indicator = Some(crate::back_indicator::BackIndicatorState {
+                            from_left: edge.from_left,
+                            y_center: pos.y,
+                            progress: (inward / 44.0).clamp(0.0, 1.0),
+                            armed: edge.triggered,
+                        });
+                        server.primary_dirty = true;
+                        if edge.triggered {
+                            return;
+                        }
+                    } else if edge.triggered {
+                        edge.triggered = false;
+                        server.back_indicator = None;
+                        server.primary_dirty = true;
                         return;
                     }
                 }
@@ -1440,13 +1457,17 @@ pub(crate) fn handle(
             }
 
             if let Some(edge) = input.edge_gesture.take() {
-                if edge.slot == slot && edge.triggered {
-                    tracing::info!(
-                        from_left = edge.from_left,
-                        "Android lateral back gesture recognized -> trigger Back"
-                    );
-                    server.trigger_back();
-                    return;
+                if edge.slot == slot {
+                    server.back_indicator = None;
+                    server.primary_dirty = true;
+                    if edge.triggered {
+                        tracing::info!(
+                            from_left = edge.from_left,
+                            "Android lateral back gesture recognized -> trigger Back"
+                        );
+                        server.trigger_back();
+                        return;
+                    }
                 }
             }
 

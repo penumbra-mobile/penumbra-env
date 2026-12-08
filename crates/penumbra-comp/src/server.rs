@@ -174,6 +174,7 @@ pub struct PenumbraServerState {
     /// Logical canvas for Output A; layer surfaces are sized to this, not the raw mode.
     pub phone_logical_size: (i32, i32),
     pub rotation_anim_start: Option<std::time::Instant>,
+    pub back_indicator: Option<crate::back_indicator::BackIndicatorState>,
     pub screen_blanked: bool,
     pub saved_brightness: u32,
     pub pending_phone_screenshot: bool,
@@ -2037,6 +2038,13 @@ impl PenumbraServerState {
             return;
         }
 
+        if self.app_drawer_progress > 0.1 {
+            self.app_drawer_progress = 0.0;
+            let _ = std::fs::write(runtime_path("penumbra-app-drawer-progress"), "0.0");
+            self.primary_dirty = true;
+            return;
+        }
+
         if self.shell_state.mode == PhoneMode::Overview {
             self.shell_state.mode = PhoneMode::Home;
             let _ = self.shell_state.save();
@@ -2049,14 +2057,30 @@ impl PenumbraServerState {
     }
 
     pub fn send_escape_to_active(&mut self) {
+        let is_browser = self
+            .phone_tasks
+            .first()
+            .map(|t| {
+                let id = t.app_id().to_lowercase();
+                id.contains("firefox")
+                    || id.contains("chromium")
+                    || id.contains("chrome")
+                    || id.contains("epiphany")
+                    || id.contains("falkon")
+                    || id.contains("qutebrowser")
+                    || id.contains("brave")
+            })
+            .unwrap_or(false);
+        // XKB keycodes add the standard +8 offset to Linux evdev codes (KEY_BACK=158, KEY_ESC=1).
+        let xkb_keycode = Keycode::new(if is_browser { 158 + 8 } else { 1 + 8 });
+
         if let Some(keyboard) = self.seat.get_keyboard() {
             if let Some(_focus) = keyboard.current_focus() {
-                let serial: Serial = 1u32.into();
+                let serial = smithay::utils::SERIAL_COUNTER.next_serial();
                 let time = 0;
-                // Evdev 1 is KEY_ESC
                 keyboard.input::<(), _>(
                     self,
-                    Keycode::new(1),
+                    xkb_keycode,
                     smithay::backend::input::KeyState::Pressed,
                     serial,
                     time,
@@ -2064,7 +2088,7 @@ impl PenumbraServerState {
                 );
                 keyboard.input::<(), _>(
                     self,
-                    Keycode::new(1),
+                    xkb_keycode,
                     smithay::backend::input::KeyState::Released,
                     serial,
                     time + 10,
@@ -3166,6 +3190,7 @@ impl PenumbraCompositor {
             pre_maximize_geometry: std::collections::HashMap::new(),
             phone_logical_size: (mode_a.size.w, mode_a.size.h),
             rotation_anim_start: None,
+            back_indicator: None,
             screen_blanked: false,
             saved_brightness: 2500,
             pending_phone_screenshot: false,

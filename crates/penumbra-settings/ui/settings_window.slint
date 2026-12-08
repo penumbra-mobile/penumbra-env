@@ -364,7 +364,19 @@ export component SettingsWindow inherits Window {
         root.active-page == "security" ? "Security & Lock" :
         "Settings";
 
-    // Convergent Layout Root
+    FocusScope {
+        width: 100%;
+        height: 100%;
+
+        key-pressed(event) => {
+            if event.text == Key.Escape && root.active-page != "main" {
+                root.active-page = "main";
+                root.navigate-back();
+                return accept;
+            }
+            reject
+        }
+    }
 
     if root.is-desktop: HorizontalLayout {
         width: 100%;
