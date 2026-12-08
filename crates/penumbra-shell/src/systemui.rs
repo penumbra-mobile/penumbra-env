@@ -1429,21 +1429,80 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             return;
         }
         let mut rx = sensor.subscribe();
+        let mut call_poll = tokio::time::interval(Duration::from_secs(1));
+        call_poll.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+
         let mut last_deg: Option<i32> = None;
-        while rx.changed().await.is_ok() {
-            let info = rx.borrow().clone();
-            let Some(deg) = info.orientation.to_degrees() else {
-                continue;
-            };
-            if last_deg == Some(deg) {
-                continue;
-            }
-            last_deg = Some(deg);
-            let mut cfg = penumbra_services::DisplayConfig::load();
-            if cfg.auto_rotate && cfg.rotation_deg != deg {
-                cfg.rotation_deg = deg;
-                let _ = cfg.save();
-                penumbra_services::display::apply_system_rotation(true, deg);
+        let mut last_auto_brightness: Option<f64> = None;
+        let mut in_call = false;
+        let mut proximity_blanked = false;
+        let mut saved_ratio: f64 = 0.75;
+
+        loop {
+            tokio::select! {
+                changed = rx.changed() => {
+                    if changed.is_err() {
+                        break;
+                    }
+                    let info = rx.borrow().clone();
+                    let mut cfg = penumbra_services::DisplayConfig::load();
+
+                    if let Some(deg) = info.orientation.to_degrees() {
+                        if last_deg != Some(deg) {
+                            last_deg = Some(deg);
+                            if cfg.auto_rotate && cfg.rotation_deg != deg {
+                                cfg.rotation_deg = deg;
+                                let _ = cfg.save();
+                                penumbra_services::display::apply_system_rotation(true, deg);
+                            }
+                        }
+                    }
+
+                    if in_call && info.has_proximity {
+                        if info.proximity_near && !proximity_blanked {
+                            saved_ratio = read_backlight_ratio().unwrap_or(cfg.brightness);
+                            let _ = apply_backlight_ratio(0.0);
+                            proximity_blanked = true;
+                        } else if !info.proximity_near && proximity_blanked {
+                            let _ = apply_backlight_ratio(saved_ratio);
+                            proximity_blanked = false;
+                        }
+                    }
+
+                    if !proximity_blanked && cfg.adaptive_brightness && info.has_ambient_light {
+                        let target = ((info.ambient_light_lux.max(1.0).log10()) / 3.5).clamp(0.08, 1.0);
+                        let delta_ok = last_auto_brightness
+                            .map(|prev| (prev - target).abs() >= 0.04)
+                            .unwrap_or(true);
+                        if delta_ok {
+                            last_auto_brightness = Some(target);
+                            let _ = apply_backlight_ratio(target);
+                        }
+                    }
+                }
+                _ = call_poll.tick() => {
+                    let active_now = penumbra_services::telephony::list_active_calls()
+                        .map(|calls| {
+                            calls.iter().any(|c| {
+                                matches!(
+                                    c.state,
+                                    penumbra_services::telephony::CallState::Active
+                                        | penumbra_services::telephony::CallState::Dialing
+                                        | penumbra_services::telephony::CallState::RingingOut
+                                )
+                            })
+                        })
+                        .unwrap_or(false);
+
+                    if active_now != in_call {
+                        in_call = active_now;
+                        sensor.set_proximity_claimed(in_call);
+                        if !in_call && proximity_blanked {
+                            let _ = apply_backlight_ratio(saved_ratio);
+                            proximity_blanked = false;
+                        }
+                    }
+                }
             }
         }
     });

@@ -27,7 +27,7 @@ pub use battery::{BatteryInfo, BatteryService, BatteryState, PowerProfile};
 pub use display::{DisplayConfig, DisplayModeInfo, DisplayOutputInfo, DisplaysConfig, NightLightConfig, NotchConfig};
 pub use network::{ConnectivityState, NetworkInfo, NetworkService};
 pub use security::{FingerprintManager, LockType, SecurityConfig};
-pub use sensor::{Orientation, SensorInfo, SensorService};
+pub use sensor::{Orientation, SensorInfo, SensorService, Tilt};
 pub use sound::SoundConfig;
 pub use theme::MonetPalette;
 
