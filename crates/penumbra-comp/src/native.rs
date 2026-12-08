@@ -971,8 +971,21 @@ fn render_frame(state: &mut NativeState, buffer: &mut Dmabuf) -> Result<(), Box<
     frame.clear(Color32F::new(0.02, 0.02, 0.03, 1.0), &[damage])?;
 
     if let Some(scene_id) = scene_tex_id {
+        let panel_scale = phone::native_output_scale(
+            (width as u32, height as u32),
+            (PHONE_W as u32, PHONE_H as u32),
+        );
+        let panel_off = phone::letterbox_offset(
+            (width as u32, height as u32),
+            (PHONE_W as u32, PHONE_H as u32),
+            panel_scale,
+        );
+        let sw = (PHONE_W as f64 * panel_scale).round() as i32;
+        let sh = (PHONE_H as f64 * panel_scale).round() as i32;
         // 2. Downsample & Dual-Kawase Pass + 3. Progressive Cross-Fade Pass
         frame.with_context(|gl| unsafe {
+            gl.Enable(smithay::backend::renderer::gles::ffi::SCISSOR_TEST);
+            gl.Scissor(panel_off.0, panel_off.1, sw, sh);
             server.qs_backdrop_pipeline.render_blur_and_backdrop(
                 gl,
                 scene_id,
@@ -980,6 +993,7 @@ fn render_frame(state: &mut NativeState, buffer: &mut Dmabuf) -> Result<(), Box<
                 width as i32,
                 height as i32,
             );
+            gl.Disable(smithay::backend::renderer::gles::ffi::SCISSOR_TEST);
         })?;
         // When AppDrawer is open without QuickSettings covering it, composite AppDrawer unblurred above the blurred homescreen
         if qs_progress <= 0.001 && !bottom.is_empty() {

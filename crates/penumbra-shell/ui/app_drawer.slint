@@ -307,14 +307,12 @@ export component AppDrawer inherits Rectangle {
 
     width: 100%;
     height: 100%;
-    // Frosted glass semi-transparent surface matching QuickSettings & Notifications
     background: Theme.glass-scrim-deep;
     border-top-left-radius: Theme.radius-card;
     border-top-right-radius: Theme.radius-card;
     border-width: 0px;
     clip: true;
 
-    // Top specular accent sheen (glass refraction line)
     Rectangle {
         x: 32px;
         y: 1.5px;
@@ -326,8 +324,8 @@ export component AppDrawer inherits Rectangle {
     VerticalLayout {
         padding-top: 8px;
         padding-bottom: 0px;
-        padding-left: 0px;
-        padding-right: 0px;
+        padding-left: 16px;
+        padding-right: 16px;
         spacing: 10px;
         alignment: start;
 
@@ -641,7 +639,7 @@ export component AppDrawer inherits Rectangle {
                     x: Math.mod(idx, root.num-cols) * list-content.col-w + (list-content.col-w - self.width) / 2;
                     y: Math.floor(idx / root.num-cols) * 116px;
                     app: app;
-                    base-x: Math.mod(idx, root.num-cols) * list-content.col-w + (list-content.col-w - self.width) / 2;
+                    base-x: 16px + Math.mod(idx, root.num-cols) * list-content.col-w + (list-content.col-w - self.width) / 2;
                     is-list-at-top: root.scroll-y >= -1px;
                     clicked => {
                         root.app-clicked(app.id);
