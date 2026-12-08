@@ -707,7 +707,7 @@ component SliderPill inherits Rectangle {
                     text: root.label;
                     font-size: 13px;
                     font-weight: 700;
-                    color: root.value > 0.38 ? Theme.on-primary : Theme.on-surface;
+                    color: root.value > 0.48 ? Theme.on-primary : (root.value > 0.18 ? Theme.on-surface.with-alpha(0.0) : Theme.on-surface);
                     vertical-alignment: center;
                 }
             }

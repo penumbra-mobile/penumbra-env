@@ -32,25 +32,34 @@ use crate::{
     TopBarWindow,
 };
 
-/// Release/snap rule (offset coordinates): closed -915, compact -565 (350px), full 0.
-fn release_target(y_current: f64, v_y: f64) -> f64 {
-    // Fast upward flick anywhere on the drawer closes it immediately
+/// Live logical (width, height) of `QuickSettingsWindow`, falling back to `915` before first configure.
+fn live_qs_size(qs: &QuickSettingsWindow) -> (i32, i32) {
+    let s = qs.window().scale_factor().max(1.0);
+    let sz = qs.window().size();
+    let w = (sz.width as f32 / s).round() as i32;
+    let h = (sz.height as f32 / s).round() as i32;
+    if w > 100 && h > 100 { (w, h) } else { (412, 915) }
+}
+
+fn live_qs_height(qs: &QuickSettingsWindow) -> f64 {
+    live_qs_size(qs).1 as f64
+}
+
+/// Release/snap rule (offset coordinates): closed -qs_h, full 0.
+fn release_target(y_current: f64, v_y: f64, qs_h: f64) -> f64 {
     if v_y < -140.0 {
-        return -915.0;
+        return -qs_h;
     }
-    // Fast downward flick opens it
     if v_y > 180.0 {
         return 0.0;
     }
-    // Gentle upward drag in upper 60% closes it
-    if v_y < -30.0 && y_current < 550.0 {
-        return -915.0;
+    if v_y < -30.0 && y_current < qs_h * 0.6 {
+        return -qs_h;
     }
-    // Slow release: magnetize to nearest edge (midpoint = 457.5px)
-    if y_current >= 457.5 {
+    if y_current >= qs_h * 0.5 {
         0.0
     } else {
-        -915.0
+        -qs_h
     }
 }
 
@@ -247,8 +256,8 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     };
     tracing::debug!("SystemUI init: theme watcher ready");
 
-    // Initially retracted off-screen: y = -915px
-    qs.set_slide_offset_y(-915.0);
+    // Initially retracted off-screen
+    qs.set_slide_offset_y(-(lh as f32));
     qs.set_expansion_progress(0.0);
 
     // Initial hardware telemetry for sliders (restore saved brightness if available)
@@ -291,8 +300,8 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     // Spring Physics Engine (Stiffness: 300.0, Damping: 26.0)
     let spring_state = Rc::new(RefCell::new(
         Spring::from_physics(700.0, 44.0, 1.0)
-            .with_position(-915.0)
-            .with_target(-915.0),
+            .with_position(-(lh as f64))
+            .with_target(-(lh as f64)),
     ));
     let spring_timer = Rc::new(RefCell::new(Timer::default()));
     let last_spring_time = Rc::new(RefCell::new(Instant::now()));
@@ -309,9 +318,11 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         move |target: f64, initial_vel: f64| {
             layer_shell_slint::set_render_suspended("penumbra-quick-settings", false);
             is_animating.set(true);
-            if target > -900.0 {
+            let (cur_w, cur_h) = qs_weak.upgrade().map(|u| live_qs_size(&u)).unwrap_or((lw, lh));
+            let qs_h = cur_h as f64;
+            if target > -(qs_h - 15.0) {
                 // Expanding or opened: capture fullscreen touch events
-                layer_shell_slint::sync_input_region("penumbra-quick-settings", lw, lh, 42, true);
+                layer_shell_slint::sync_input_region("penumbra-quick-settings", cur_w, cur_h, 42, true);
             }
             {
                 let mut sp = spring_state.borrow_mut();
@@ -338,9 +349,11 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
                         elapsed
                     };
 
+                    let (cur_w, cur_h) = qs_weak.upgrade().map(|u| live_qs_size(&u)).unwrap_or((lw, lh));
+                    let qs_h = cur_h as f64;
                     let mut sp = spring_state.borrow_mut();
                     let new_y = sp.step(dt);
-                    let progress = ((new_y + 915.0) / 915.0).clamp(0.0, 1.0) as f32;
+                    let progress = ((new_y + qs_h) / qs_h).clamp(0.0, 1.0) as f32;
 
                     if let Some(ui) = qs_weak.upgrade() {
                         ui.set_slide_offset_y(new_y as f32);
@@ -350,14 +363,15 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
                         tb.set_shade_progress(progress);
                     }
 
+                    let closed_thresh = -(qs_h - 15.0);
                     let is_settled =
-                        sp.snap_if_settled(1.0, 5.0) || (sp.target <= -900.0 && new_y <= -914.0);
+                        sp.snap_if_settled(1.0, 5.0) || (sp.target <= closed_thresh && new_y <= -(qs_h - 1.0));
                     let mut state = ShellState::load();
                     if is_settled {
                         is_animating_inner.set(false);
                         spring_timer_inner.borrow().stop();
                         let target = sp.target;
-                        let final_progress = ((target + 915.0) / 915.0).clamp(0.0, 1.0) as f32;
+                        let final_progress = ((target + qs_h) / qs_h).clamp(0.0, 1.0) as f32;
                         if let Some(ui) = qs_weak.upgrade() {
                             ui.set_slide_offset_y(target as f32);
                             ui.set_expansion_progress(final_progress);
@@ -365,21 +379,21 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
                         if let Some(tb) = top_bar_weak_inner.upgrade() {
                             tb.set_shade_progress(final_progress);
                         }
-                        state.drawer_open = target > -900.0;
-                        state.drawer_pull_dy = if state.drawer_open { (target + 915.0).max(350.0) } else { 0.0 };
+                        state.drawer_open = target > closed_thresh;
+                        state.drawer_pull_dy = if state.drawer_open { (target + qs_h).max(350.0) } else { 0.0 };
                         state.drawer_progress = if state.drawer_open { final_progress as f64 } else { 0.0 };
                         state.drawer_dragging = false;
 
                         // When settled retracted, collapse input region to 0 so top bar receives gestures
-                        if target <= -900.0 {
-                            layer_shell_slint::sync_input_region("penumbra-quick-settings", lw, lh, 0, false);
+                        if target <= closed_thresh {
+                            layer_shell_slint::sync_input_region("penumbra-quick-settings", cur_w, cur_h, 0, false);
                             slint::Timer::single_shot(Duration::from_millis(100), || {
                                 layer_shell_slint::set_render_suspended("penumbra-quick-settings", true);
                             });
                         }
                     } else {
-                        state.drawer_open = sp.target > -900.0 || progress > 0.001;
-                        state.drawer_pull_dy = (new_y + 915.0).clamp(0.0, 915.0);
+                        state.drawer_open = sp.target > closed_thresh || progress > 0.001;
+                        state.drawer_pull_dy = (new_y + qs_h).clamp(0.0, qs_h);
                         state.drawer_progress = progress as f64;
                         state.drawer_dragging = false;
                     }
@@ -408,8 +422,10 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             spring_timer.borrow().stop();
             layer_shell_slint::set_render_suspended("penumbra-quick-settings", false);
 
+            let (cur_w, cur_h) = qs_weak.upgrade().map(|u| live_qs_size(&u)).unwrap_or((lw, lh));
+            let qs_h = cur_h as f64;
             // Expand input region fullscreen to capture drag gesture
-            layer_shell_slint::sync_input_region("penumbra-quick-settings", lw, lh, 42, true);
+            layer_shell_slint::sync_input_region("penumbra-quick-settings", cur_w, cur_h, 42, true);
 
             let pull = dy as f64;
             let dt = last_top_pull_time
@@ -430,10 +446,10 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             } else {
                 320.0 + (pull - 320.0) * 0.85
             }
-            .clamp(0.0, 915.0);
+            .clamp(0.0, qs_h);
 
-            let new_y = shade_disp - 915.0;
-            let progress = (shade_disp / 915.0).clamp(0.0, 1.0) as f32;
+            let new_y = shade_disp - qs_h;
+            let progress = (shade_disp / qs_h).clamp(0.0, 1.0) as f32;
 
             // Direct in-memory zero-latency Slint update
             if let Some(shade) = qs_weak.upgrade() {
@@ -466,11 +482,13 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         let animate_to = Rc::clone(&animate_to);
         let top_drag_velocity = Rc::clone(&top_drag_velocity);
         let spring_state = Rc::clone(&spring_state);
+        let qs_weak_rel = qs_weak.clone();
 
         top_bar.on_top_bar_released(move |is_qs| {
-            let y_current = spring_state.borrow().position + 915.0;
+            let qs_h = qs_weak_rel.upgrade().map(|u| live_qs_height(&u)).unwrap_or(lh as f64);
+            let y_current = spring_state.borrow().position + qs_h;
             let v = *top_drag_velocity.borrow();
-            let target = release_target(y_current, v);
+            let target = release_target(y_current, v, qs_h);
             info!(
                 "TopBar released (is_qs={}): y_current={:.1}px, v={:.1}px/s -> target={:.1}",
                 is_qs, y_current, v, target
@@ -500,8 +518,10 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         qs.on_drag_delta(move |dy| {
             spring_timer.borrow().stop();
             layer_shell_slint::set_render_suspended("penumbra-quick-settings", false);
-            layer_shell_slint::sync_input_region("penumbra-quick-settings", lw, lh, 42, true);
             if let Some(ui) = qs_weak.upgrade() {
+                let (cur_w, cur_h) = live_qs_size(&ui);
+                let qs_h = cur_h as f64;
+                layer_shell_slint::sync_input_region("penumbra-quick-settings", cur_w, cur_h, 42, true);
                 let cur_offset = ui.get_slide_offset_y() as f64;
                 let delta = dy as f64;
 
@@ -515,24 +535,24 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
                 *qs_drag_velocity.borrow_mut() = prev_v * 0.5 + instant_v * 0.5;
                 *last_qs_drag_time.borrow_mut() = Instant::now();
 
-                let cur_disp = cur_offset + 915.0;
+                let cur_disp = cur_offset + qs_h;
                 let cur_touch = if cur_disp <= 320.0 {
                     cur_disp
                 } else {
                     320.0 + (cur_disp - 320.0) / 0.85
                 };
 
-                let new_touch = (cur_touch + delta).clamp(0.0, 915.0 / 0.85);
+                let new_touch = (cur_touch + delta).clamp(0.0, qs_h / 0.85);
 
                 let new_disp = if new_touch <= 320.0 {
                     new_touch
                 } else {
                     320.0 + (new_touch - 320.0) * 0.85
                 }
-                .clamp(0.0, 915.0);
+                .clamp(0.0, qs_h);
 
-                let new_y = new_disp - 915.0;
-                let progress = (new_disp / 915.0).clamp(0.0, 1.0) as f32;
+                let new_y = new_disp - qs_h;
+                let progress = (new_disp / qs_h).clamp(0.0, 1.0) as f32;
 
                 ui.set_slide_offset_y(new_y as f32);
                 ui.set_expansion_progress(progress);
@@ -559,11 +579,13 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         let animate_to = Rc::clone(&animate_to);
         let spring_state = Rc::clone(&spring_state);
         let qs_drag_velocity = Rc::clone(&qs_drag_velocity);
+        let qs_weak_rel = qs_weak.clone();
         qs.on_drag_released(move |cur_y, vel| {
+            let qs_h = qs_weak_rel.upgrade().map(|u| live_qs_height(&u)).unwrap_or(lh as f64);
             let y_current = if cur_y.abs() > 1.0 {
-                (cur_y as f64) + 915.0
+                (cur_y as f64) + qs_h
             } else {
-                spring_state.borrow().position + 915.0
+                spring_state.borrow().position + qs_h
             };
             let v_y = if vel.abs() > 1.0 {
                 vel as f64
@@ -571,7 +593,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
                 *qs_drag_velocity.borrow()
             };
             *qs_drag_velocity.borrow_mut() = 0.0;
-            let target_offset = release_target(y_current, v_y);
+            let target_offset = release_target(y_current, v_y, qs_h);
             info!(
                 "QuickSettings drag released: y_current={:.1}px, v={:.1}px/s -> target={:.1}",
                 y_current, v_y, target_offset
@@ -582,17 +604,21 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
 
     {
         let animate_to = Rc::clone(&animate_to);
+        let qs_weak_close = qs_weak.clone();
         qs.on_close_requested(move || {
-            info!("QuickSettings: close requested -> retracting to -915px");
-            animate_to(-915.0, -600.0);
+            let qs_h = qs_weak_close.upgrade().map(|u| live_qs_height(&u)).unwrap_or(lh as f64);
+            info!("QuickSettings: close requested -> retracting to -{qs_h}px");
+            animate_to(-qs_h, -600.0);
         });
     }
 
     {
         let animate_to = Rc::clone(&animate_to);
+        let qs_weak_fast = qs_weak.clone();
         qs.on_fast_pull_up(move || {
+            let qs_h = qs_weak_fast.upgrade().map(|u| live_qs_height(&u)).unwrap_or(lh as f64);
             info!("QuickSettings: fast pull up detected -> snapping closed");
-            animate_to(-915.0, -850.0);
+            animate_to(-qs_h, -850.0);
         });
     }
 
@@ -1929,13 +1955,14 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
 
+            let qs_h = q.upgrade().map(|u| live_qs_height(&u)).unwrap_or(lh as f64);
             if state.drawer_dragging {
                 layer_shell_slint::set_render_suspended("penumbra-quick-settings", false);
                 *was_dragging = true;
                 spring_timer_ipc.borrow().stop();
                 let disp = state.drawer_pull_dy;
-                let new_y = disp - 915.0;
-                let progress = (disp / 915.0).clamp(0.0, 1.0) as f32;
+                let new_y = disp - qs_h;
+                let progress = (disp / qs_h).clamp(0.0, 1.0) as f32;
                 if let Some(shade) = q.upgrade() {
                     shade.set_slide_offset_y(new_y as f32);
                     shade.set_expansion_progress(progress);
@@ -1959,7 +1986,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
                     let target_y = if state.drawer_open {
                         0.0
                     } else {
-                        -915.0
+                        -qs_h
                     };
                     let initial_vel = spring_state.borrow().velocity.clamp(-2500.0, 2500.0);
                     info!("Native drag completed -> spring settling to {:.1} with vel {:.1} (is_full_qs={})", target_y, initial_vel, state.is_full_qs);
@@ -1971,7 +1998,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
                     *last_open = state.drawer_open;
                     let cur_target = spring_state.borrow().target;
                     if state.drawer_open {
-                        if cur_target < -570.0 {
+                        if cur_target < -(qs_h * 0.62) {
                             let target_y = 0.0;
                             info!("External trigger: opening QuickSettings shade (target={:.1}, is_full_qs={})", target_y, state.is_full_qs);
                             if let Some(shade) = q.upgrade() {
@@ -1979,9 +2006,9 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
                             }
                             animate_to(target_y, 400.0);
                         }
-                    } else if cur_target > -900.0 {
+                    } else if cur_target > -(qs_h - 15.0) {
                         info!("External trigger: closing QuickSettings shade");
-                        animate_to(-915.0, -400.0);
+                        animate_to(-qs_h, -400.0);
                     }
                 }
             }
@@ -2008,7 +2035,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             }
             if std::path::Path::new("/tmp/close_shade").exists() {
                 let _ = std::fs::remove_file("/tmp/close_shade");
-                animate_to(-915.0, -500.0);
+                animate_to(-qs_h, -500.0);
             }
             if std::path::Path::new("/tmp/open_full_qs").exists() {
                 let _ = std::fs::remove_file("/tmp/open_full_qs");

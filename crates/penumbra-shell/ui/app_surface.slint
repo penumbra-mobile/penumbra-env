@@ -11,6 +11,13 @@ export { Theme, AppItem, TaskItem, HomescreenItem, WallpaperItem, FileEntry, Fol
 
 export component AppSurface inherits Rectangle {
     property <bool> is-landscape: root.width > root.height;
+    property <length> dock-w: Math.min(root.width - 24px, 400px);
+    property <length> dock-x: (root.width - root.dock-w) / 2;
+    property <length> dock-y: root.height - 118px;
+    property <length> dock-drop-y: root.dock-y - 20px;
+    property <length> grid-side-pad: root.width < 390px ? 8px : 16px;
+    property <length> grid-col-w: (root.width - 2 * root.grid-side-pad) / 4;
+    property <length> grid-row-h: root.is-landscape ? 106px : Math.clamp((root.dock-y - 190px) / 5, 76px, 99px);
     in-out property <int> active-mode: 0; // 0: Home, 1: Recents Overview, 2: App Drawer, 3: Active App
     in-out property <string> active-app: "terminal";
     in property <string> time-text: "17:30";
@@ -226,11 +233,11 @@ export component AppSurface inherits Rectangle {
     // Android-style 250ms hold timer before pushing adjacent apps aside so fast drags over icons create folders cleanly
     reflow-dwell-timer := Timer {
         interval: 50ms;
-        running: root.is-dragging-app && !root.is-folder-open && root.drag-y < 760px;
+        running: root.is-dragging-app && !root.is-folder-open && root.drag-y < root.dock-drop-y;
         triggered => {
-            let cur-col = Math.clamp(Math.floor(((root.drag-x / 1px) - 16.0) / 95.0), 0, 3);
+            let cur-col = Math.clamp(Math.floor(((root.drag-x - root.grid-side-pad) / root.grid-col-w)), 0, 3);
             let min-r = root.current-page == 0 ? 1 : 0;
-            let cur-row = Math.clamp(Math.floor(((root.drag-y / 1px) - 52.0) / 99.0), min-r, 6);
+            let cur-row = Math.clamp(Math.floor(((root.drag-y - 52px) / root.grid-row-h)), min-r, 6);
             if (cur-col != root.reflow-dwell-col || cur-row != root.reflow-dwell-row || root.current-page != root.reflow-dwell-page) {
                 root.reflow-dwell-col = cur-col;
                 root.reflow-dwell-row = cur-row;
@@ -436,18 +443,18 @@ export component AppSurface inherits Rectangle {
         }
 
         // Drop Snap Target Preview Box on Homescreen Grid
-        if root.is-dragging-app && !root.is-folder-open && root.drag-y < 760px: Rectangle {
-            property <int> snap-col: Math.clamp(Math.floor(((root.drag-x / 1px) - 16.0) / 95.0), 0, 3);
-            property <int> raw-row: Math.floor(((root.drag-y / 1px) - 52.0) / 99.0);
+        if root.is-dragging-app && !root.is-folder-open && root.drag-y < root.dock-drop-y: Rectangle {
+            property <int> snap-col: Math.clamp(Math.floor((root.drag-x - root.grid-side-pad) / root.grid-col-w), 0, 3);
+            property <int> raw-row: Math.floor((root.drag-y - 52px) / root.grid-row-h);
             property <int> min-row: root.current-page == 0 ? 1 : 0;
             property <int> snap-row: Math.clamp(self.raw-row, self.min-row, 6);
             property <bool> is-over-clock: root.current-page == 0 && (root.drag-y / 1px) < 145.0;
 
             visible: !self.is-over-clock && !root.drag-merge-active;
-            x: 16px + (self.snap-col * 95px) + (95px - 64px) / 2;
-            y: 52px + (self.snap-row * 99px);
-            width: 64px;
-            height: 64px;
+            x: root.grid-side-pad + (self.snap-col * root.grid-col-w) + (root.grid-col-w - 70px) / 2;
+            y: 52px + (self.snap-row * root.grid-row-h);
+            width: 70px;
+            height: 70px;
             border-radius: 18px;
             background: Theme.primary.with-alpha(0.14);
             border-width: 2px;
@@ -456,11 +463,11 @@ export component AppSurface inherits Rectangle {
         }
 
         // Drop Snap Target Preview Box on Bottom Dock
-        if root.is-dragging-app && !root.is-folder-open && root.drag-y >= 760px: Rectangle {
-            x: (parent.width - 380px) / 2;
-            y: 780px;
-            width: 380px;
-            height: 76px;
+        if root.is-dragging-app && !root.is-folder-open && root.drag-y >= root.dock-drop-y: Rectangle {
+            x: root.dock-x;
+            y: root.dock-y;
+            width: root.dock-w;
+            height: 82px;
             border-radius: Theme.radius-card;
             background: Theme.primary.with-alpha(0.14);
             border-width: 2px;
@@ -480,18 +487,18 @@ export component AppSurface inherits Rectangle {
 
             x: root.is-landscape
                 ? ((item.page == 0 ? 240px : (parent.width - 624px) / 2) + (self.page-diff * parent.width) + (self.l-col * 104px) + (104px - 82px) / 2)
-                : (16px + (self.page-diff * parent.width) + (item.x * 95px) + (95px - 82px) / 2);
-            y: root.is-landscape ? (48px + (self.l-row * 106px)) : (52px + (item.y * 99px));
+                : (root.grid-side-pad + (self.page-diff * parent.width) + (item.x * root.grid-col-w) + (root.grid-col-w - 82px) / 2);
+            y: root.is-landscape ? (48px + (self.l-row * 106px)) : (52px + (item.y * root.grid-row-h));
             width: 82px;
             height: 104px;
             animate x { duration: root.is-dragging-app ? 120ms : 0ms; easing: cubic-bezier(0.2, 0.0, 0.0, 1.0); }
             animate y { duration: root.is-dragging-app ? 120ms : 0ms; easing: cubic-bezier(0.2, 0.0, 0.0, 1.0); }
 
             if self.is-drag-hovered: Rectangle {
-                x: (parent.width - 64px) / 2;
+                x: (parent.width - 70px) / 2;
                 y: 0px;
-                width: 64px;
-                height: 64px;
+                width: 70px;
+                height: 70px;
                 border-radius: 18px;
                 border-width: 3px;
                 border-color: item.is-folder ? Theme.secondary : Theme.primary;
@@ -583,7 +590,7 @@ export component AppSurface inherits Rectangle {
         // Material 3 Expressive Worm Page Indicator (Positioned directly above dock)
         if root.num-pages > 1: Rectangle {
             x: 0px;
-            y: root.is-landscape ? (parent.height - 148px) : 742px;
+            y: parent.height - 148px;
             width: parent.width;
             height: 44px;
 
@@ -656,10 +663,10 @@ export component AppSurface inherits Rectangle {
 
         // Persistent Mobile Bottom Dock (Fixed at bottom above nav bar)
         BottomDock {
-            x: (parent.width - 380px) / 2;
-            y: root.is-landscape ? (parent.height - 114px) : 780px;
-            width: 380px;
-            height: 76px;
+            x: root.dock-x;
+            y: root.dock-y;
+            width: root.dock-w;
+            height: 82px;
             dock-apps: root.dock-apps;
             is-editing: root.is-editing;
             reject-drop: root.reject-dock-drop;
@@ -697,7 +704,7 @@ export component AppSurface inherits Rectangle {
                 root.dwell-direction = 0;
                 root.dwell-ticks = 0;
                 root.reflow-dwell-ticks = 0;
-                if (sy / 1px >= 760.0) {
+                if (sy >= root.dock-drop-y) {
                     root.drag-preview-cleared();
                     root.app-reordered-in-dock(id, sx);
                 } else if (root.current-page == 0 && sy / 1px < 145.0) {

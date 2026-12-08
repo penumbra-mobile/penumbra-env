@@ -25,7 +25,7 @@ export component ShortcutTile inherits Rectangle {
     callback drag-ended(string, length, length);
 
     width: 82px;
-    height: root.show-label ? 104px : 64px;
+    height: root.show-label ? 104px : 70px;
     background: transparent;
 
     // Long press detector state (> 400ms)
@@ -59,8 +59,8 @@ export component ShortcutTile inherits Rectangle {
 
             // Material 3 Expressive Squircle / Shape Icon Container
             icon-box := Rectangle {
-                width: (root.is-down && !root.is-dragging) ? 58px : 64px;
-                height: (Theme.icon-shape == "pill" && !root.tile-is-folder) ? ((root.is-down && !root.is-dragging) ? 46px : 52px) : ((root.is-down && !root.is-dragging) ? 58px : 64px);
+                width: (root.is-down && !root.is-dragging) ? 64px : 70px;
+                height: (Theme.icon-shape == "pill" && !root.tile-is-folder) ? ((root.is-down && !root.is-dragging) ? 50px : 56px) : ((root.is-down && !root.is-dragging) ? 64px : 70px);
                 x: (parent.width - self.width) / 2;
                 border-radius: Theme.icon-shape-radius;
                 background: ((Theme.icon-is-path-shape || Theme.icon-shape == "none") && !root.tile-is-folder) ? transparent : (root.tile-is-folder ? Theme.surface-container-high.with-alpha(0.92) : (Theme.themed-icons ? Theme.primary-container : ((root.is-down && !root.is-dragging) ? Theme.surface-bright : Theme.surface-container.with-alpha(0.92))));
@@ -94,8 +94,8 @@ export component ShortcutTile inherits Rectangle {
 
                     if root.tile-has-icon: Image {
                         source: root.tile-icon;
-                        width: parent.width * 0.84;
-                        height: parent.height * 0.84;
+                        width: parent.width * 0.86;
+                        height: parent.height * 0.86;
                         image-fit: contain;
                         colorize: Theme.themed-icons ? Theme.on-primary-container : #00000000;
                         x: (parent.width - self.width) / 2;

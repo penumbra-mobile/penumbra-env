@@ -96,15 +96,15 @@ export component TopBarWindow inherits Window {
             y: 0px;
             width: parent.width;
             height: parent.height;
-            padding-left: 14px;
-            padding-right: 14px;
+            padding-left: root.width < 390px ? 10px : 14px;
+            padding-right: root.width < 390px ? 10px : 14px;
             spacing: 0px;
 
             // Left Cluster: Cellular WWAN, Wi-Fi, VPN, Docked
             HorizontalLayout {
                 horizontal-stretch: 0;
                 height: parent.height;
-                spacing: 6px;
+                spacing: root.width < 390px ? 4px : 6px;
                 alignment: start;
 
                 if root.wwan-present: HorizontalLayout {
@@ -368,13 +368,13 @@ export component TopBarWindow inherits Window {
         // Left zone: Clock + notification/alarm/DND icons
         // Right zone: Remaining status icons (Privacy, Cellular, Wi-Fi, VPN, Dock, Bluetooth, Battery)
         if root.notch-enabled: Rectangle {
-            x: root.notch-is-left ? ((root.notch-x + root.notch-width) * 1px + 8px) : 14px;
+            x: root.notch-is-left ? ((root.notch-x + root.notch-width) * 1px + 6px) : 10px;
             y: 0px;
             width: root.notch-is-center
-                ? Math.max(0px, (root.notch-x * 1px) - 20px)
+                ? Math.max(0px, (root.notch-x * 1px) - 14px)
                 : (root.notch-is-left
-                    ? Math.max(0px, (root.width - (root.notch-x + root.notch-width) * 1px - 22px) * 0.45)
-                    : Math.max(0px, (root.notch-x * 1px - 22px) * 0.45));
+                    ? Math.max(0px, (root.width - (root.notch-x + root.notch-width) * 1px - 16px) * 0.45)
+                    : Math.max(0px, (root.notch-x * 1px - 16px) * 0.45));
             height: parent.height;
             clip: true;
 
@@ -383,7 +383,7 @@ export component TopBarWindow inherits Window {
                 y: 0px;
                 width: parent.width;
                 height: parent.height;
-                spacing: 6px;
+                spacing: 4px;
                 alignment: start;
 
                 // Clock
@@ -452,16 +452,16 @@ export component TopBarWindow inherits Window {
 
         if root.notch-enabled: Rectangle {
             x: root.notch-is-center
-                ? ((root.notch-x + root.notch-width) * 1px + 6px)
+                ? ((root.notch-x + root.notch-width) * 1px + 4px)
                 : (root.notch-is-left
-                    ? ((root.notch-x + root.notch-width) * 1px + 8px + (root.width - (root.notch-x + root.notch-width) * 1px - 22px) * 0.45)
-                    : (14px + (root.notch-x * 1px - 22px) * 0.45));
+                    ? ((root.notch-x + root.notch-width) * 1px + 6px + (root.width - (root.notch-x + root.notch-width) * 1px - 16px) * 0.45)
+                    : (10px + (root.notch-x * 1px - 16px) * 0.45));
             y: 0px;
             width: root.notch-is-center
-                ? Math.max(0px, parent.width - ((root.notch-x + root.notch-width) * 1px + 20px))
+                ? Math.max(0px, parent.width - ((root.notch-x + root.notch-width) * 1px + 14px))
                 : (root.notch-is-right
-                    ? Math.max(0px, (root.notch-x * 1px - 22px) * 0.55)
-                    : Math.max(0px, (root.width - (root.notch-x + root.notch-width) * 1px - 22px) * 0.55));
+                    ? Math.max(0px, (root.notch-x * 1px - 16px) * 0.55)
+                    : Math.max(0px, (root.width - (root.notch-x + root.notch-width) * 1px - 16px) * 0.55));
             height: parent.height;
             clip: true;
 
@@ -470,7 +470,7 @@ export component TopBarWindow inherits Window {
                 y: 0px;
                 width: parent.width;
                 height: parent.height;
-                spacing: 5px;
+                spacing: 4px;
                 alignment: end;
 
                 if root.privacy-active: VerticalLayout {

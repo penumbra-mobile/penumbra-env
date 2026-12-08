@@ -38,8 +38,50 @@ pub use wayland_protocols_wlr::layer_shell::v1::client::zwlr_layer_surface_v1::{
     Anchor, KeyboardInteractivity,
 };
 
+fn read_mobile_display_scale() -> Option<f32> {
+    let path = if let Ok(cfg) = std::env::var("XDG_CONFIG_HOME") {
+        std::path::PathBuf::from(cfg).join("penumbra/displays.toml")
+    } else if let Ok(home) = std::env::var("HOME") {
+        std::path::PathBuf::from(home).join(".config/penumbra/displays.toml")
+    } else {
+        std::path::PathBuf::from("/etc/penumbra/displays.toml")
+    };
+    let text = std::fs::read_to_string(path).ok()?;
+    let mut mobile_scale = None;
+    let mut cur_id = String::new();
+    let mut cur_conn = String::new();
+    let mut cur_scale: Option<f32> = None;
+    let flush = |id: &str, conn: &str, scale: Option<f32>, out: &mut Option<f32>| {
+        if let Some(s) = scale {
+            if id == "DSI-1" || conn.starts_with("DSI") {
+                *out = Some(s.clamp(1.0, 4.0));
+            }
+        }
+    };
+    for line in text.lines() {
+        let t = line.trim();
+        if t == "[[outputs]]" {
+            flush(&cur_id, &cur_conn, cur_scale, &mut mobile_scale);
+            cur_id.clear();
+            cur_conn.clear();
+            cur_scale = None;
+        } else if let Some((k, v)) = t.split_once('=') {
+            let k = k.trim();
+            let v = v.trim().trim_matches('"');
+            match k {
+                "id" => cur_id = v.to_string(),
+                "connector" => cur_conn = v.to_string(),
+                "scale" => cur_scale = v.parse::<f32>().ok(),
+                _ => {}
+            }
+        }
+    }
+    flush(&cur_id, &cur_conn, cur_scale, &mut mobile_scale);
+    mobile_scale
+}
+
 /// Returns a configured logical mobile shell size and the output scale derived
-/// from the real panel dimensions when available.
+/// from the real panel dimensions and configured display scale when available.
 pub fn mobile_output_geometry() -> (u32, u32, f32) {
     let output_w = std::env::var("PENUMBRA_OUTPUT_WIDTH")
         .ok()
@@ -50,28 +92,35 @@ pub fn mobile_output_geometry() -> (u32, u32, f32) {
         .and_then(|value| value.parse::<u32>().ok())
         .unwrap_or(2340);
 
-    // The logical canvas is the 412x915 mobile design size. The compositor scales
-    // it uniformly onto the physical panel (letterboxed), so shells never lay out
-    // at panel pixels.
-    let logical_w = std::env::var("PENUMBRA_LOGICAL_WIDTH")
+    let env_lw = std::env::var("PENUMBRA_LOGICAL_WIDTH")
         .ok()
-        .and_then(|value| value.parse::<u32>().ok())
-        .unwrap_or(412);
-    let logical_h = std::env::var("PENUMBRA_LOGICAL_HEIGHT")
+        .and_then(|value| value.parse::<u32>().ok());
+    let env_lh = std::env::var("PENUMBRA_LOGICAL_HEIGHT")
         .ok()
-        .and_then(|value| value.parse::<u32>().ok())
-        .unwrap_or(915);
-
-    let scale = std::env::var("PENUMBRA_SCALE_FACTOR")
+        .and_then(|value| value.parse::<u32>().ok());
+    let env_scale = std::env::var("PENUMBRA_SCALE_FACTOR")
         .ok()
         .and_then(|value| value.parse::<f32>().ok())
-        .unwrap_or_else(|| {
-            let scale_w = output_w as f32 / logical_w.max(1) as f32;
-            let scale_h = output_h as f32 / logical_h.max(1) as f32;
-            scale_w.min(scale_h)
-        });
+        .filter(|v| v.is_finite() && *v > 0.0);
 
-    (logical_w, logical_h, scale)
+    if let Some(scale) = env_scale {
+        let lw = env_lw.unwrap_or_else(|| ((output_w as f32) / scale).round().max(1.0) as u32);
+        let lh = env_lh.unwrap_or_else(|| ((output_h as f32) / scale).round().max(1.0) as u32);
+        return (lw, lh, scale);
+    }
+
+    if env_lw.is_some() || env_lh.is_some() {
+        let lw = env_lw.unwrap_or(412);
+        let lh = env_lh.unwrap_or(915);
+        let scale_w = output_w as f32 / lw.max(1) as f32;
+        let scale_h = output_h as f32 / lh.max(1) as f32;
+        return (lw, lh, scale_w.min(scale_h));
+    }
+
+    let scale = read_mobile_display_scale().unwrap_or(2.62);
+    let lw = ((output_w as f32) / scale).round().max(1.0) as u32;
+    let lh = ((output_h as f32) / scale).round().max(1.0) as u32;
+    (lw, lh, scale)
 }
 
 #[cfg(test)]
@@ -79,13 +128,21 @@ mod tests {
     use super::mobile_output_geometry;
 
     #[test]
-    fn native_output_geometry_defaults_to_412x915_logical_canvas() {
+    fn native_output_geometry_respects_default_scale_and_env_overrides() {
+        std::env::set_var("XDG_CONFIG_HOME", "/nonexistent-penumbra-test-config");
         std::env::set_var("PENUMBRA_OUTPUT_WIDTH", "1080");
         std::env::set_var("PENUMBRA_OUTPUT_HEIGHT", "2340");
         std::env::remove_var("PENUMBRA_LOGICAL_WIDTH");
         std::env::remove_var("PENUMBRA_LOGICAL_HEIGHT");
         std::env::remove_var("PENUMBRA_SCALE_FACTOR");
 
+        let (w, h, scale) = mobile_output_geometry();
+        assert_eq!(w, 412);
+        assert_eq!(h, 893);
+        assert!((scale - 2.62).abs() < 0.01, "scale={scale}");
+
+        std::env::set_var("PENUMBRA_LOGICAL_WIDTH", "412");
+        std::env::set_var("PENUMBRA_LOGICAL_HEIGHT", "915");
         let (w, h, scale) = mobile_output_geometry();
         assert_eq!(w, 412);
         assert_eq!(h, 915);

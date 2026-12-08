@@ -302,11 +302,17 @@ export component PageDisplay inherits Rectangle {
                             background: Theme.outline-variant;
                         }
 
-                        // Scaling Presets (different presets for Mobile DSI-1 vs External Desktop)
+                        // Scaling Slider + Presets (fine 5% tuning for Mobile DSI-1 & External Desktop)
                         VerticalLayout {
-                            spacing: 8px;
+                            spacing: 10px;
                             property <bool> is-mobile-display: cur.id == "DSI-1" || cur.connector == "DSI-1";
-                            property <int> default-scale: is-mobile-display ? 200 : 100;
+                            property <int> default-scale: is-mobile-display ? 262 : 100;
+                            property <int> min-scale: is-mobile-display ? 150 : 100;
+                            property <int> max-scale: is-mobile-display ? 350 : 250;
+                            property <bool> is-dragging-scale: false;
+                            property <int> drag-scale-pct: cur.scale_pct;
+                            property <int> shown-scale: is-dragging-scale ? drag-scale-pct : Math.clamp(cur.scale_pct, min-scale, max-scale);
+                            property <float> scale-ratio: Math.clamp((shown-scale - min-scale) * 1.0 / (max-scale - min-scale), 0.0, 1.0);
 
                             HorizontalLayout {
                                 alignment: space-between;
@@ -346,12 +352,90 @@ export component PageDisplay inherits Rectangle {
                                 }
                             }
 
+                            // Draggable M3E Fine-Tuning Scale Slider (5% increments, applies on release)
+                            Rectangle {
+                                height: 52px;
+                                border-radius: 26px;
+                                background: Theme.surface-high;
+                                border-width: 1px;
+                                border-color: is-dragging-scale ? Theme.primary : Theme.outline-variant;
+                                clip: true;
+
+                                // Fill track
+                                Rectangle {
+                                    x: 0px;
+                                    y: 0px;
+                                    width: Math.clamp(parent.width * (0.08 + 0.92 * scale-ratio), 44px, parent.width);
+                                    height: parent.height;
+                                    border-radius: 26px;
+                                    background: Theme.primary.with-alpha(0.32);
+
+                                    animate width { duration: is-dragging-scale ? 0ms : 120ms; easing: ease-out; }
+
+                                    Rectangle {
+                                        x: parent.width - 12px;
+                                        y: (parent.height - self.height) / 2;
+                                        width: 4px;
+                                        height: 20px;
+                                        border-radius: 2px;
+                                        background: Theme.primary;
+                                    }
+                                }
+
+                                HorizontalLayout {
+                                    padding-left: 18px;
+                                    padding-right: 18px;
+                                    alignment: space-between;
+
+                                    Text {
+                                        text: shown-scale + "%";
+                                        font-size: 15px;
+                                        font-weight: 700;
+                                        color: Theme.on-surface;
+                                        vertical-alignment: center;
+                                    }
+
+                                    Text {
+                                        text: Math.round(cur.width * 100.0 / Math.max(100, shown-scale)) + " × " + Math.round(cur.height * 100.0 / Math.max(100, shown-scale));
+                                        font-size: 12px;
+                                        font-weight: 600;
+                                        color: Theme.on-surface-variant;
+                                        vertical-alignment: center;
+                                    }
+                                }
+
+                                scale-slider-touch := TouchArea {
+                                    pointer-event(event) => {
+                                        if (event.kind == PointerEventKind.down) {
+                                            is-dragging-scale = true;
+                                            let r = Math.clamp(scale-slider-touch.mouse-x / parent.width, 0.0, 1.0);
+                                            let steps = (max-scale - min-scale) / 5;
+                                            drag-scale-pct = min-scale + Math.round(r * steps) * 5;
+                                        } else if (event.kind == PointerEventKind.up) {
+                                            if (is-dragging-scale) {
+                                                is-dragging-scale = false;
+                                                root.display-scale-selected(root.selected-display-index, drag-scale-pct);
+                                            }
+                                        } else if (event.kind == PointerEventKind.cancel) {
+                                            is-dragging-scale = false;
+                                        }
+                                    }
+                                    moved => {
+                                        if (scale-slider-touch.pressed) {
+                                            let r = Math.clamp(scale-slider-touch.mouse-x / parent.width, 0.0, 1.0);
+                                            let steps = (max-scale - min-scale) / 5;
+                                            drag-scale-pct = min-scale + Math.round(r * steps) * 5;
+                                        }
+                                    }
+                                }
+                            }
+
                             if is-mobile-display: HorizontalLayout {
                                 spacing: 8px;
 
-                                for scale in [150, 200, 250, 300]: Rectangle {
+                                for scale in [200, 250, 262, 300]: Rectangle {
                                     property <bool> is-active: cur.scale_pct == scale;
-                                    height: 44px;
+                                    height: 40px;
                                     horizontal-stretch: 1;
                                     border-radius: 12px;
                                     background: is-active ? Theme.primary : (mscale-touch.pressed ? Theme.surface-highest : Theme.surface-high);
@@ -382,7 +466,7 @@ export component PageDisplay inherits Rectangle {
 
                                 for scale in [100, 125, 150, 175, 200]: Rectangle {
                                     property <bool> is-active: cur.scale_pct == scale;
-                                    height: 44px;
+                                    height: 40px;
                                     horizontal-stretch: 1;
                                     border-radius: 12px;
                                     background: is-active ? Theme.primary : (scale-touch.pressed ? Theme.surface-highest : Theme.surface-high);

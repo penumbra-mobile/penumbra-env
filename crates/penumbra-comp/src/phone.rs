@@ -55,10 +55,10 @@ pub fn runtime_path(name: &str) -> PathBuf {
     PathBuf::from(dir).join(name)
 }
 
-/// Reads `(mobile_buffer_scale, external_scales)` from `~/.config/penumbra/displays.toml`
+/// Reads `(mobile_scale, external_scales)` from `~/.config/penumbra/displays.toml`
 /// without requiring `penumbra-services` as a dependency of `penumbra-comp`.
-/// Defaults to `(2, [])` (2x HiDPI mobile shell, 1x external desktop).
-pub fn read_displays_scale_config() -> (i32, Vec<(String, f64)>) {
+/// Defaults to `(2.62, [])` (412px logical width on 1080p mobile shell, 1x external desktop).
+pub fn read_displays_scale_config() -> (f64, Vec<(String, f64)>) {
     let path = if let Ok(cfg) = std::env::var("XDG_CONFIG_HOME") {
         PathBuf::from(cfg).join("penumbra/displays.toml")
     } else if let Ok(home) = std::env::var("HOME") {
@@ -67,19 +67,19 @@ pub fn read_displays_scale_config() -> (i32, Vec<(String, f64)>) {
         PathBuf::from("/etc/penumbra/displays.toml")
     };
     let Ok(text) = std::fs::read_to_string(path) else {
-        return (2, Vec::new());
+        return (2.62, Vec::new());
     };
-    let mut mobile_scale = 2i32;
+    let mut mobile_scale = 2.62f64;
     let mut externals = Vec::new();
     let mut cur_id = String::new();
     let mut cur_conn = String::new();
     let mut cur_scale: Option<f64> = None;
-    let flush = |id: &str, conn: &str, scale: Option<f64>, mobile: &mut i32, exts: &mut Vec<(String, f64)>| {
+    let flush = |id: &str, conn: &str, scale: Option<f64>, mobile: &mut f64, exts: &mut Vec<(String, f64)>| {
         if let Some(s) = scale {
             if id == "DSI-1" || conn.starts_with("DSI") {
-                *mobile = (s.round() as i32).clamp(1, 3);
+                *mobile = s.clamp(1.0, 4.0);
             } else if !conn.is_empty() {
-                exts.push((conn.to_string(), s.clamp(1.0, 3.0)));
+                exts.push((conn.to_string(), s.clamp(1.0, 4.0)));
             }
         }
     };
@@ -103,6 +103,14 @@ pub fn read_displays_scale_config() -> (i32, Vec<(String, f64)>) {
     }
     flush(&cur_id, &cur_conn, cur_scale, &mut mobile_scale, &mut externals);
     (mobile_scale, externals)
+}
+
+/// Computes the portrait logical canvas dimensions for a physical panel and scale factor.
+pub fn scaled_logical_size(physical: (i32, i32), scale: f64) -> (i32, i32) {
+    let s = scale.clamp(1.0, 4.0);
+    let w = ((physical.0.max(1) as f64) / s).round().max(1.0) as i32;
+    let h = ((physical.1.max(1) as f64) / s).round().max(1.0) as i32;
+    (w, h)
 }
 
 /// Navigation state of the phone output.

@@ -43,7 +43,7 @@ impl Default for DisplayOutputInfo {
             width: 1080,
             height: 2340,
             refresh_rate_hz: 60,
-            scale: 2.0,
+            scale: 2.62,
             orientation_deg: 0,
             available_modes: vec![DisplayModeInfo {
                 width: 1080,

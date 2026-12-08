@@ -16,8 +16,7 @@ export component BottomDock inherits Rectangle {
     callback drag-moved(length, length);
     callback drag-ended(string, length, length);
 
-    width: 380px;
-    height: 76px;
+    height: 82px;
     border-radius: Theme.radius-pill;
     background: root.reject-drop ? Theme.error-container : (Theme.show-dock-background ? Theme.surface-container-high : transparent);
     border-width: (root.reject-drop || Theme.show-dock-background) ? 1px : 0px;
@@ -84,18 +83,19 @@ export component BottomDock inherits Rectangle {
         z: 1;
         x: root.shake-offset;
         alignment: space-around;
-        padding-left: 12px;
-        padding-right: 12px;
+        padding-left: root.width < 360px ? 8px : 12px;
+        padding-right: root.width < 360px ? 8px : 12px;
         padding-top: 6px;
         padding-bottom: 6px;
-        spacing: 8px;
+        spacing: root.width < 360px ? 4px : 8px;
 
         for app[idx] in root.dock-apps: ShortcutTile {
+            width: root.width < 360px ? 68px : 78px;
             app: app;
             is-editing: root.is-editing;
             show-label: false;
-            base-x: 16px + self.x;
-            base-y: 780px + self.y;
+            base-x: 12px + self.x;
+            base-y: 0px + self.y;
             opacity: (root.is-dragging-app && root.dragging-app-id == app.id) ? 0.0 : 1.0;
             clicked => {
                 root.app-clicked(app.id);

@@ -171,6 +171,8 @@ pub struct PenumbraServerState {
     pub minimized_desktop_windows: std::collections::HashSet<smithay::reexports::wayland_server::backend::ObjectId>,
     /// Saved pre-maximize/fullscreen window geometry for restore.
     pub pre_maximize_geometry: std::collections::HashMap<smithay::reexports::wayland_server::backend::ObjectId, (smithay::utils::Point<i32, smithay::utils::Logical>, smithay::utils::Size<i32, smithay::utils::Logical>)>,
+    /// Physical panel dimensions for Output A (e.g. 1080x2340).
+    pub phone_physical_size: (i32, i32),
     /// Logical canvas for Output A; layer surfaces are sized to this, not the raw mode.
     pub phone_logical_size: (i32, i32),
     pub rotation_anim_start: Option<std::time::Instant>,
@@ -267,6 +269,14 @@ impl PhoneTask {
     }
 }
 
+pub(crate) fn output_scale_from_f64(scale: f64) -> smithay::output::Scale {
+    if (scale - scale.round()).abs() < 0.01 {
+        smithay::output::Scale::Integer(scale.round().max(1.0) as i32)
+    } else {
+        smithay::output::Scale::Fractional(scale.max(1.0))
+    }
+}
+
 impl PenumbraServerState {
     fn root_surface(&self) -> Option<WlSurface> {
         self.root_shell
@@ -307,7 +317,7 @@ impl PenumbraServerState {
             self.next_task_id += 1;
             if let Some(toplevel) = window.toplevel() {
                 toplevel.with_pending_state(|state| {
-                    state.size = Some((PHONE_W, APP_H).into());
+                    state.size = Some((self.phone_logical_size.0, self.active_phone_app_height()).into());
                 });
                 toplevel.send_configure();
             }
@@ -1292,23 +1302,22 @@ impl PenumbraServerState {
                 Some("270") => smithay::utils::Transform::_270,
                 _ => smithay::utils::Transform::Normal,
             };
+            let (base_w, base_h) = phone::scaled_logical_size(self.phone_physical_size, mobile_scale);
             let (logical_w, logical_h) = match rot_transform {
-                smithay::utils::Transform::_90 | smithay::utils::Transform::_270 => (PHONE_H, PHONE_W),
-                _ => (PHONE_W, PHONE_H),
+                smithay::utils::Transform::_90 | smithay::utils::Transform::_270 => (base_h, base_w),
+                _ => (base_w, base_h),
             };
             self.phone_logical_size = (logical_w, logical_h);
             self.rotation_anim_start = Some(std::time::Instant::now());
-            // Keep Output mode in physical portrait dimensions; Smithay's output transform
-            // swaps it to (915, 412) automatically for layer_map_for_output().arrange().
             let new_mode_a = smithay::output::Mode {
-                size: (PHONE_W * mobile_scale, PHONE_H * mobile_scale).into(),
+                size: self.phone_physical_size.into(),
                 refresh,
             };
             self.output_a.set_preferred(new_mode_a);
             self.output_a.change_current_state(
                 Some(new_mode_a),
                 Some(rot_transform),
-                Some(smithay::output::Scale::Integer(mobile_scale)),
+                Some(output_scale_from_f64(mobile_scale)),
                 None,
             );
             layer_map_for_output(&self.output_a).arrange();
@@ -1482,7 +1491,7 @@ impl PenumbraServerState {
                 let app_h = self.active_phone_app_height();
                 let target = Rectangle::new(
                     (-parent_offset.x, -parent_offset.y).into(),
-                    (PHONE_W, app_h).into(),
+                    (self.phone_logical_size.0, app_h).into(),
                 );
                 return positioner.get_unconstrained_geometry(target);
             }
@@ -3188,6 +3197,7 @@ impl PenumbraCompositor {
             desktop_window_workspaces: std::collections::HashMap::new(),
             minimized_desktop_windows: std::collections::HashSet::new(),
             pre_maximize_geometry: std::collections::HashMap::new(),
+            phone_physical_size: (mode_a.size.w, mode_a.size.h),
             phone_logical_size: (mode_a.size.w, mode_a.size.h),
             rotation_anim_start: None,
             back_indicator: None,

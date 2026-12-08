@@ -820,7 +820,7 @@ fn render_frame(state: &mut NativeState, buffer: &mut Dmabuf) -> Result<(), Box<
     let scrim: Vec<smithay::backend::renderer::element::solid::SolidColorRenderElement> = if server.shell_state.mode == PhoneMode::Overview {
         let scrim_alpha = 0.22f32;
         let scrim_buf = smithay::backend::renderer::element::solid::SolidColorBuffer::new(
-            (PHONE_W, PHONE_H),
+            (logical_w, logical_h),
             Color32F::new(0.0431, 0.0392, 0.0549, scrim_alpha),
         );
         smithay::backend::renderer::element::AsRenderElements::<GlesRenderer>::render_elements(
@@ -971,19 +971,24 @@ fn render_frame(state: &mut NativeState, buffer: &mut Dmabuf) -> Result<(), Box<
     frame.clear(Color32F::new(0.02, 0.02, 0.03, 1.0), &[damage])?;
 
     if let Some(scene_id) = scene_tex_id {
+        let (base_w, base_h) = if transformed_size == size {
+            (logical_w, logical_h)
+        } else {
+            (logical_h, logical_w)
+        };
         let panel_scale = phone::native_output_scale(
             (width as u32, height as u32),
-            (PHONE_W as u32, PHONE_H as u32),
+            (base_w as u32, base_h as u32),
         );
         let panel_off = phone::letterbox_offset(
             (width as u32, height as u32),
-            (PHONE_W as u32, PHONE_H as u32),
+            (base_w as u32, base_h as u32),
             panel_scale,
         );
         let sx = (panel_off.0 as f64 * panel_scale).round() as i32;
         let sy = (panel_off.1 as f64 * panel_scale).round() as i32;
-        let sw = (PHONE_W as f64 * panel_scale).round() as i32;
-        let sh = (PHONE_H as f64 * panel_scale).round() as i32;
+        let sw = (base_w as f64 * panel_scale).round() as i32;
+        let sh = (base_h as f64 * panel_scale).round() as i32;
         // 2. Downsample & Dual-Kawase Pass + 3. Progressive Cross-Fade Pass
         frame.with_context(|gl| unsafe {
             gl.Enable(smithay::backend::renderer::gles::ffi::SCISSOR_TEST);
@@ -1532,11 +1537,13 @@ pub fn run(_compositor: &mut PenumbraCompositor) -> Result<(), Box<dyn Error>> {
             model: "Phone DSI Mobile".to_string(),
         },
     );
-    // Output A advertises the logical phone canvas at HiDPI buffer scale so layer-shell
-    // arrangement keeps the 412x915 layout while Slint and apps render crisp 2x/3x buffers.
+    // Output A advertises the physical panel mode at the configured HiDPI scale so
+    // layer-shell arrangement and apps adapt their logical canvas to the user's scale.
     let (mobile_scale, _) = phone::read_displays_scale_config();
+    let physical_size = (mode.size().0 as i32, mode.size().1 as i32);
+    let (logical_w, logical_h) = phone::scaled_logical_size(physical_size, mobile_scale);
     let mode_a = Mode {
-        size: (PHONE_W * mobile_scale, PHONE_H * mobile_scale).into(),
+        size: physical_size.into(),
         refresh: mode.vrefresh() as i32 * 1000,
     };
     output_a.create_global::<PenumbraServerState>(&dh);
@@ -1544,7 +1551,7 @@ pub fn run(_compositor: &mut PenumbraCompositor) -> Result<(), Box<dyn Error>> {
     output_a.change_current_state(
         Some(mode_a),
         Some(smithay::utils::Transform::Normal),
-        Some(Scale::Integer(mobile_scale)),
+        Some(crate::server::output_scale_from_f64(mobile_scale)),
         Some((0, 0).into()),
     );
     let mut space = smithay::desktop::space::Space::default();
@@ -1605,7 +1612,8 @@ pub fn run(_compositor: &mut PenumbraCompositor) -> Result<(), Box<dyn Error>> {
         desktop_window_workspaces: std::collections::HashMap::new(),
         minimized_desktop_windows: std::collections::HashSet::new(),
         pre_maximize_geometry: std::collections::HashMap::new(),
-        phone_logical_size: (phone::PHONE_W, phone::PHONE_H),
+        phone_physical_size: physical_size,
+        phone_logical_size: (logical_w, logical_h),
         rotation_anim_start: None,
         screen_blanked: false,
         saved_brightness: 2500,
@@ -1698,10 +1706,10 @@ pub fn run(_compositor: &mut PenumbraCompositor) -> Result<(), Box<dyn Error>> {
         native_input::handle(&mut state.server, &mut state.input, event);
     })?;
 
-    // Shell surfaces are laid out on the fixed logical canvas; the panel is a uniform scale of it.
+    // Shell surfaces are laid out on the scaled logical canvas; the panel is a uniform scale of it.
     let canvas = Canvas::new(
         (mode.size().0 as u32, mode.size().1 as u32),
-        (PHONE_W as u32, PHONE_H as u32),
+        (logical_w as u32, logical_h as u32),
     );
     let panel = (mode.size().0 as i32, mode.size().1 as i32);
     let now = Instant::now();
