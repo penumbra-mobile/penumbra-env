@@ -252,6 +252,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Initialize Monet dynamic theme & icon preferences on both surfaces
     let initial_palette = penumbra_shell::theme::load_current_theme();
     let initial_disp_cfg = penumbra_services::display::DisplayConfig::load();
+    ui.set_rotation_deg(initial_disp_cfg.rotation_deg);
     {
         let theme = Theme::get(&ui);
         theme.set_themed_icons(initial_disp_cfg.themed_icons);
@@ -517,11 +518,25 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let reflow_engaged_cell = Rc::clone(&reflow_engaged_cell);
         let restore = Rc::clone(&restore_homescreen_positions);
         Rc::new(move |dragged_id: &str, page: i32, sx: f32, sy: f32, allow_reflow: bool| {
-            if sy >= 760.0 || (page == 0 && sy < 145.0) {
+            let (cur_lw, cur_lh, is_landscape) = ui_weak
+                .upgrade()
+                .map(|ui| {
+                    let s = ui.window().scale_factor().max(1.0);
+                    let sz = ui.window().size();
+                    let w = (sz.width as f32 / s).max(1.0);
+                    let h = (sz.height as f32 / s).max(1.0);
+                    (w, h, w > h)
+                })
+                .unwrap_or((lw as f32, lh as f32, false));
+            let in_dock = if is_landscape { sx >= cur_lw - 104.0 } else { sy >= cur_lh - 138.0 };
+            let over_clock = !is_landscape && page == 0 && sy < 145.0;
+            if in_dock || over_clock {
                 restore();
                 return;
             }
-            let (col, row, is_merge_zone) = ShellLayoutConfig::cell_from_coords(page, sx, sy);
+            let (col, row, is_merge_zone) = ShellLayoutConfig::cell_from_coords_for_viewport(
+                page, sx, sy, cur_lw, cur_lh, is_landscape,
+            );
             let cfg = layout_config.borrow();
             let occupied_by_other = cfg
                 .homescreen_apps
@@ -717,14 +732,34 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     {
         let layout_config = Rc::clone(&layout_config);
         let update_ui = update_layout_models.clone();
-        ui.on_app_reordered_in_dock(move |app_id_slint, sx| {
+        let ui_weak_dock = ui_weak.clone();
+        ui.on_app_reordered_in_dock(move |app_id_slint, pos| {
             let app_id = app_id_slint.as_str().to_string();
+            let (cur_lw, cur_lh, is_landscape) = ui_weak_dock
+                .upgrade()
+                .map(|ui| {
+                    let s = ui.window().scale_factor().max(1.0);
+                    let sz = ui.window().size();
+                    let w = (sz.width as f32 / s).max(1.0);
+                    let h = (sz.height as f32 / s).max(1.0);
+                    (w, h, w > h)
+                })
+                .unwrap_or((lw as f32, lh as f32, false));
             let mut cfg = layout_config.borrow_mut();
             let n = cfg.dock_apps.len();
             if n > 1 {
                 if let Some(old_idx) = cfg.dock_apps.iter().position(|id| id == &app_id) {
-                    let slot_w = 356.0 / (n as f32);
-                    let target_idx = (((sx - 28.0) / slot_w).floor() as isize)
+                    let (start, span) = if is_landscape {
+                        let dock_h = (cur_lh - 80.0).min(328.0);
+                        let dock_y = 44.0 + (cur_lh - 76.0 - dock_h) * 0.5 + 16.0;
+                        (dock_y, (dock_h - 32.0).max(1.0))
+                    } else {
+                        let dock_w = (cur_lw - 24.0).min(400.0);
+                        let dock_x = (cur_lw - dock_w) * 0.5 + 12.0;
+                        (dock_x, (dock_w - 24.0).max(1.0))
+                    };
+                    let slot_span = span / (n as f32);
+                    let target_idx = (((pos - start) / slot_span).floor() as isize)
                         .clamp(0, (n as isize) - 1) as usize;
                     if old_idx != target_idx {
                         let item = cfg.dock_apps.remove(old_idx);
@@ -753,8 +788,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             let app_id = app_id_slint.as_str().to_string();
             let mut cfg = layout_config.borrow_mut();
-
-            let (col, row, is_merge_zone) = ShellLayoutConfig::cell_from_coords(page, sx, sy);
+            let (cur_lw, cur_lh, is_landscape) = ui_weak
+                .upgrade()
+                .map(|ui| {
+                    let s = ui.window().scale_factor().max(1.0);
+                    let sz = ui.window().size();
+                    let w = (sz.width as f32 / s).max(1.0);
+                    let h = (sz.height as f32 / s).max(1.0);
+                    (w, h, w > h)
+                })
+                .unwrap_or((lw as f32, lh as f32, false));
+            let (col, row, is_merge_zone) = ShellLayoutConfig::cell_from_coords_for_viewport(
+                page, sx, sy, cur_lw, cur_lh, is_landscape,
+            );
             // If dragged from the dock onto the homescreen, move it out of the dock.
             cfg.dock_apps.retain(|d| d != &app_id);
 
@@ -1659,12 +1705,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 ui.set_is_dragging_app(false);
                 ui.set_active_mode(0);
                 ui.set_drawer_progress(0.0);
-                let drop_y = sy;
-                if drop_y >= 760.0 {
+                let s = ui.window().scale_factor().max(1.0);
+                let sz = ui.window().size();
+                let cur_lw = (sz.width as f32 / s).max(1.0);
+                let cur_lh = (sz.height as f32 / s).max(1.0);
+                let is_landscape = cur_lw > cur_lh;
+                let in_dock = if is_landscape { sx >= cur_lw - 104.0 } else { sy >= cur_lh - 138.0 };
+                if in_dock {
                     ui.invoke_app_pinned_to_dock(id);
                 } else {
                     let page = ui.get_current_page();
-                    let clamped_sy = if page == 0 && drop_y < 145.0 { 151.0 } else { sy };
+                    let clamped_sy = if !is_landscape && page == 0 && sy < 145.0 { 151.0 } else { sy };
                     ui.invoke_app_dropped_on_homescreen(id, page, sx, clamped_sy);
                 }
             }
@@ -1771,6 +1822,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     *last_disp_mtime.borrow_mut() = Some(mtime);
                     let cfg = penumbra_services::display::DisplayConfig::load();
                     if let Some(ui) = ui_weak.upgrade() {
+                        ui.set_rotation_deg(cfg.rotation_deg);
                         let theme = Theme::get(&ui);
                         theme.set_themed_icons(cfg.themed_icons);
                         theme.set_icon_shape(cfg.icon_shape.clone().into());

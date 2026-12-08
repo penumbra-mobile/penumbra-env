@@ -8,6 +8,9 @@ export component BottomDock inherits Rectangle {
     in property <bool> reject-drop: false; // Triggered when trying to drop into full dock
     in property <bool> is-dragging-app: false;
     in property <string> dragging-app-id: "";
+    in property <bool> is-vertical: false;
+    in property <length> dock-origin-x: 0px;
+    in property <length> dock-origin-y: 0px;
 
     callback app-clicked(string);
     callback app-removed(string);
@@ -17,7 +20,7 @@ export component BottomDock inherits Rectangle {
     callback drag-ended(string, length, length);
 
     height: 82px;
-    border-radius: Theme.radius-pill;
+    border-radius: root.is-vertical ? 38px : Theme.radius-pill;
     background: root.reject-drop ? Theme.error-container : (Theme.show-dock-background ? Theme.surface-container-high : transparent);
     border-width: (root.reject-drop || Theme.show-dock-background) ? 1px : 0px;
     border-color: root.reject-drop ? Theme.error : Theme.specular-rim;
@@ -79,7 +82,7 @@ export component BottomDock inherits Rectangle {
         }
     }
 
-    HorizontalLayout {
+    if !root.is-vertical: HorizontalLayout {
         z: 1;
         x: root.shake-offset;
         alignment: space-around;
@@ -94,8 +97,51 @@ export component BottomDock inherits Rectangle {
             app: app;
             is-editing: root.is-editing;
             show-label: false;
-            base-x: 12px + self.x;
-            base-y: 0px + self.y;
+            base-x: root.dock-origin-x + self.x;
+            base-y: root.dock-origin-y + self.y;
+            opacity: (root.is-dragging-app && root.dragging-app-id == app.id) ? 0.0 : 1.0;
+            clicked => {
+                root.app-clicked(app.id);
+            }
+            remove-clicked => {
+                root.app-removed(app.id);
+            }
+            long-pressed => {
+                root.request-edit-mode();
+            }
+            drag-started(id, sx, sy) => {
+                root.drag-started(id, app, sx, sy);
+            }
+            drag-moved(sx, sy) => {
+                root.drag-moved(sx, sy);
+            }
+            drag-ended(id, sx, sy) => {
+                root.drag-ended(id, sx, sy);
+            }
+        }
+    }
+
+    if root.is-vertical: VerticalLayout {
+        z: 1;
+        x: root.shake-offset;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        alignment: space-around;
+        padding-left: 6px;
+        padding-right: 6px;
+        padding-top: 16px;
+        padding-bottom: 16px;
+        spacing: 2px;
+
+        for app[idx] in root.dock-apps: ShortcutTile {
+            width: parent.width - 12px;
+            compact: true;
+            app: app;
+            is-editing: root.is-editing;
+            show-label: false;
+            base-x: root.dock-origin-x + self.x;
+            base-y: root.dock-origin-y + self.y;
             opacity: (root.is-dragging-app && root.dragging-app-id == app.id) ? 0.0 : 1.0;
             clicked => {
                 root.app-clicked(app.id);

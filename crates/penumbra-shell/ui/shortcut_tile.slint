@@ -7,6 +7,7 @@ export component ShortcutTile inherits Rectangle {
     in property <HomescreenItem> item;
     in property <bool> is-editing: false;
     in property <bool> show-label: true;
+    in property <bool> compact: false;
     in property <length> base-x: 0px;
     in property <length> base-y: 0px;
 
@@ -24,8 +25,8 @@ export component ShortcutTile inherits Rectangle {
     callback drag-moved(length, length);
     callback drag-ended(string, length, length);
 
-    width: 82px;
-    height: root.show-label ? 104px : 70px;
+    width: root.compact ? 74px : 82px;
+    height: root.show-label ? (root.compact ? 74px : 104px) : (root.compact ? 58px : 70px);
     background: transparent;
 
     // Long press detector state (> 400ms)
@@ -55,12 +56,16 @@ export component ShortcutTile inherits Rectangle {
 
         VerticalLayout {
             alignment: center;
-            spacing: 6px;
+            spacing: root.compact ? 3px : 6px;
 
             // Material 3 Expressive Squircle / Shape Icon Container
             icon-box := Rectangle {
-                width: (root.is-down && !root.is-dragging) ? 64px : 70px;
-                height: (Theme.icon-shape == "pill" && !root.tile-is-folder) ? ((root.is-down && !root.is-dragging) ? 50px : 56px) : ((root.is-down && !root.is-dragging) ? 64px : 70px);
+                property <length> rest-sz: root.compact ? 52px : 70px;
+                property <length> press-sz: root.compact ? 48px : 64px;
+                property <length> pill-rest-h: root.compact ? 42px : 56px;
+                property <length> pill-press-h: root.compact ? 38px : 50px;
+                width: (root.is-down && !root.is-dragging) ? self.press-sz : self.rest-sz;
+                height: (Theme.icon-shape == "pill" && !root.tile-is-folder) ? ((root.is-down && !root.is-dragging) ? self.pill-press-h : self.pill-rest-h) : ((root.is-down && !root.is-dragging) ? self.press-sz : self.rest-sz);
                 x: (parent.width - self.width) / 2;
                 border-radius: Theme.icon-shape-radius;
                 background: ((Theme.icon-is-path-shape || Theme.icon-shape == "none") && !root.tile-is-folder) ? transparent : (root.tile-is-folder ? Theme.surface-container-high.with-alpha(0.92) : (Theme.themed-icons ? Theme.primary-container : ((root.is-down && !root.is-dragging) ? Theme.surface-bright : Theme.surface-container.with-alpha(0.92))));

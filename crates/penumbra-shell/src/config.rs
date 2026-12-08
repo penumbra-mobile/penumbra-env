@@ -123,13 +123,41 @@ impl ShellLayoutConfig {
     /// dragging into the gap between apps (`|dx| >= 30px` or `|dy| >= 32px`) triggers grid reflow.
     #[allow(dead_code)]
     pub fn cell_from_coords(page: i32, sx: f32, sy: f32) -> (i32, i32, bool) {
+        Self::cell_from_coords_for_viewport(page, sx, sy, 412.0, 915.0, false)
+    }
+
+    pub fn cell_from_coords_for_viewport(
+        page: i32,
+        sx: f32,
+        sy: f32,
+        lw: f32,
+        lh: f32,
+        is_landscape: bool,
+    ) -> (i32, i32, bool) {
         let min_row = if page == 0 { 1 } else { 0 };
-        let col = (((sx - 16.0) / 95.0).floor() as i32).clamp(0, 3);
-        let row = (((sy - 52.0) / 99.0).floor() as i32).clamp(min_row, 6);
-        let cx = 63.5 + (col as f32) * 95.0;
-        let cy = 86.0 + (row as f32) * 99.0;
-        let is_merge_zone = (sx - cx).abs() < 30.0 && (sy - cy).abs() < 32.0;
-        (col, row, is_merge_zone)
+        if is_landscape {
+            let col_w = ((lw - 112.0) / 6.0).max(1.0);
+            let row_h = ((lh - 92.0) / 4.0).clamp(68.0, 84.0);
+            let land_col = (((sx - 16.0) / col_w).floor() as i32).clamp(0, 5);
+            let land_row = (((sy - 44.0) / row_h).floor() as i32).clamp(0, 3);
+            let col = (3 - land_row).clamp(0, 3);
+            let row = land_col.clamp(min_row, 5);
+            let cx = 16.0 + (land_col as f32) * col_w + col_w * 0.5;
+            let cy = 44.0 + (land_row as f32) * row_h + 30.0;
+            let is_merge_zone = (sx - cx).abs() < 30.0 && (sy - cy).abs() < 32.0;
+            (col, row, is_merge_zone)
+        } else {
+            let side_pad = if lw < 390.0 { 8.0 } else { 16.0 };
+            let col_w = ((lw - 2.0 * side_pad) / 4.0).max(1.0);
+            let dock_y = lh - 118.0;
+            let row_h = ((dock_y - 190.0) / 5.0).clamp(76.0, 99.0);
+            let col = (((sx - side_pad) / col_w).floor() as i32).clamp(0, 3);
+            let row = (((sy - 52.0) / row_h).floor() as i32).clamp(min_row, 5);
+            let cx = side_pad + (col as f32) * col_w + col_w * 0.5;
+            let cy = 52.0 + (row as f32) * row_h + 35.0;
+            let is_merge_zone = (sx - cx).abs() < 30.0 && (sy - cy).abs() < 32.0;
+            (col, row, is_merge_zone)
+        }
     }
 
     /// Computes displaced `(x, y)` coordinates for items on `page` (excluding `dragged_id`)

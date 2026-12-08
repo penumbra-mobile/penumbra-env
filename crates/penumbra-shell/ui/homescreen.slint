@@ -43,6 +43,7 @@ export component HomescreenWindow inherits Window {
 
     // Active mode
     in-out property <int> active-mode: 0;     // 0: Home, 1: Recents Overview, 2: App Drawer, 3: Active App
+    in-out property <int> rotation-deg: 0;
     in-out property <string> active-app: "terminal";
 
     // Telemetry Clock
@@ -116,6 +117,7 @@ export component HomescreenWindow inherits Window {
         drawer-close-requested => { root.drawer-close-requested(); }
         drawer-dismiss-keyboard => { root.drawer-dismiss-keyboard(); }
         active-mode <=> root.active-mode;
+        rotation-deg: root.rotation-deg;
         active-app <=> root.active-app;
         time-text: root.time-str;
         date-text: root.date-str;
