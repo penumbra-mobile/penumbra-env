@@ -31,9 +31,9 @@ impl Orientation {
     pub fn to_degrees(self) -> Option<i32> {
         match self {
             Self::Normal => Some(0),
-            Self::LeftUp => Some(90),
+            Self::LeftUp => Some(270),
             Self::BottomUp => Some(180),
-            Self::RightUp => Some(270),
+            Self::RightUp => Some(90),
             Self::Undefined => None,
         }
     }
@@ -221,9 +221,9 @@ mod tests {
     #[test]
     fn orientation_parses_and_maps_to_degrees() {
         assert_eq!(Orientation::from_sensor_str("normal").to_degrees(), Some(0));
-        assert_eq!(Orientation::from_sensor_str("left-up").to_degrees(), Some(90));
+        assert_eq!(Orientation::from_sensor_str("left-up").to_degrees(), Some(270));
         assert_eq!(Orientation::from_sensor_str("bottom-up").to_degrees(), Some(180));
-        assert_eq!(Orientation::from_sensor_str("right-up").to_degrees(), Some(270));
+        assert_eq!(Orientation::from_sensor_str("right-up").to_degrees(), Some(90));
         assert_eq!(Orientation::from_sensor_str("undefined").to_degrees(), None);
         assert_eq!(Orientation::from_sensor_str("").to_degrees(), None);
     }
