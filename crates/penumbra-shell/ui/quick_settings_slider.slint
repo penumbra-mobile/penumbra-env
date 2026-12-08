@@ -889,6 +889,7 @@ export component QuickSettingsSlider inherits Rectangle {
     in-out property <bool> edit-mode: false;
 
     in-out property <float> brightness: 0.75;
+    in-out property <bool> adaptive-brightness: true;
     in-out property <float> volume: 0.60;
     in-out property <string> time-text: "10:33";
     in-out property <string> date-text: "Wednesday, Oct 21";
@@ -951,6 +952,7 @@ export component QuickSettingsSlider inherits Rectangle {
     callback notification-dismissed(int);
     callback clear-notifications();
     callback mode-changed(bool /* is_full_qs */);
+    callback adaptive-brightness-toggled(bool);
 
     in-out property <bool> is-full-qs: false;
     property <bool> is-landscape: self.width > self.height;
@@ -1364,11 +1366,62 @@ export component QuickSettingsSlider inherits Rectangle {
                     seek-to(r) => { root.media-seek-to(r); }
                 }
 
+                // Auto / Manual Brightness Toggle (left of Brightness Slider)
+                Rectangle {
+                    property <length> btn-sz: auto-bright-ta.pressed ? 40px : 44px;
+                    x: root.pad + (44px - self.btn-sz) / 2;
+                    y: (root.media-active ? 256px : 100px) + (44px - self.btn-sz) / 2;
+                    width: self.btn-sz;
+                    height: self.btn-sz;
+                    border-radius: self.btn-sz / 2;
+                    background: root.adaptive-brightness ? Theme.primary : Theme.surface-container-high;
+                    border-width: root.adaptive-brightness ? 0px : 1px;
+                    border-color: Theme.specular-rim;
+
+                    animate width, height, x, y, background {
+                        duration: Theme.duration-short;
+                        easing: cubic-bezier(0.2, 0.0, 0.0, 1.0);
+                    }
+
+                    Icon {
+                        name: "brightness";
+                        icon-size: 18px;
+                        icon-color: root.adaptive-brightness ? Theme.on-primary : Theme.on-surface;
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                    }
+
+                    if root.adaptive-brightness: Rectangle {
+                        x: parent.width - 15px;
+                        y: parent.height - 15px;
+                        width: 13px;
+                        height: 13px;
+                        border-radius: 6.5px;
+                        background: Theme.on-primary;
+
+                        Text {
+                            text: "A";
+                            font-size: 8.5px;
+                            font-weight: 800;
+                            color: Theme.primary;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    auto-bright-ta := TouchArea {
+                        clicked => {
+                            root.adaptive-brightness = !root.adaptive-brightness;
+                            root.adaptive-brightness-toggled(root.adaptive-brightness);
+                        }
+                    }
+                }
+
                 // Brightness Slider
                 SliderPill {
-                    x: root.pad;
+                    x: root.pad + 52px;
                     y: root.media-active ? 256px : 100px;
-                    width: root.left-col-w;
+                    width: root.left-col-w - 52px;
                     value <=> root.brightness;
                     label: @tr("Brightness");
                     changed(v) => { root.brightness-changed(v); }

@@ -1615,7 +1615,10 @@ pub fn run(_compositor: &mut PenumbraCompositor) -> Result<(), Box<dyn Error>> {
         phone_physical_size: physical_size,
         phone_logical_size: (logical_w, logical_h),
         rotation_anim_start: None,
-        screen_blanked: false,
+        screen_blanked: {
+            let _ = std::fs::write(runtime_path("penumbra-screen-blanked"), "0");
+            false
+        },
         saved_brightness: 2500,
         pending_phone_screenshot: false,
         pending_desktop_screenshot: false,

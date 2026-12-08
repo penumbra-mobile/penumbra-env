@@ -32,6 +32,17 @@ use crate::{
     TopBarWindow,
 };
 
+fn is_screen_blanked() -> bool {
+    let path = if let Ok(dir) = std::env::var("XDG_RUNTIME_DIR") {
+        std::path::PathBuf::from(dir).join("penumbra-screen-blanked")
+    } else {
+        std::path::PathBuf::from("/tmp/penumbra-screen-blanked")
+    };
+    std::fs::read_to_string(path)
+        .map(|s| s.trim() == "1")
+        .unwrap_or(false)
+}
+
 /// Live logical (width, height) of `QuickSettingsWindow`, falling back to `915` before first configure.
 fn live_qs_size(qs: &QuickSettingsWindow) -> (i32, i32) {
     let s = qs.window().scale_factor().max(1.0);
@@ -261,13 +272,17 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     qs.set_expansion_progress(0.0);
 
     // Initial hardware telemetry for sliders (restore saved brightness if available)
+    let init_disp_cfg = penumbra_services::DisplayConfig::load();
+    qs.set_adaptive_brightness(init_disp_cfg.adaptive_brightness);
     let init_brightness = if let Some(saved) = penumbra_shell::display::load_saved_brightness() {
-        if let Err(error) = apply_backlight_ratio(saved) {
-            warn!(?error, "Failed to restore saved brightness to system backlight");
+        if !is_screen_blanked() {
+            if let Err(error) = apply_backlight_ratio(saved) {
+                warn!(?error, "Failed to restore saved brightness to system backlight");
+            }
         }
         saved
     } else {
-        read_backlight_ratio().unwrap_or(0.75)
+        read_backlight_ratio().unwrap_or(init_disp_cfg.brightness)
     };
     qs.set_brightness(init_brightness as f32);
     qs.set_volume(0.5);
@@ -286,7 +301,9 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     {
         let qs_weak_vol = qs_weak.clone();
         let tx = ui_tx.clone();
-        rt.spawn(async move {
+        let sensor_ui_tx = ui_tx.clone();
+    let sensor_qs_weak = qs_weak.clone();
+    rt.spawn(async move {
             if let Ok(init_volume) = tokio::task::spawn_blocking(read_volume_ratio).await {
                 let _ = tx.send(Box::new(move || {
                     if let Some(ui) = qs_weak_vol.upgrade() {
@@ -821,6 +838,8 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     // Connect real org.freedesktop.Notifications service
     let (notif_sync_tx, notif_sync_rx) = std::sync::mpsc::channel::<penumbra_shell::notifications::NotificationItem>();
     let (async_tx, mut async_rx) = tokio::sync::mpsc::unbounded_channel::<penumbra_shell::notifications::NotificationItem>();
+    let sensor_ui_tx = ui_tx.clone();
+    let sensor_qs_weak = qs_weak.clone();
     rt.spawn(async move {
         let _conn = penumbra_shell::notifications::start_notification_service(async_tx).await;
         while let Some(item) = async_rx.recv().await {
@@ -946,7 +965,9 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     {
         let top_bar_weak_status = top_bar_weak.clone();
         let tx = ui_tx.clone();
-        rt.spawn(async move {
+        let sensor_ui_tx = ui_tx.clone();
+    let sensor_qs_weak = qs_weak.clone();
+    rt.spawn(async move {
             let mut last_st: Option<penumbra_services::status::MobileStatusIndicators> = None;
             loop {
                 let st = penumbra_services::status::poll_mobile_status().await;
@@ -979,7 +1000,9 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         let pos_ref = std::sync::Arc::clone(&active_mpris_pos);
         let qs_weak_mpris = qs_weak.clone();
         let tx = ui_tx.clone();
-        rt.spawn(async move {
+        let sensor_ui_tx = ui_tx.clone();
+    let sensor_qs_weak = qs_weak.clone();
+    rt.spawn(async move {
             let mut cached_art_path: Option<String> = None;
             loop {
                 let state = penumbra_services::mpris::poll_active_media().await;
@@ -1117,8 +1140,25 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     qs.on_brightness_changed(|val| {
         info!("QuickSettings: Brightness set to {:.2}", val);
         penumbra_shell::display::save_brightness(val as f64);
-        if let Err(error) = apply_backlight_ratio(val as f64) {
-            warn!(?error, "Failed to apply system backlight level");
+        let mut cfg = penumbra_services::DisplayConfig::load();
+        cfg.brightness = val as f64;
+        let _ = cfg.save();
+        if !is_screen_blanked() {
+            if let Err(error) = apply_backlight_ratio(val as f64) {
+                warn!(?error, "Failed to apply system backlight level");
+            }
+        }
+    });
+
+    qs.on_adaptive_brightness_toggled(|enabled| {
+        info!("QuickSettings: Adaptive brightness -> {}", enabled);
+        let mut cfg = penumbra_services::DisplayConfig::load();
+        cfg.adaptive_brightness = enabled;
+        let _ = cfg.save();
+        if !enabled && !is_screen_blanked() {
+            if let Err(error) = apply_backlight_ratio(cfg.brightness) {
+                warn!(?error, "Failed to apply manual brightness level");
+            }
         }
     });
 
@@ -1449,6 +1489,8 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     refresh_tiles();
     tracing::debug!("SystemUI init: telemetry tasks spawning");
 
+    let sensor_ui_tx = ui_tx.clone();
+    let sensor_qs_weak = qs_weak.clone();
     rt.spawn(async move {
         let sensor = penumbra_services::SensorService::new().await;
         if sensor.is_mock() {
@@ -1495,7 +1537,10 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
                         }
                     }
 
-                    if !proximity_blanked && cfg.adaptive_brightness && info.has_ambient_light {
+                    let blanked = is_screen_blanked();
+                    if blanked {
+                        last_auto_brightness = None;
+                    } else if !proximity_blanked && cfg.adaptive_brightness && info.has_ambient_light {
                         let target = ((info.ambient_light_lux.max(1.0).log10()) / 3.5).clamp(0.08, 1.0);
                         let delta_ok = last_auto_brightness
                             .map(|prev| (prev - target).abs() >= 0.04)
@@ -1503,6 +1548,12 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
                         if delta_ok {
                             last_auto_brightness = Some(target);
                             let _ = apply_backlight_ratio(target);
+                            let qsw = sensor_qs_weak.clone();
+                            let _ = sensor_ui_tx.send(Box::new(move || {
+                                if let Some(ui) = qsw.upgrade() {
+                                    ui.set_brightness(target as f32);
+                                }
+                            }));
                         }
                     }
                 }
@@ -1766,7 +1817,9 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     // Probe initial radio states in background so startup is never blocked by D-Bus or nmcli.
     {
         let tx = tile_sync_tx.clone();
-        rt.spawn(async move {
+        let sensor_ui_tx = ui_tx.clone();
+    let sensor_qs_weak = qs_weak.clone();
+    rt.spawn(async move {
             if let Ok((wifi, bt, airplane)) = tokio::task::spawn_blocking(|| {
                 (
                     tile::is_wifi_active(),
@@ -1787,7 +1840,9 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         let q = qs_weak.clone();
         let lk = lockscreen_weak.clone();
         let tx = ui_tx.clone();
-        rt.spawn(async move {
+        let sensor_ui_tx = ui_tx.clone();
+    let sensor_qs_weak = qs_weak.clone();
+    rt.spawn(async move {
             let battery_service = BatteryService::new().await;
             let push_bat = |info: penumbra_services::battery::BatteryInfo,
                             tb: &slint::Weak<TopBarWindow>,
@@ -1826,7 +1881,9 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         let lk = lockscreen_weak.clone();
         let tx = tile_sync_tx;
         let ui_tx = ui_tx.clone();
-        rt.spawn(async move {
+        let sensor_ui_tx = ui_tx.clone();
+    let sensor_qs_weak = qs_weak.clone();
+    rt.spawn(async move {
             let network_service = NetworkService::new().await;
             let push_net = |info: penumbra_services::network::NetworkInfo,
                             tb: &slint::Weak<TopBarWindow>,

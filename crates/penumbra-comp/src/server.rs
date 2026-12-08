@@ -2130,9 +2130,12 @@ impl PenumbraServerState {
 
     pub fn toggle_screen_blanking(&mut self) {
         let backlight_file = "/sys/class/backlight/backlight/brightness";
+        let blank_flag_path = crate::phone::runtime_path("penumbra-screen-blanked");
         if self.screen_blanked {
-            info!("Unblanking screen, restoring brightness to {}", self.saved_brightness);
-            let _ = std::fs::write(backlight_file, self.saved_brightness.to_string());
+            let restore = if self.saved_brightness > 0 { self.saved_brightness } else { 1500 };
+            info!("Unblanking screen, restoring brightness to {}", restore);
+            let _ = std::fs::write(&blank_flag_path, "0");
+            let _ = std::fs::write(backlight_file, restore.to_string());
             self.screen_blanked = false;
             self.primary_dirty = true;
             self.external_dirty = true;
@@ -2148,6 +2151,7 @@ impl PenumbraServerState {
                 }
             }
             info!("Blanking screen (turning off backlight)");
+            let _ = std::fs::write(&blank_flag_path, "1");
             let _ = std::fs::write(backlight_file, "0");
             self.screen_blanked = true;
             if let Some(touch) = self.seat.get_touch() {
