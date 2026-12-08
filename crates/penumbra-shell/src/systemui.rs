@@ -1423,6 +1423,31 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     refresh_tiles();
     tracing::debug!("SystemUI init: telemetry tasks spawning");
 
+    rt.spawn(async move {
+        let sensor = penumbra_services::SensorService::new().await;
+        if sensor.is_mock() {
+            return;
+        }
+        let mut rx = sensor.subscribe();
+        let mut last_deg: Option<i32> = None;
+        while rx.changed().await.is_ok() {
+            let info = rx.borrow().clone();
+            let Some(deg) = info.orientation.to_degrees() else {
+                continue;
+            };
+            if last_deg == Some(deg) {
+                continue;
+            }
+            last_deg = Some(deg);
+            let mut cfg = penumbra_services::DisplayConfig::load();
+            if cfg.auto_rotate && cfg.rotation_deg != deg {
+                cfg.rotation_deg = deg;
+                let _ = cfg.save();
+                penumbra_services::display::apply_system_rotation(true, deg);
+            }
+        }
+    });
+
     // Incoming cellular call monitor: event-driven D-Bus listener launches `penumbra-calls` immediately on RingingIn
     std::thread::spawn(|| {
         let mut seen_ringing = std::collections::HashSet::<String>::new();

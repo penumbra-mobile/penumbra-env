@@ -274,12 +274,11 @@ pub fn apply_system_rotation(auto_rotate: bool, rotation_deg: i32) {
         .spawn();
     if let Some(dir) = crate::color_scheme::xdg_penumbra_config_dir() {
         let _ = std::fs::create_dir_all(&dir);
-        let val = if auto_rotate {
-            "auto".to_string()
-        } else {
-            rotation_deg.to_string()
+        let normalized = match rotation_deg {
+            90 | 180 | 270 => rotation_deg,
+            _ => 0,
         };
-        let _ = std::fs::write(dir.join("rotation"), val);
+        let _ = std::fs::write(dir.join("rotation"), normalized.to_string());
     }
     let runtime_dir = std::env::var("XDG_RUNTIME_DIR").unwrap_or_else(|_| "/tmp".into());
     let _ = std::fs::write(std::path::PathBuf::from(runtime_dir).join("penumbra-display-reload"), "1");
