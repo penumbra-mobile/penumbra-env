@@ -2,7 +2,7 @@
 
 use log::{debug, error, trace, warn};
 use slint::platform::femtovg_renderer::FemtoVGRenderer;
-use slint::platform::software_renderer::SoftwareRenderer;
+use slint::platform::software_renderer::{RepaintBufferType, SoftwareRenderer};
 use slint::platform::{Renderer, WindowAdapter, WindowEvent};
 use slint::{PhysicalSize, Window};
 use smithay_client_toolkit::shell::wlr_layer::LayerSurface;
@@ -55,6 +55,8 @@ pub struct LayerWindow {
     input_processor: std::cell::RefCell<crate::input::InputProcessor>,
     /// Active rendering strategy (Auto, Software, Gpu).
     renderer_type: Cell<crate::RendererType>,
+    /// Persistent CPU backbuffer for `RepaintBufferType::ReusedBuffer` dirty-rect rendering.
+    software_backbuffer: std::cell::RefCell<Vec<Argb8888Pixel>>,
     /// Namespace identifier for this layer window.
     namespace: String,
 }
@@ -110,17 +112,23 @@ impl LayerWindow {
                             "GPU FemtoVG init failed for '{}': {}; falling back to CPU SoftwareRenderer",
                             namespace, e
                         );
+                        let sw = SoftwareRenderer::new();
+                        sw.set_repaint_buffer_type(RepaintBufferType::ReusedBuffer);
                         (
-                            ActiveRenderer::Software(SoftwareRenderer::new()),
+                            ActiveRenderer::Software(sw),
                             crate::RendererType::Software,
                         )
                     }
                 }
             }
-            _ => (
-                ActiveRenderer::Software(SoftwareRenderer::new()),
-                crate::RendererType::Software,
-            ),
+            _ => {
+                let sw = SoftwareRenderer::new();
+                sw.set_repaint_buffer_type(RepaintBufferType::ReusedBuffer);
+                (
+                    ActiveRenderer::Software(sw),
+                    crate::RendererType::Software,
+                )
+            }
         };
 
         Rc::new_cyclic(|weak_adapter: &Weak<Self>| {
@@ -143,6 +151,7 @@ impl LayerWindow {
                 ping,
                 input_processor: std::cell::RefCell::new(crate::input::InputProcessor::new()),
                 renderer_type: Cell::new(effective_renderer_type),
+                software_backbuffer: std::cell::RefCell::new(Vec::new()),
                 namespace,
             }
         })
@@ -328,20 +337,25 @@ impl LayerWindow {
                     }
                 };
 
-                // Safety: Argb8888Pixel is #[repr(C)] with 4 u8 bytes, identical to 32-bit ARGB8888.
                 let pixel_count = (width as usize) * (height as usize);
+                let mut backbuf = self.software_backbuffer.borrow_mut();
+                if backbuf.len() != pixel_count {
+                    backbuf.resize(pixel_count, Argb8888Pixel::default());
+                    backbuf.fill(Argb8888Pixel::default());
+                }
+
+                // Render only dirty Slint regions into the persistent CPU backbuffer
+                let dirty_region = renderer.render(&mut backbuf, width as usize);
+
+                // Safety: Argb8888Pixel is #[repr(C)] with 4 u8 bytes, identical to 32-bit ARGB8888.
                 let pixels: &mut [Argb8888Pixel] = unsafe {
                     std::slice::from_raw_parts_mut(
                         canvas.as_mut_ptr() as *mut Argb8888Pixel,
                         pixel_count.min(canvas.len() / 4),
                     )
                 };
-
-                // Zero-fill buffer to ensure regions not painted by Slint remain fully transparent
-                pixels.fill(Argb8888Pixel::default());
-
-                // Render Slint UI elements into the Wayland shared memory buffer
-                renderer.render(pixels, width as usize);
+                let copy_len = pixel_count.min(pixels.len());
+                pixels[..copy_len].copy_from_slice(&backbuf[..copy_len]);
 
                 wl_surface.set_buffer_scale(buf_scale);
 
@@ -351,8 +365,18 @@ impl LayerWindow {
                     return;
                 }
 
-                // Damage the entire surface region to notify the compositor of updated pixels
-                wl_surface.damage_buffer(0, 0, width as i32, height as i32);
+                let origin = dirty_region.bounding_box_origin();
+                let bsize = dirty_region.bounding_box_size();
+                if bsize.width > 0 && bsize.height > 0 {
+                    wl_surface.damage_buffer(
+                        origin.x,
+                        origin.y,
+                        bsize.width as i32,
+                        bsize.height as i32,
+                    );
+                } else {
+                    wl_surface.damage_buffer(0, 0, width as i32, height as i32);
+                }
 
                 // Register a frame callback to sync with the display's VBlank / refresh rate
                 wl_surface.frame(&self.qh, wl_surface.clone());

@@ -14,6 +14,7 @@ use smithay::{
         egl::{EGLContext, EGLDevice, EGLDisplay},
         libinput::{LibinputInputBackend, LibinputSessionInterface},
         renderer::{
+            damage::OutputDamageTracker,
             element::utils::CropRenderElement,
             gles::GlesRenderer,
             utils::draw_render_elements,
@@ -174,6 +175,16 @@ pub struct KmsOutputSurface {
     pub output: Output,
     pub surface: NativeSurface,
     pub mode: smithay::reexports::drm::control::Mode,
+    pub damage_tracker: OutputDamageTracker,
+    pub tracker_key: (i32, i32, i32, Transform),
+}
+
+smithay::backend::renderer::element::render_elements! {
+    PhoneElement<=GlesRenderer>;
+    Surface=SurfaceElement,
+    Crop=CropRenderElement<SurfaceElement>,
+    Memory=smithay::backend::renderer::element::memory::MemoryRenderBufferRenderElement<GlesRenderer>,
+    Solid=smithay::backend::renderer::element::solid::SolidColorRenderElement,
 }
 
 struct NativeState {
@@ -340,12 +351,15 @@ impl NativeState {
             self.server.output_b = self.server.external_outputs.values().next().cloned();
             self.server.is_convergence_active = true;
 
+            let mode_sz = (drm_mode.size().0 as i32, drm_mode.size().1 as i32);
             self.externals.insert(crtc, KmsOutputSurface {
                 connector: discovered_conn.handle,
                 crtc,
                 output: output_ext,
                 surface,
                 mode: drm_mode,
+                damage_tracker: OutputDamageTracker::new(mode_sz, 1.0, Transform::Normal),
+                tracker_key: (mode_sz.0, mode_sz.1, 100, Transform::Normal),
             });
             self.server.external_dirty = true;
             tracing::info!(connector = %discovered_conn.name, mode = ?mode_ext, pos = ?out_pos, "External desktop output successfully initialized");
@@ -732,7 +746,7 @@ fn overview_elements(
 }
 
 /// Composes one frame in paint order (bottom to top) and queues it on the panel.
-fn render_frame(state: &mut NativeState, buffer: &mut Dmabuf) -> Result<(), Box<dyn Error>> {
+fn render_frame(state: &mut NativeState, buffer: &mut Dmabuf, age: usize) -> Result<(), Box<dyn Error>> {
     let NativeState {
         primary,
         renderer,
@@ -793,9 +807,24 @@ fn render_frame(state: &mut NativeState, buffer: &mut Dmabuf) -> Result<(), Box<
     let app_drawer_y_offset = ((1.0 - app_drawer_progress) * drawer_span).round() as i32;
     let blur_progress = qs_progress.max(app_drawer_progress);
 
+    // Occlusion culling: skip hidden background/overview layers when an opaque fullscreen app
+    // or fully open AppDrawer covers the canvas without active transitions.
+    let app_occludes_bg = server.phone_app_visible()
+        && server.shell_state.mode == PhoneMode::App
+        && !server.nav_gesture_active
+        && !server.nav_switch_active
+        && !server.is_nav_animating()
+        && qs_progress <= 0.001
+        && app_drawer_progress <= 0.001;
+    let drawer_occludes_bg = app_drawer_progress >= 0.999 && qs_progress <= 0.001;
+
     // Phone Layer 0: homescreen and wallpaper on the background layer (stationary, unshifted).
-    let background = layer_elements(renderer, &server.output_a, canvas, Layer::Background);
-    let bottom = if app_drawer_progress > 0.001 {
+    let background = if app_occludes_bg || drawer_occludes_bg {
+        Vec::new()
+    } else {
+        layer_elements(renderer, &server.output_a, canvas, Layer::Background)
+    };
+    let bottom = if !app_occludes_bg && app_drawer_progress > 0.001 {
         layer_elements_transformed(
             renderer,
             &server.output_a,
@@ -843,9 +872,17 @@ fn render_frame(state: &mut NativeState, buffer: &mut Dmabuf) -> Result<(), Box<
     };
 
     // Phone Layer 1: overview carousel thumbnails.
-    let (overview, expanding_app) = overview_elements(renderer, server, canvas);
+    let (overview, expanding_app) = if app_occludes_bg || drawer_occludes_bg {
+        (Vec::new(), None)
+    } else {
+        overview_elements(renderer, server, canvas)
+    };
     // Phone Layer 2: active application inside the system insets (drawn above carousel so expanding card sits on top).
-    let apps = app_elements(renderer, server, canvas);
+    let apps = if drawer_occludes_bg {
+        Vec::new()
+    } else {
+        app_elements(renderer, server, canvas)
+    };
     // Solid OLED backing behind a resting fullscreen app so cell-snapping clients (e.g. foot)
     // cannot expose the homescreen/wallpaper along the right or bottom edge.
     let app_backing: Vec<smithay::backend::renderer::element::solid::SolidColorRenderElement> =
@@ -975,10 +1012,11 @@ fn render_frame(state: &mut NativeState, buffer: &mut Dmabuf) -> Result<(), Box<
     };
 
     let mut framebuffer = renderer.bind(buffer)?;
-    let mut frame = renderer.render(&mut framebuffer, size, server.output_a.current_transform())?;
-    frame.clear(Color32F::new(0.02, 0.02, 0.03, 1.0), &[damage])?;
+    let mut damage_clips: Option<Vec<Rectangle<i32, Physical>>> = None;
 
     if let Some(scene_id) = scene_tex_id {
+        let mut frame = renderer.render(&mut framebuffer, size, server.output_a.current_transform())?;
+        frame.clear(Color32F::new(0.02, 0.02, 0.03, 1.0), &[damage])?;
         let (base_w, base_h) = if transformed_size == size {
             (logical_w, logical_h)
         } else {
@@ -1014,47 +1052,131 @@ fn render_frame(state: &mut NativeState, buffer: &mut Dmabuf) -> Result<(), Box<
         if qs_progress <= 0.001 && !bottom.is_empty() {
             draw_render_elements(&mut frame, scale, &bottom, &[damage])?;
         }
-    } else {
-        draw_render_elements(&mut frame, scale, &background, &[damage])?;
-        if !blurred_bg.is_empty() {
-            draw_render_elements::<GlesRenderer, _, _>(&mut frame, scale, &blurred_bg, &[damage])?;
+        draw_render_elements(&mut frame, scale, &top, &[damage])?;
+        draw_render_elements(&mut frame, scale, &overlay, &[damage])?;
+        if !rot_scrim.is_empty() {
+            draw_render_elements::<GlesRenderer, _, _>(&mut frame, scale, &rot_scrim, &[damage])?;
         }
-        if qs_progress > 0.001 {
-            draw_render_elements(&mut frame, scale, &bottom, &[damage])?;
-            draw_render_elements(&mut frame, overview_scale, &overview, &[damage])?;
-            if let Some((ref expanding_card, expanding_scale)) = expanding_app {
-                draw_render_elements(&mut frame, expanding_scale, expanding_card, &[damage])?;
+        if !back_pill.is_empty() {
+            draw_render_elements::<GlesRenderer, _, _>(&mut frame, scale, &back_pill, &[damage])?;
+        }
+        if server.pending_phone_screenshot || std::path::Path::new("/tmp/take_screenshot").exists() {
+            server.pending_phone_screenshot = false;
+            let was_file = std::path::Path::new("/tmp/take_screenshot").exists();
+            if was_file {
+                let _ = std::fs::remove_file("/tmp/take_screenshot");
             }
-            if !app_backing.is_empty() {
-                draw_render_elements::<GlesRenderer, _, _>(&mut frame, scale, &app_backing, &[damage])?;
+            capture_frame_png(&mut frame, width as i32, height as i32, "mobile", was_file);
+        }
+        frame.finish()?.wait()?;
+    } else {
+        let can_track_damage = (active_app_scale - scale).abs() < 0.001
+            && (overview_scale - scale).abs() < 0.001
+            && expanding_app.is_none();
+        let screenshot_req = server.pending_phone_screenshot || std::path::Path::new("/tmp/take_screenshot").exists();
+
+        if can_track_damage {
+            let key = (transformed_size.w, transformed_size.h, (scale * 100.0).round() as i32, transform);
+            if primary.tracker_key != key {
+                primary.damage_tracker = OutputDamageTracker::new(transformed_size, scale, transform);
+                primary.tracker_key = key;
             }
-            draw_render_elements(&mut frame, active_app_scale, &apps, &[damage])?;
-            if !scrim.is_empty() {
-                draw_render_elements::<GlesRenderer, _, _>(&mut frame, scale, &scrim, &[damage])?;
+            // OutputDamageTracker and draw_render_elements expect elements ordered front-to-back.
+            let mut tracked: Vec<PhoneElement> = Vec::new();
+            tracked.extend(back_pill.into_iter().map(PhoneElement::from));
+            tracked.extend(rot_scrim.into_iter().map(PhoneElement::from));
+            tracked.extend(overlay.into_iter().map(PhoneElement::from));
+            tracked.extend(top.into_iter().map(PhoneElement::from));
+            if qs_progress > 0.001 {
+                tracked.extend(scrim.into_iter().map(PhoneElement::from));
+                tracked.extend(apps.into_iter().map(PhoneElement::from));
+                tracked.extend(app_backing.into_iter().map(PhoneElement::from));
+                tracked.extend(overview.into_iter().map(PhoneElement::from));
+                tracked.extend(bottom.into_iter().map(PhoneElement::from));
+            } else {
+                tracked.extend(bottom.into_iter().map(PhoneElement::from));
+                tracked.extend(apps.into_iter().map(PhoneElement::from));
+                tracked.extend(app_backing.into_iter().map(PhoneElement::from));
+                tracked.extend(overview.into_iter().map(PhoneElement::from));
+                tracked.extend(scrim.into_iter().map(PhoneElement::from));
+            }
+            tracked.extend(blurred_bg.into_iter().map(PhoneElement::from));
+            tracked.extend(background.into_iter().map(PhoneElement::from));
+
+            let (dmg, _) = primary.damage_tracker.damage_output(age, &tracked)?;
+            let draw_rects: Vec<Rectangle<i32, Physical>> = if screenshot_req {
+                vec![damage]
+            } else {
+                dmg.map(|v| v.to_vec()).unwrap_or_default()
+            };
+
+            if !draw_rects.is_empty() {
+                let mut frame = renderer.render(&mut framebuffer, size, server.output_a.current_transform())?;
+                frame.clear(Color32F::new(0.02, 0.02, 0.03, 1.0), &draw_rects)?;
+                draw_render_elements(&mut frame, scale, &tracked, &draw_rects)?;
+                if screenshot_req {
+                    server.pending_phone_screenshot = false;
+                    let was_file = std::path::Path::new("/tmp/take_screenshot").exists();
+                    if was_file {
+                        let _ = std::fs::remove_file("/tmp/take_screenshot");
+                    }
+                    capture_frame_png(&mut frame, width as i32, height as i32, "mobile", was_file);
+                }
+                frame.finish()?.wait()?;
+                damage_clips = Some(draw_rects);
             }
         } else {
-            if !scrim.is_empty() {
-                draw_render_elements::<GlesRenderer, _, _>(&mut frame, scale, &scrim, &[damage])?;
+            let mut frame = renderer.render(&mut framebuffer, size, server.output_a.current_transform())?;
+            frame.clear(Color32F::new(0.02, 0.02, 0.03, 1.0), &[damage])?;
+            draw_render_elements(&mut frame, scale, &background, &[damage])?;
+            if !blurred_bg.is_empty() {
+                draw_render_elements::<GlesRenderer, _, _>(&mut frame, scale, &blurred_bg, &[damage])?;
             }
-            draw_render_elements(&mut frame, overview_scale, &overview, &[damage])?;
-            if let Some((ref expanding_card, expanding_scale)) = expanding_app {
-                draw_render_elements(&mut frame, expanding_scale, expanding_card, &[damage])?;
+            if qs_progress > 0.001 {
+                draw_render_elements(&mut frame, scale, &bottom, &[damage])?;
+                draw_render_elements(&mut frame, overview_scale, &overview, &[damage])?;
+                if let Some((ref expanding_card, expanding_scale)) = expanding_app {
+                    draw_render_elements(&mut frame, expanding_scale, expanding_card, &[damage])?;
+                }
+                if !app_backing.is_empty() {
+                    draw_render_elements::<GlesRenderer, _, _>(&mut frame, scale, &app_backing, &[damage])?;
+                }
+                draw_render_elements(&mut frame, active_app_scale, &apps, &[damage])?;
+                if !scrim.is_empty() {
+                    draw_render_elements::<GlesRenderer, _, _>(&mut frame, scale, &scrim, &[damage])?;
+                }
+            } else {
+                if !scrim.is_empty() {
+                    draw_render_elements::<GlesRenderer, _, _>(&mut frame, scale, &scrim, &[damage])?;
+                }
+                draw_render_elements(&mut frame, overview_scale, &overview, &[damage])?;
+                if let Some((ref expanding_card, expanding_scale)) = expanding_app {
+                    draw_render_elements(&mut frame, expanding_scale, expanding_card, &[damage])?;
+                }
+                if !app_backing.is_empty() {
+                    draw_render_elements::<GlesRenderer, _, _>(&mut frame, scale, &app_backing, &[damage])?;
+                }
+                draw_render_elements(&mut frame, active_app_scale, &apps, &[damage])?;
+                draw_render_elements(&mut frame, scale, &bottom, &[damage])?;
             }
-            if !app_backing.is_empty() {
-                draw_render_elements::<GlesRenderer, _, _>(&mut frame, scale, &app_backing, &[damage])?;
+            draw_render_elements(&mut frame, scale, &top, &[damage])?;
+            draw_render_elements(&mut frame, scale, &overlay, &[damage])?;
+            if !rot_scrim.is_empty() {
+                draw_render_elements::<GlesRenderer, _, _>(&mut frame, scale, &rot_scrim, &[damage])?;
             }
-            draw_render_elements(&mut frame, active_app_scale, &apps, &[damage])?;
-            draw_render_elements(&mut frame, scale, &bottom, &[damage])?;
+            if !back_pill.is_empty() {
+                draw_render_elements::<GlesRenderer, _, _>(&mut frame, scale, &back_pill, &[damage])?;
+            }
+            if screenshot_req {
+                server.pending_phone_screenshot = false;
+                let was_file = std::path::Path::new("/tmp/take_screenshot").exists();
+                if was_file {
+                    let _ = std::fs::remove_file("/tmp/take_screenshot");
+                }
+                capture_frame_png(&mut frame, width as i32, height as i32, "mobile", was_file);
+            }
+            frame.finish()?.wait()?;
         }
-    }
-
-    draw_render_elements(&mut frame, scale, &top, &[damage])?;
-    draw_render_elements(&mut frame, scale, &overlay, &[damage])?;
-    if !rot_scrim.is_empty() {
-        draw_render_elements::<GlesRenderer, _, _>(&mut frame, scale, &rot_scrim, &[damage])?;
-    }
-    if !back_pill.is_empty() {
-        draw_render_elements::<GlesRenderer, _, _>(&mut frame, scale, &back_pill, &[damage])?;
     }
 
     if std::path::Path::new("/tmp/open_shade").exists() {
@@ -1084,17 +1206,6 @@ fn render_frame(state: &mut NativeState, buffer: &mut Dmabuf) -> Result<(), Box<
         let _ = server.shell_state.save();
     }
 
-    if server.pending_phone_screenshot || std::path::Path::new("/tmp/take_screenshot").exists() {
-        server.pending_phone_screenshot = false;
-        let was_file = std::path::Path::new("/tmp/take_screenshot").exists();
-        if was_file {
-            let _ = std::fs::remove_file("/tmp/take_screenshot");
-        }
-        capture_frame_png(&mut frame, width as i32, height as i32, "mobile", was_file);
-    }
-
-    frame.finish()?.wait()?;
-
     // Frame callbacks let clients schedule their next buffer.
     let time = started.elapsed().as_millis() as u32;
     for window in server.space.elements() {
@@ -1111,7 +1222,7 @@ fn render_frame(state: &mut NativeState, buffer: &mut Dmabuf) -> Result<(), Box<
         send_frames_surface_tree(layer.wl_surface(), time);
     }
 
-    primary.surface.queue_buffer(None, None, ())?;
+    primary.surface.queue_buffer(None, damage_clips, ())?;
     Ok(())
 }
 
@@ -1711,6 +1822,12 @@ pub fn run(_compositor: &mut PenumbraCompositor) -> Result<(), Box<dyn Error>> {
         output: output_a,
         surface,
         mode,
+        damage_tracker: OutputDamageTracker::new(
+            (mode.size().0 as i32, mode.size().1 as i32),
+            1.0,
+            Transform::Normal,
+        ),
+        tracker_key: (mode.size().0 as i32, mode.size().1 as i32, 100, Transform::Normal),
     };
 
     let mut event_loop = smithay::reexports::calloop::EventLoop::<NativeState>::try_new()?;
@@ -1910,12 +2027,10 @@ pub fn run(_compositor: &mut PenumbraCompositor) -> Result<(), Box<dyn Error>> {
             || state.server.rotation_anim_start.is_some()
             || state.server.pending_phone_screenshot;
 
-        // 1. Primary Phone Output Frame Rendering (throttle software EGL to ~30fps)
-        let sw_frame_ready = !state.is_software_egl
-            || state.last_frame.elapsed() >= Duration::from_millis(33);
-        if !state.server.screen_blanked && sw_frame_ready && (state.server.primary_dirty || phone_animating) {
-            if let Ok((mut buffer, _)) = state.primary.surface.next_buffer() {
-                if let Err(error) = render_frame(&mut state, &mut buffer) {
+        // 1. Primary Phone Output Frame Rendering
+        if !state.server.screen_blanked && (state.server.primary_dirty || phone_animating) {
+            if let Ok((mut buffer, age)) = state.primary.surface.next_buffer() {
+                if let Err(error) = render_frame(&mut state, &mut buffer, age as usize) {
                     tracing::error!(error = %error, "Native primary frame render failed");
                 } else {
                     state.server.primary_dirty = false;
