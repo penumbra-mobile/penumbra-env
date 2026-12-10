@@ -625,19 +625,19 @@ export component AppDrawer inherits Rectangle {
                 }
             }
 
-            // Scrollable app content (flat-positioned + cached for 60fps sliding on older devices)
+            // Scrollable app content (culls off-screen tiles for fast SoftwareRenderer scrolling)
             list-content := Rectangle {
                 x: 0px;
                 y: root.scroll-y;
                 width: parent.width;
                 height: root.content-height;
-                cache-rendering-hint: true;
 
                 property <length> col-w: parent.width / root.num-cols;
 
                 for app[idx] in root.installed-apps: DrawerAppTile {
                     x: Math.mod(idx, root.num-cols) * list-content.col-w + (list-content.col-w - self.width) / 2;
                     y: Math.floor(idx / root.num-cols) * 116px;
+                    visible: (self.y + root.scroll-y + 116px >= 0px) && (self.y + root.scroll-y <= list-viewport.height);
                     app: app;
                     base-x: 16px + Math.mod(idx, root.num-cols) * list-content.col-w + (list-content.col-w - self.width) / 2;
                     is-list-at-top: root.scroll-y >= -1px;

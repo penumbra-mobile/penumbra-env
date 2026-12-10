@@ -33,7 +33,7 @@ export component AppDrawerWindow inherits Window {
         y: 42px;
         width: parent.width;
         height: parent.height - 42px;
-        opacity: root.is-dragging-app ? 0.0 : 1.0;
+        visible: !root.is-dragging-app;
         clip: true;
 
         AppDrawer {
