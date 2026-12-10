@@ -127,6 +127,14 @@ fi
 
 export WAYLAND_DISPLAY=wayland-penumbra-0
 
+# On display-only / software-rendered DRM (no /dev/dri/renderD* GPU render node),
+# use Slint's CPU SoftwareRenderer instead of FemtoVGRenderer over llvmpipe.
+if ! compgen -G "/dev/dri/renderD*" >/dev/null 2>&1; then
+    export PENUMBRA_FORCE_SOFTWARE=1
+    export PENUMBRA_RENDERER=software
+    export SLINT_BACKEND=winit-software
+fi
+
 # Synchronize display and desktop environment with the session D-Bus and systemd
 # This is necessary for D-Bus activated services (such as GNOME Maps / gapplication) to find the display
 if command -v dbus-update-activation-environment >/dev/null 2>&1; then
@@ -173,7 +181,7 @@ if command -v penumbra-desktop-shell >/dev/null 2>&1; then
             if ! kill -0 "$penumbra_comp_pid" 2>/dev/null; then
                 break
             fi
-            sleep 2.0
+            sleep 15.0
         done
     ) &
     shell_pids+=("$!")

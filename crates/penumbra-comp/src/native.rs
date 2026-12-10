@@ -185,6 +185,8 @@ struct NativeState {
     renderer_formats: Vec<smithay::backend::allocator::Format>,
     dh: smithay::reexports::wayland_server::DisplayHandle,
     renderer: GlesRenderer,
+    is_software_egl: bool,
+    last_frame: Instant,
     canvas: Canvas,
     listener: ListeningSocket,
     display: Display<PenumbraServerState>,
@@ -734,11 +736,13 @@ fn render_frame(state: &mut NativeState, buffer: &mut Dmabuf) -> Result<(), Box<
     let NativeState {
         primary,
         renderer,
+        is_software_egl,
         canvas: state_canvas,
         server,
         started,
         ..
     } = state;
+    let is_software_egl = *is_software_egl;
     let (width, height) = primary.surface.current_mode().size();
     let size: Size<i32, Physical> = (width as i32, height as i32).into();
     let transform = server.output_a.current_transform();
@@ -817,8 +821,12 @@ fn render_frame(state: &mut NativeState, buffer: &mut Dmabuf) -> Result<(), Box<
     // Blurred wallpaper overlay is disabled during swiping to maintain crisp background and eliminate tear artifacts
     let blurred_bg: Vec<smithay::backend::renderer::element::memory::MemoryRenderBufferRenderElement<GlesRenderer>> = Vec::new();
 
-    let scrim: Vec<smithay::backend::renderer::element::solid::SolidColorRenderElement> = if server.shell_state.mode == PhoneMode::Overview {
-        let scrim_alpha = 0.22f32;
+    let scrim: Vec<smithay::backend::renderer::element::solid::SolidColorRenderElement> = if server.shell_state.mode == PhoneMode::Overview || (is_software_egl && blur_progress > 0.001) {
+        let scrim_alpha = if is_software_egl && blur_progress > 0.001 {
+            (blur_progress * 0.72) as f32
+        } else {
+            0.22f32
+        };
         let scrim_buf = smithay::backend::renderer::element::solid::SolidColorBuffer::new(
             (logical_w, logical_h),
             Color32F::new(0.0431, 0.0392, 0.0549, scrim_alpha),
@@ -939,8 +947,8 @@ fn render_frame(state: &mut NativeState, buffer: &mut Dmabuf) -> Result<(), Box<
     };
 
     // Scene Capture Pass (when QuickSettings or AppDrawer gesture is active):
-    // Render underlying phone layers (wallpaper, homescreen, apps, overview) into offscreen scene_tex
-    let scene_tex_id = if blur_progress > 0.001 {
+    // Skip multi-pass Dual-Kawase FBO blur on software EGL (llvmpipe) to keep frame times fast.
+    let scene_tex_id = if !is_software_egl && blur_progress > 0.001 {
         let scene_tex = server.qs_backdrop_pipeline.ensure_scene_texture(renderer, width as i32, height as i32)?;
         let tex_id = scene_tex.tex_id();
         {
@@ -1008,21 +1016,36 @@ fn render_frame(state: &mut NativeState, buffer: &mut Dmabuf) -> Result<(), Box<
         }
     } else {
         draw_render_elements(&mut frame, scale, &background, &[damage])?;
-        draw_render_elements(&mut frame, scale, &bottom, &[damage])?;
         if !blurred_bg.is_empty() {
             draw_render_elements::<GlesRenderer, _, _>(&mut frame, scale, &blurred_bg, &[damage])?;
         }
-        if !scrim.is_empty() {
-            draw_render_elements::<GlesRenderer, _, _>(&mut frame, scale, &scrim, &[damage])?;
+        if qs_progress > 0.001 {
+            draw_render_elements(&mut frame, scale, &bottom, &[damage])?;
+            draw_render_elements(&mut frame, overview_scale, &overview, &[damage])?;
+            if let Some((ref expanding_card, expanding_scale)) = expanding_app {
+                draw_render_elements(&mut frame, expanding_scale, expanding_card, &[damage])?;
+            }
+            if !app_backing.is_empty() {
+                draw_render_elements::<GlesRenderer, _, _>(&mut frame, scale, &app_backing, &[damage])?;
+            }
+            draw_render_elements(&mut frame, active_app_scale, &apps, &[damage])?;
+            if !scrim.is_empty() {
+                draw_render_elements::<GlesRenderer, _, _>(&mut frame, scale, &scrim, &[damage])?;
+            }
+        } else {
+            if !scrim.is_empty() {
+                draw_render_elements::<GlesRenderer, _, _>(&mut frame, scale, &scrim, &[damage])?;
+            }
+            draw_render_elements(&mut frame, overview_scale, &overview, &[damage])?;
+            if let Some((ref expanding_card, expanding_scale)) = expanding_app {
+                draw_render_elements(&mut frame, expanding_scale, expanding_card, &[damage])?;
+            }
+            if !app_backing.is_empty() {
+                draw_render_elements::<GlesRenderer, _, _>(&mut frame, scale, &app_backing, &[damage])?;
+            }
+            draw_render_elements(&mut frame, active_app_scale, &apps, &[damage])?;
+            draw_render_elements(&mut frame, scale, &bottom, &[damage])?;
         }
-        draw_render_elements(&mut frame, overview_scale, &overview, &[damage])?;
-        if let Some((ref expanding_card, expanding_scale)) = expanding_app {
-            draw_render_elements(&mut frame, expanding_scale, expanding_card, &[damage])?;
-        }
-        if !app_backing.is_empty() {
-            draw_render_elements::<GlesRenderer, _, _>(&mut frame, scale, &app_backing, &[damage])?;
-        }
-        draw_render_elements(&mut frame, active_app_scale, &apps, &[damage])?;
     }
 
     draw_render_elements(&mut frame, scale, &top, &[damage])?;
@@ -1445,18 +1468,29 @@ pub fn run(_compositor: &mut PenumbraCompositor) -> Result<(), Box<dyn Error>> {
 
     let drm_surface = device.create_surface(crtc, mode, &[connector_handle])?;
     let gbm = GbmDevice::new(drm_fd.clone())?;
-    let egl_device = EGLDevice::enumerate()?
-        .find(|candidate| {
-            candidate.drm_device_path().ok().as_deref() == Some(path)
-                || candidate.render_device_path().ok().as_deref() == Some(path)
-        })
-        .ok_or("no EGL device matches the DRM node")?;
-    let dmabuf_render_node = egl_device
-        .render_device_path()
+    let egl_device = EGLDevice::enumerate()
         .ok()
+        .and_then(|mut devs| {
+            devs.find(|candidate| {
+                candidate.drm_device_path().ok().as_deref() == Some(path)
+                    || candidate.render_device_path().ok().as_deref() == Some(path)
+            })
+        });
+    let is_software_egl = egl_device.is_none();
+    let dmabuf_render_node = egl_device
+        .as_ref()
+        .and_then(|d| d.render_device_path().ok())
         .and_then(|p| smithay::backend::drm::DrmNode::from_path(p).ok())
         .or_else(|| smithay::backend::drm::DrmNode::from_path(path).ok());
-    let egl_display = unsafe { EGLDisplay::new(egl_device)? };
+    let egl_display = if let Some(egl_device) = egl_device {
+        unsafe { EGLDisplay::new(egl_device)? }
+    } else {
+        tracing::warn!(
+            device = %path.display(),
+            "No matching EGLDevice for DRM node; falling back to GBM EGLDisplay (software/llvmpipe)"
+        );
+        unsafe { EGLDisplay::new(gbm.clone())? }
+    };
     let egl_context = EGLContext::new(&egl_display)?;
     let renderer = unsafe { GlesRenderer::new(egl_context)? };
     let renderer_formats = renderer.dmabuf_formats().into_iter().collect::<Vec<_>>();
@@ -1464,7 +1498,7 @@ pub fn run(_compositor: &mut PenumbraCompositor) -> Result<(), Box<dyn Error>> {
         gbm.clone(),
         GbmBufferFlags::RENDERING | GbmBufferFlags::SCANOUT,
     );
-    let primary_no_mods = read_drm_flag("PENUMBRA_DRM_NO_MODIFIERS", "no_modifiers");
+    let primary_no_mods = read_drm_flag("PENUMBRA_DRM_NO_MODIFIERS", "no_modifiers") || is_software_egl;
     let primary_formats = filter_drm_formats(&renderer_formats, primary_no_mods);
     let surface = GbmBufferedSurface::<_, ()>::new(
         drm_surface,
@@ -1543,15 +1577,24 @@ pub fn run(_compositor: &mut PenumbraCompositor) -> Result<(), Box<dyn Error>> {
     let physical_size = (mode.size().0 as i32, mode.size().1 as i32);
     let (logical_w, logical_h) = phone::scaled_logical_size(physical_size, mobile_scale);
     let mode_a = Mode {
-        size: physical_size.into(),
+        size: if is_software_egl {
+            (logical_w, logical_h).into()
+        } else {
+            physical_size.into()
+        },
         refresh: mode.vrefresh() as i32 * 1000,
+    };
+    let scale_a = if is_software_egl {
+        Scale::Integer(1)
+    } else {
+        crate::server::output_scale_from_f64(mobile_scale)
     };
     output_a.create_global::<PenumbraServerState>(&dh);
     output_a.set_preferred(mode_a);
     output_a.change_current_state(
         Some(mode_a),
         Some(smithay::utils::Transform::Normal),
-        Some(crate::server::output_scale_from_f64(mobile_scale)),
+        Some(scale_a),
         Some((0, 0).into()),
     );
     let mut space = smithay::desktop::space::Space::default();
@@ -1725,6 +1768,8 @@ pub fn run(_compositor: &mut PenumbraCompositor) -> Result<(), Box<dyn Error>> {
         renderer_formats,
         dh: dh.clone(),
         renderer,
+        is_software_egl,
+        last_frame: now,
         canvas,
         listener,
         display,
@@ -1865,13 +1910,16 @@ pub fn run(_compositor: &mut PenumbraCompositor) -> Result<(), Box<dyn Error>> {
             || state.server.rotation_anim_start.is_some()
             || state.server.pending_phone_screenshot;
 
-        // 1. Primary Phone Output Frame Rendering
-        if !state.server.screen_blanked && (state.server.primary_dirty || phone_animating) {
+        // 1. Primary Phone Output Frame Rendering (throttle software EGL to ~30fps)
+        let sw_frame_ready = !state.is_software_egl
+            || state.last_frame.elapsed() >= Duration::from_millis(33);
+        if !state.server.screen_blanked && sw_frame_ready && (state.server.primary_dirty || phone_animating) {
             if let Ok((mut buffer, _)) = state.primary.surface.next_buffer() {
                 if let Err(error) = render_frame(&mut state, &mut buffer) {
                     tracing::error!(error = %error, "Native primary frame render failed");
                 } else {
                     state.server.primary_dirty = false;
+                    state.last_frame = Instant::now();
                 }
             }
         }

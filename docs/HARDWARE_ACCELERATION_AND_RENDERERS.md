@@ -102,3 +102,11 @@ With the consolidation of the system chrome into a single process:
    - Pulling the top bar instantly binds to the QuickSettings expansion offset with zero inter-process socket latency.
 3. **Wallpaper Depth Zoom ($1.0 \to 0.92\times$)**:
    - Pull-down simultaneously scales the background wallpaper quad to $0.92\times$ centered on the viewport $(206, 457.5)$ while progressive 2-pass Dual-Kawase blur is applied by `penumbra-comp`.
+
+## Software-Rendered / Display-Only DRM Fallback (`simple-framebuffer`)
+
+Devices without a hardware GPU render node (e.g. `simple-framebuffer` exposing only `/dev/dri/card0` and no `/dev/dri/renderD*`) automatically fall back to a low-overhead software path while leaving GPU-accelerated devices untouched:
+
+- **Compositor (`penumbra-comp`)**: When `EGLDevice::enumerate()` finds no matching DRM/render node (`is_software_egl = true`), `native.rs` falls back to `EGLDisplay::new(gbm)` (`EGL_MESA_platform_gbm` / `kms_swrast`), disables modifier-dependent scanout formats, advertises `Scale::Integer(1)` at the logical canvas size so clients render `1×` buffers, replaces the 5-pass Dual-Kawase FBO blur with a single translucent scrim (drawn behind the App Drawer when QuickSettings is closed), and caps software-EGL frame submission to ~30 FPS (`33ms`).
+- **Layer-Shell & Apps (`layer-shell-slint`, `penumbra-session`)**: `layer-shell-slint` checks for `/dev/dri/renderD128` or `renderD129` rather than `/dev/dri/card0`, and `penumbra-session` exports `PENUMBRA_FORCE_SOFTWARE=1`, `PENUMBRA_RENDERER=software`, and `SLINT_BACKEND=winit-software` when no `/dev/dri/renderD*` node is present so Slint uses its CPU `SoftwareRenderer` instead of `FemtoVGRenderer` over `llvmpipe`.
+- **GPU Devices Unaffected**: When `/dev/dri/renderD128` (or a matching `EGLDevice`) is present, `is_software_egl` is `false` and `RendererType::Auto` selects `FemtoVGRenderer` with full HiDPI scaling, Dual-Kawase blur, and uncapped frame pacing.

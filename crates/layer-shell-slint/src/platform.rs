@@ -346,7 +346,7 @@ impl Platform for LayerShellPlatform {
         ) || matches!(std::env::var("SLINT_BACKEND").as_deref(), Ok("software"));
 
         let is_dri_available = std::path::Path::new("/dev/dri/renderD128").exists()
-            || std::path::Path::new("/dev/dri/card0").exists();
+            || std::path::Path::new("/dev/dri/renderD129").exists();
 
         let effective_renderer = if force_software {
             crate::RendererType::Software
