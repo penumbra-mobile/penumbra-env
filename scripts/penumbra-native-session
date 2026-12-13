@@ -16,4 +16,12 @@ for _ in 1 2 3 4 5 6 7 8 9 10; do
 done
 
 export PENUMBRA_BACKEND=native
+if [ -e /dev/dri/renderD128 ] || [ -e /dev/dri/renderD129 ]; then
+    if grep -qs '^DRIVER=sgpu$' /sys/class/drm/renderD*/device/uevent 2>/dev/null; then
+        export MESA_LOADER_DRIVER_OVERRIDE="${MESA_LOADER_DRIVER_OVERRIDE:-zink}"
+    fi
+else
+    unset MESA_LOADER_DRIVER_OVERRIDE || true
+    export LIBGL_ALWAYS_SOFTWARE=1
+fi
 exec /usr/local/bin/penumbra-session

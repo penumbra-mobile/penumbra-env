@@ -127,9 +127,10 @@ fi
 
 export WAYLAND_DISPLAY=wayland-penumbra-0
 
-# On display-only / software-rendered DRM (no /dev/dri/renderD* GPU render node),
-# use Slint's CPU SoftwareRenderer instead of FemtoVGRenderer over llvmpipe.
-if ! compgen -G "/dev/dri/renderD*" >/dev/null 2>&1; then
+# On display-only / software-rendered DRM (no /dev/dri/renderD* GPU render node)
+# or when LIBGL_ALWAYS_SOFTWARE=1 is requested, use Slint's CPU SoftwareRenderer
+# instead of FemtoVGRenderer over llvmpipe.
+if [[ "${LIBGL_ALWAYS_SOFTWARE:-0}" == "1" ]] || ! compgen -G "/dev/dri/renderD*" >/dev/null 2>&1; then
     export PENUMBRA_FORCE_SOFTWARE=1
     export PENUMBRA_RENDERER=software
     export SLINT_BACKEND=winit-software

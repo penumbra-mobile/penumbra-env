@@ -208,7 +208,9 @@ done
 cp "$repo_root/scripts/penumbra-session" \
     "$repo_root/scripts/penumbra-nested-session" \
     "$repo_root/scripts/penumbra-native-session" \
+    "$repo_root/scripts/penumbra-software-session" \
     "$repo_root/data/penumbra.desktop" \
+    "$repo_root/data/penumbra-software.desktop" \
     "$repo_root/data/penumbra-settings.desktop" \
     "$repo_root/data/penumbra-keyboard.desktop" \
     "$repo_root/data/penumbra-calls.desktop" \
@@ -233,8 +235,9 @@ restart_session=${RESTART_SESSION:-true}
 
 install -d /usr/local/bin /usr/share/wayland-sessions /usr/share/applications /usr/share/penumbra/assets
 install -m 0755 "$stage"/bin/* /usr/local/bin/
-install -m 0755 "$stage"/penumbra-session "$stage"/penumbra-nested-session "$stage"/penumbra-native-session /usr/local/bin/
+install -m 0755 "$stage"/penumbra-session "$stage"/penumbra-nested-session "$stage"/penumbra-native-session "$stage"/penumbra-software-session /usr/local/bin/
 install -m 0644 "$stage"/penumbra.desktop /usr/share/wayland-sessions/penumbra.desktop
+install -m 0644 "$stage"/penumbra-software.desktop /usr/share/wayland-sessions/penumbra-software.desktop
 install -m 0644 "$stage"/penumbra-settings.desktop "$stage"/penumbra-keyboard.desktop "$stage"/penumbra-calls.desktop "$stage"/penumbra-messaging.desktop "$stage"/penumbra-contacts.desktop "$stage"/penumbra-clock.desktop /usr/share/applications/
 install -d /usr/share/icons/hicolor/scalable/apps
 install -m 0644 "$stage"/penumbra-settings.svg "$stage"/penumbra-calls.svg "$stage"/penumbra-messaging.svg "$stage"/penumbra-contacts.svg "$stage"/penumbra-clock.svg /usr/share/icons/hicolor/scalable/apps/

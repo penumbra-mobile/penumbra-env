@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Penumbra Mobile (Software)
+Comment=Penumbra Modular Wayland Desktop Environment (Software Rendering)
+Exec=/usr/local/bin/penumbra-software-session
+TryExec=/usr/local/bin/penumbra-software-session
+Type=Application
+DesktopNames=Penumbra

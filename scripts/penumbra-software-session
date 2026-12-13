@@ -1,0 +1,23 @@
+#!/bin/sh
+set -eu
+
+if command -v pkill >/dev/null 2>&1; then
+    pkill -TERM -x cage 2>/dev/null || true
+    pkill -TERM -u "$(id -u)" -x phoc 2>/dev/null || true
+fi
+
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+    if ! pgrep -x cage >/dev/null 2>&1 && ! pgrep -u "$(id -u)" -x phoc >/dev/null 2>&1; then
+        break
+    fi
+    sleep 0.2
+done
+
+unset MESA_LOADER_DRIVER_OVERRIDE || true
+unset WLR_RENDERER || true
+export PENUMBRA_BACKEND=native
+export LIBGL_ALWAYS_SOFTWARE=1
+export PENUMBRA_FORCE_SOFTWARE=1
+export PENUMBRA_RENDERER=software
+export SLINT_BACKEND=winit-software
+exec /usr/local/bin/penumbra-session

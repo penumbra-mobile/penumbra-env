@@ -11,17 +11,35 @@ use tracing::{debug, info};
 
 use crate::GreeterWindow;
 
-const BACKLIGHT_PATH: &str = "/sys/class/backlight/backlight/brightness";
+fn find_backlight_dir() -> Option<std::path::PathBuf> {
+    let entries = fs::read_dir("/sys/class/backlight").ok()?;
+    for entry in entries.flatten() {
+        let p = entry.path();
+        if p.join("brightness").exists() {
+            return Some(p);
+        }
+    }
+    None
+}
 
 fn read_current_brightness() -> u32 {
-    fs::read_to_string(BACKLIGHT_PATH)
-        .ok()
+    find_backlight_dir()
+        .and_then(|dir| fs::read_to_string(dir.join("brightness")).ok())
         .and_then(|s| s.trim().parse().ok())
-        .unwrap_or(1156)
+        .unwrap_or(1023)
 }
 
 fn write_brightness(val: u32) {
-    if let Err(e) = fs::write(BACKLIGHT_PATH, val.to_string()) {
+    let Some(dir) = find_backlight_dir() else {
+        debug!("No backlight device found under /sys/class/backlight");
+        return;
+    };
+    if val == 0 {
+        let _ = fs::write(dir.join("bl_power"), "4");
+    } else {
+        let _ = fs::write(dir.join("bl_power"), "0");
+    }
+    if let Err(e) = fs::write(dir.join("brightness"), val.to_string()) {
         debug!("Failed to write brightness {}: {}", val, e);
     }
 }
@@ -148,6 +166,10 @@ pub fn start_button_listener(ui_weak: slint::Weak<GreeterWindow>) {
                     if let Some(start) = power_press_start {
                         if start.elapsed() >= Duration::from_millis(500) {
                             power_press_start = None;
+                            if is_screen_blanked {
+                                write_brightness(saved_brightness);
+                                is_screen_blanked = false;
+                            }
                             info!("Power button long-press detected -> Toggle Power Dialog");
                             let ui_handle = ui_weak.clone();
                             let _ = slint::invoke_from_event_loop(move || {
@@ -178,17 +200,10 @@ pub fn start_button_listener(ui_weak: slint::Weak<GreeterWindow>) {
                                 let code = u16::from_ne_bytes([buf[18], buf[19]]);
                                 let value = i32::from_ne_bytes([buf[20], buf[21], buf[22], buf[23]]);
 
-                                // If screen was blanked and any input event arrives, wake screen!
-                                if is_screen_blanked {
-                                    info!("Wake event received while screen blanked");
-                                    write_brightness(saved_brightness);
-                                    is_screen_blanked = false;
-                                }
-
                                 if type_ == 1 { // EV_KEY
                                     match code {
                                         115 => { // KEY_VOLUMEUP
-                                            if value == 1 || value == 2 {
+                                            if !is_screen_blanked && (value == 1 || value == 2) {
                                                 info!("Physical Volume UP pressed");
                                                 let new_vol = adjust_volume("5%+");
                                                 let ui_handle = ui_weak.clone();
@@ -227,7 +242,7 @@ pub fn start_button_listener(ui_weak: slint::Weak<GreeterWindow>) {
                                             }
                                         }
                                         114 => { // KEY_VOLUMEDOWN
-                                            if value == 1 || value == 2 {
+                                            if !is_screen_blanked && (value == 1 || value == 2) {
                                                 info!("Physical Volume DOWN pressed");
                                                 let new_vol = adjust_volume("5%-");
                                                 let ui_handle = ui_weak.clone();
@@ -297,13 +312,18 @@ pub fn start_button_listener(ui_weak: slint::Weak<GreeterWindow>) {
                                                         thread::sleep(Duration::from_millis(20));
                                                         if !dialog_dismissed.load(Ordering::SeqCst) {
                                                             let curr_b = read_current_brightness();
-                                                            if curr_b > 0 {
+                                                            if !is_screen_blanked && curr_b > 0 {
                                                                 saved_brightness = curr_b;
                                                                 write_brightness(0);
                                                                 is_screen_blanked = true;
+                                                                info!("Screen blanked (saved brightness {})", saved_brightness);
                                                             } else {
+                                                                if saved_brightness == 0 {
+                                                                    saved_brightness = 1023;
+                                                                }
                                                                 write_brightness(saved_brightness);
                                                                 is_screen_blanked = false;
+                                                                info!("Screen unblanked (restored brightness {})", saved_brightness);
                                                             }
                                                         }
                                                     }
