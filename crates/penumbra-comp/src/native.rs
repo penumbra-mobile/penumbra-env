@@ -8,7 +8,7 @@ use smithay::{
         allocator::{
             dmabuf::Dmabuf,
             gbm::{GbmAllocator, GbmBufferFlags, GbmDevice},
-            Format, Fourcc, Modifier,
+            Format, Fourcc, Modifier, Buffer as _,
         },
         drm::{DrmDevice, DrmDeviceFd, GbmBufferedSurface},
         egl::{EGLContext, EGLDevice, EGLDisplay},
@@ -101,7 +101,17 @@ fn read_drm_flag(env_key: &str, conf_key: &str) -> bool {
     false
 }
 
-fn filter_drm_formats(formats: &[Format], no_modifiers: bool) -> Vec<Format> {
+fn filter_drm_formats(formats: &[Format], no_modifiers: bool, prefer_linear: bool) -> Vec<Format> {
+    if prefer_linear {
+        let linear: Vec<Format> = formats
+            .iter()
+            .copied()
+            .filter(|f| f.modifier == Modifier::Linear)
+            .collect();
+        if !linear.is_empty() {
+            return linear;
+        }
+    }
     if !no_modifiers {
         return formats.to_vec();
     }
@@ -128,7 +138,108 @@ fn filter_drm_formats(formats: &[Format], no_modifiers: bool) -> Vec<Format> {
     }
 }
 
-type NativeSurface = GbmBufferedSurface<GbmAllocator<DrmDeviceFd>, ()>;
+fn dmabuf_with_linear_modifier(src: &Dmabuf) -> Option<Dmabuf> {
+    use smithay::backend::allocator::dmabuf::DmabufFlags;
+    use smithay::backend::allocator::Buffer;
+    let mut builder = Dmabuf::builder(
+        src.size(),
+        src.format().code,
+        Modifier::Linear,
+        DmabufFlags::empty(),
+    );
+    for (idx, ((fd, offset), stride)) in src
+        .handles()
+        .zip(src.offsets())
+        .zip(src.strides())
+        .enumerate()
+    {
+        let owned = fd.try_clone_to_owned().ok()?;
+        if !builder.add_plane(owned, idx as u32, offset, stride) {
+            return None;
+        }
+    }
+    if let Some(node) = src.node() {
+        builder.set_node(node);
+    }
+    builder.build()
+}
+
+fn find_gpu_render_node() -> Option<smithay::backend::drm::DrmNode> {
+    let mut candidates: Vec<std::path::PathBuf> = std::fs::read_dir("/dev/dri")
+        .ok()?
+        .filter_map(|e| e.ok().map(|e| e.path()))
+        .filter(|p| {
+            p.file_name()
+                .and_then(|n| n.to_str())
+                .is_some_and(|n| n.starts_with("renderD"))
+        })
+        .collect();
+    candidates.sort();
+    // Prefer non-display-only GPU render nodes (e.g. sgpu renderD129 over exynos-drm renderD128).
+    let preferred = candidates.iter().find(|p| {
+        let Some(name) = p.file_name().and_then(|n| n.to_str()) else {
+            return false;
+        };
+        let driver_link = format!("/sys/class/drm/{name}/device/driver");
+        let driver = std::fs::read_link(&driver_link)
+            .ok()
+            .and_then(|d| d.file_name().map(|f| f.to_string_lossy().into_owned()))
+            .unwrap_or_default();
+        !matches!(
+            driver.as_str(),
+            "exynos-drm" | "vgem" | "vkms" | "simple-framebuffer" | ""
+        )
+    });
+    preferred
+        .or_else(|| candidates.first())
+        .and_then(|p| smithay::backend::drm::DrmNode::from_path(p).ok())
+}
+
+#[derive(Clone)]
+pub struct PenumbraGbmAllocator {
+    inner: GbmAllocator<DrmDeviceFd>,
+    prefer_linear_modifier: bool,
+}
+
+impl smithay::backend::allocator::Allocator for PenumbraGbmAllocator {
+    type Buffer = smithay::backend::allocator::gbm::GbmBuffer;
+    type Error = std::io::Error;
+
+    fn create_buffer(
+        &mut self,
+        width: u32,
+        height: u32,
+        fourcc: Fourcc,
+        modifiers: &[Modifier],
+    ) -> Result<Self::Buffer, Self::Error> {
+        if self.prefer_linear_modifier
+            && !modifiers.contains(&Modifier::Linear)
+            && modifiers.iter().all(|m| *m == Modifier::Invalid)
+        {
+            if let Ok(buf) = self.inner.create_buffer_with_flags(
+                width,
+                height,
+                fourcc,
+                &[Modifier::Linear],
+                GbmBufferFlags::RENDERING | GbmBufferFlags::SCANOUT,
+            ) {
+                return Ok(buf);
+            }
+            if let Ok(buf) = self.inner.create_buffer_with_flags(
+                width,
+                height,
+                fourcc,
+                &[Modifier::Invalid],
+                GbmBufferFlags::RENDERING | GbmBufferFlags::SCANOUT | GbmBufferFlags::LINEAR,
+            ) {
+                return Ok(buf);
+            }
+        }
+        self.inner.create_buffer(width, height, fourcc, modifiers)
+    }
+}
+
+type NativeSurface = GbmBufferedSurface<PenumbraGbmAllocator, ()>;
 
 /// Logical phone canvas to physical panel mapping: uniform scale plus letterbox offset.
 #[derive(Clone, Copy)]
@@ -192,7 +303,7 @@ struct NativeState {
     externals: std::collections::HashMap<smithay::reexports::drm::control::crtc::Handle, KmsOutputSurface>,
     device: DrmDevice,
     drm_fd: DrmDeviceFd,
-    allocator: GbmAllocator<DrmDeviceFd>,
+    allocator: PenumbraGbmAllocator,
     renderer_formats: Vec<smithay::backend::allocator::Format>,
     dh: smithay::reexports::wayland_server::DisplayHandle,
     renderer: GlesRenderer,
@@ -280,7 +391,11 @@ impl NativeState {
 
             let no_mods = read_drm_flag("PENUMBRA_DRM_NO_MODIFIERS", "no_modifiers")
                 || read_drm_flag("PENUMBRA_EXTERNAL_DRM_NO_MODIFIERS", "external_no_modifiers");
-            let ext_formats = filter_drm_formats(&self.renderer_formats, no_mods);
+            let ext_formats = filter_drm_formats(
+                &self.renderer_formats,
+                no_mods,
+                self.allocator.prefer_linear_modifier,
+            );
             if no_mods {
                 tracing::info!(connector = %discovered_conn.name, count = ext_formats.len(), "Using linear-only DRM formats (no_modifiers) for external display");
             }
@@ -749,6 +864,7 @@ fn overview_elements(
 fn render_frame(state: &mut NativeState, buffer: &mut Dmabuf, age: usize) -> Result<(), Box<dyn Error>> {
     let NativeState {
         primary,
+        allocator,
         renderer,
         is_software_egl,
         canvas: state_canvas,
@@ -757,6 +873,7 @@ fn render_frame(state: &mut NativeState, buffer: &mut Dmabuf, age: usize) -> Res
         ..
     } = state;
     let is_software_egl = *is_software_egl;
+    let is_zink = allocator.prefer_linear_modifier;
     let (width, height) = primary.surface.current_mode().size();
     let size: Size<i32, Physical> = (width as i32, height as i32).into();
     let transform = server.output_a.current_transform();
@@ -1011,7 +1128,12 @@ fn render_frame(state: &mut NativeState, buffer: &mut Dmabuf, age: usize) -> Res
         None
     };
 
-    let mut framebuffer = renderer.bind(buffer)?;
+    let mut linear_buf = if is_zink && buffer.format().modifier == Modifier::Invalid {
+        dmabuf_with_linear_modifier(buffer)
+    } else {
+        None
+    };
+    let mut framebuffer = renderer.bind(linear_buf.as_mut().unwrap_or(buffer))?;
     let mut damage_clips: Option<Vec<Rectangle<i32, Physical>>> = None;
 
     if let Some(scene_id) = scene_tex_id {
@@ -1299,6 +1421,7 @@ fn render_external_frame(
     ext: &mut KmsOutputSurface,
     buffer: &mut Dmabuf,
     started: Instant,
+    is_zink: bool,
 ) -> Result<(), Box<dyn Error>> {
     let (width, height) = ext.mode.size();
     let size: Size<i32, Physical> = (width as i32, height as i32).into();
@@ -1437,7 +1560,12 @@ fn render_external_frame(
         }
     }
 
-    let mut framebuffer = renderer.bind(buffer)?;
+    let mut linear_buf = if is_zink && buffer.format().modifier == Modifier::Invalid {
+        dmabuf_with_linear_modifier(buffer)
+    } else {
+        None
+    };
+    let mut framebuffer = renderer.bind(linear_buf.as_mut().unwrap_or(buffer))?;
     let mut frame = renderer.render(&mut framebuffer, size, server.output_a.current_transform())?;
     frame.clear(Color32F::new(0.04, 0.04, 0.06, 1.0), &[damage])?;
 
@@ -1516,30 +1644,80 @@ fn render_external_frame(
 pub fn run(_compositor: &mut PenumbraCompositor) -> Result<(), Box<dyn Error>> {
     let (mut session, session_notifier) = LibSeatSession::new()?;
     let udev = UdevBackend::new(session.seat())?;
-    let (_, path) = udev
+    let mut drm_candidates: Vec<std::path::PathBuf> = udev
         .device_list()
-        .next()
-        .ok_or("libseat reported no DRM devices")?;
-    tracing::info!(device = ?path, "Opening native DRM device");
-    let fd = session.open(
-        path,
-        OFlags::RDWR | OFlags::CLOEXEC | OFlags::NOCTTY | OFlags::NONBLOCK,
-    )?;
-    let drm_fd = DrmDeviceFd::new(DeviceFd::from(fd));
-    let (mut device, _drm_notifier) = DrmDevice::new(drm_fd.clone(), false)
-        .map_err(|error| format!("failed to initialize DRM device {:?}: {error}", path))?;
+        .map(|(_, p)| p.to_path_buf())
+        .collect();
+    drm_candidates.sort();
+    if drm_candidates.is_empty() {
+        return Err("libseat reported no DRM devices".into());
+    }
+    if let Ok(explicit) = std::env::var("PENUMBRA_DRM_DEVICE")
+        .or_else(|_| std::env::var("WLR_DRM_DEVICES"))
+    {
+        let explicit_paths: Vec<std::path::PathBuf> = explicit
+            .split(':')
+            .filter(|s| !s.is_empty())
+            .map(std::path::PathBuf::from)
+            .collect();
+        if !explicit_paths.is_empty() {
+            drm_candidates.sort_by_key(|p| {
+                explicit_paths
+                    .iter()
+                    .position(|e| e == p)
+                    .unwrap_or(usize::MAX)
+            });
+        }
+    }
 
-    let resources = drm_fd.resource_handles()?;
-    let connector_handle = resources
-        .connectors()
-        .iter()
-        .find_map(|handle| {
+    let mut selected = None;
+    for candidate in &drm_candidates {
+        tracing::info!(device = ?candidate, "Probing native DRM device");
+        let fd = match session.open(
+            candidate,
+            OFlags::RDWR | OFlags::CLOEXEC | OFlags::NOCTTY | OFlags::NONBLOCK,
+        ) {
+            Ok(fd) => fd,
+            Err(err) => {
+                tracing::warn!(device = ?candidate, ?err, "Failed to open DRM device");
+                continue;
+            }
+        };
+        let drm_fd = DrmDeviceFd::new(DeviceFd::from(fd));
+        let (device, drm_notifier) = match DrmDevice::new(drm_fd.clone(), false) {
+            Ok(res) => res,
+            Err(err) => {
+                tracing::warn!(device = ?candidate, ?err, "Failed to initialize DRM device");
+                continue;
+            }
+        };
+        let Ok(resources) = drm_fd.resource_handles() else {
+            continue;
+        };
+        let connector_handle = resources.connectors().iter().find_map(|handle| {
             let info = drm_fd.get_connector(*handle, true).ok()?;
             (info.state() == connector::State::Connected && !info.modes().is_empty())
                 .then_some((*handle, info))
-        })
-        .ok_or("no connected DRM connector with a mode")?;
-    let (connector_handle, connector_info) = connector_handle;
+        });
+        if let Some((connector_handle, connector_info)) = connector_handle {
+            selected = Some((
+                candidate.clone(),
+                drm_fd,
+                device,
+                drm_notifier,
+                resources,
+                connector_handle,
+                connector_info,
+            ));
+            break;
+        }
+        tracing::info!(device = ?candidate, "DRM device has no connected connector with a mode; skipping");
+    }
+
+    let (path_buf, drm_fd, mut device, _drm_notifier, resources, connector_handle, connector_info) =
+        selected.ok_or("no connected DRM connector with a mode")?;
+    let path = path_buf.as_path();
+    tracing::info!(device = ?path, "Selected primary native DRM device");
     let mode = connector_info
         .modes()
         .iter()
@@ -1587,35 +1765,86 @@ pub fn run(_compositor: &mut PenumbraCompositor) -> Result<(), Box<dyn Error>> {
                     || candidate.render_device_path().ok().as_deref() == Some(path)
             })
         });
-    let is_software_egl = egl_device.is_none();
-    let dmabuf_render_node = egl_device
-        .as_ref()
-        .and_then(|d| d.render_device_path().ok())
-        .and_then(|p| smithay::backend::drm::DrmNode::from_path(p).ok())
-        .or_else(|| smithay::backend::drm::DrmNode::from_path(path).ok());
-    let egl_display = if let Some(egl_device) = egl_device {
-        unsafe { EGLDisplay::new(egl_device)? }
+    let egl_display = if let Some(ref egl_device) = egl_device {
+        unsafe { EGLDisplay::new(egl_device.clone())? }
     } else {
         tracing::warn!(
             device = %path.display(),
-            "No matching EGLDevice for DRM node; falling back to GBM EGLDisplay (software/llvmpipe)"
+            "No matching EGLDevice for DRM node; initializing GBM EGLDisplay"
         );
         unsafe { EGLDisplay::new(gbm.clone())? }
     };
     let egl_context = EGLContext::new(&egl_display)?;
-    let renderer = unsafe { GlesRenderer::new(egl_context)? };
-    let renderer_formats = renderer.dmabuf_formats().into_iter().collect::<Vec<_>>();
-    let allocator = GbmAllocator::new(
-        gbm.clone(),
-        GbmBufferFlags::RENDERING | GbmBufferFlags::SCANOUT,
+    let mut renderer = unsafe { GlesRenderer::new(egl_context)? };
+    let gl_renderer_name = renderer
+        .with_context(|gl| unsafe {
+            let ptr = gl.GetString(smithay::backend::renderer::gles::ffi::RENDERER);
+            if ptr.is_null() {
+                String::new()
+            } else {
+                std::ffi::CStr::from_ptr(ptr as *const std::ffi::c_char)
+                    .to_string_lossy()
+                    .into_owned()
+            }
+        })
+        .unwrap_or_default();
+    let gl_lower = gl_renderer_name.to_ascii_lowercase();
+    let is_zink = gl_lower.contains("zink")
+        || std::env::var("MESA_LOADER_DRIVER_OVERRIDE").as_deref() == Ok("zink");
+    let is_software_egl = gl_lower.contains("llvmpipe")
+        || gl_lower.contains("softpipe")
+        || gl_lower.contains("swrast")
+        || (egl_device.is_none() && !is_zink);
+    let dmabuf_render_node = if is_zink {
+        find_gpu_render_node()
+            .or_else(|| {
+                egl_device
+                    .as_ref()
+                    .and_then(|d| d.render_device_path().ok())
+                    .and_then(|p| smithay::backend::drm::DrmNode::from_path(p).ok())
+            })
+            .or_else(|| smithay::backend::drm::DrmNode::from_path(path).ok())
+    } else {
+        egl_device
+            .as_ref()
+            .and_then(|d| d.render_device_path().ok())
+            .and_then(|p| smithay::backend::drm::DrmNode::from_path(p).ok())
+            .or_else(|| {
+                if !is_software_egl {
+                    find_gpu_render_node()
+                } else {
+                    None
+                }
+            })
+            .or_else(|| smithay::backend::drm::DrmNode::from_path(path).ok())
+    };
+    tracing::info!(
+        gl_renderer = %gl_renderer_name,
+        is_zink,
+        is_software_egl,
+        dmabuf_render_node = ?dmabuf_render_node,
+        "Initialized native GLES renderer"
     );
-    let primary_no_mods = read_drm_flag("PENUMBRA_DRM_NO_MODIFIERS", "no_modifiers") || is_software_egl;
-    let primary_formats = filter_drm_formats(&renderer_formats, primary_no_mods);
+    let renderer_formats = renderer.dmabuf_formats().into_iter().collect::<Vec<_>>();
+    let allocator = PenumbraGbmAllocator {
+        inner: GbmAllocator::new(
+            gbm.clone(),
+            if is_zink {
+                GbmBufferFlags::RENDERING | GbmBufferFlags::SCANOUT | GbmBufferFlags::LINEAR
+            } else {
+                GbmBufferFlags::RENDERING | GbmBufferFlags::SCANOUT
+            },
+        ),
+        prefer_linear_modifier: is_zink,
+    };
+    let primary_no_mods =
+        read_drm_flag("PENUMBRA_DRM_NO_MODIFIERS", "no_modifiers") || is_software_egl;
+    let primary_formats = filter_drm_formats(&renderer_formats, primary_no_mods, is_zink);
     let surface = GbmBufferedSurface::<_, ()>::new(
         drm_surface,
         allocator.clone(),
         &[Fourcc::Abgr8888, Fourcc::Argb8888],
-        primary_formats,
+        primary_formats.clone(),
     )?;
 
     let socket_name = &_compositor.args.socket;
@@ -1625,17 +1854,22 @@ pub fn run(_compositor: &mut PenumbraCompositor) -> Result<(), Box<dyn Error>> {
     let compositor_state = CompositorState::new::<PenumbraServerState>(&dh);
     let shm_state = ShmState::new::<PenumbraServerState>(&dh, vec![]);
     let mut dmabuf_state = smithay::wayland::dmabuf::DmabufState::new();
+    let dmabuf_formats = if is_zink {
+        &primary_formats
+    } else {
+        &renderer_formats
+    };
     let _dmabuf_global = if let Some(node) = dmabuf_render_node {
         match smithay::wayland::dmabuf::DmabufFeedbackBuilder::new(
             node.dev_id(),
-            renderer_formats.iter().copied(),
+            dmabuf_formats.iter().copied(),
         )
         .build()
         {
             Ok(feedback) => {
                 tracing::info!(
                     render_node = ?node,
-                    formats = renderer_formats.len(),
+                    formats = dmabuf_formats.len(),
                     "Advertising zwp_linux_dmabuf_v1 with render node feedback"
                 );
                 dmabuf_state.create_global_with_default_feedback::<PenumbraServerState>(
@@ -1645,15 +1879,15 @@ pub fn run(_compositor: &mut PenumbraCompositor) -> Result<(), Box<dyn Error>> {
             }
             Err(e) => {
                 tracing::warn!("DmabufFeedbackBuilder failed ({}); using v3 dmabuf global", e);
-                dmabuf_state.create_global::<PenumbraServerState>(&dh, renderer_formats.iter().copied())
+                dmabuf_state.create_global::<PenumbraServerState>(&dh, dmabuf_formats.iter().copied())
             }
         }
     } else {
         tracing::info!(
-            formats = renderer_formats.len(),
+            formats = dmabuf_formats.len(),
             "Advertising zwp_linux_dmabuf_v1 global (v3)"
         );
-        dmabuf_state.create_global::<PenumbraServerState>(&dh, renderer_formats.iter().copied())
+        dmabuf_state.create_global::<PenumbraServerState>(&dh, dmabuf_formats.iter().copied())
     };
     let mut seat_state = smithay::input::SeatState::new();
     let mut seat = seat_state.new_wl_seat(&dh, "penumbra-seat");
@@ -2053,6 +2287,7 @@ pub fn run(_compositor: &mut PenumbraCompositor) -> Result<(), Box<dyn Error>> {
                         ext,
                         &mut ext_buffer,
                         state.started,
+                        state.allocator.prefer_linear_modifier,
                     ) {
                         tracing::error!(error = %error, connector = ?ext.connector, "Native external frame render failed");
                         all_rendered = false;

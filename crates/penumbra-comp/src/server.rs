@@ -2129,13 +2129,23 @@ impl PenumbraServerState {
     }
 
     pub fn toggle_screen_blanking(&mut self) {
-        let backlight_file = "/sys/class/backlight/backlight/brightness";
+        let backlight_dir = std::fs::read_dir("/sys/class/backlight")
+            .ok()
+            .and_then(|entries| {
+                entries
+                    .flatten()
+                    .map(|e| e.path())
+                    .find(|p| p.join("brightness").exists())
+            });
         let blank_flag_path = crate::phone::runtime_path("penumbra-screen-blanked");
         if self.screen_blanked {
-            let restore = if self.saved_brightness > 0 { self.saved_brightness } else { 1500 };
+            let restore = if self.saved_brightness > 0 { self.saved_brightness } else { 1023 };
             info!("Unblanking screen, restoring brightness to {}", restore);
             let _ = std::fs::write(&blank_flag_path, "0");
-            let _ = std::fs::write(backlight_file, restore.to_string());
+            if let Some(ref dir) = backlight_dir {
+                let _ = std::fs::write(dir.join("bl_power"), "0");
+                let _ = std::fs::write(dir.join("brightness"), restore.to_string());
+            }
             self.screen_blanked = false;
             self.primary_dirty = true;
             self.external_dirty = true;
@@ -2143,16 +2153,21 @@ impl PenumbraServerState {
                 let _ = std::fs::write("/tmp/penumbra-lock.cmd", "lock\n");
             }
         } else {
-            if let Ok(cur_str) = std::fs::read_to_string(backlight_file) {
-                if let Ok(cur) = cur_str.trim().parse::<u32>() {
-                    if cur > 0 {
-                        self.saved_brightness = cur;
+            if let Some(ref dir) = backlight_dir {
+                if let Ok(cur_str) = std::fs::read_to_string(dir.join("brightness")) {
+                    if let Ok(cur) = cur_str.trim().parse::<u32>() {
+                        if cur > 0 {
+                            self.saved_brightness = cur;
+                        }
                     }
                 }
             }
             info!("Blanking screen (turning off backlight)");
             let _ = std::fs::write(&blank_flag_path, "1");
-            let _ = std::fs::write(backlight_file, "0");
+            if let Some(ref dir) = backlight_dir {
+                let _ = std::fs::write(dir.join("brightness"), "0");
+                let _ = std::fs::write(dir.join("bl_power"), "4");
+            }
             self.screen_blanked = true;
             if let Some(touch) = self.seat.get_touch() {
                 touch.cancel(self);
