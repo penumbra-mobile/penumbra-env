@@ -7,12 +7,12 @@ url="https://github.com/penumbra-mobile/penumbra-env"
 arch="aarch64"
 license="MIT OR Apache-2.0"
 depends="
-	musl mesa-dri-gallium mesa-egl mesa-gles
-	libdrm libinput libseat eudev wayland-libs
+	mesa-dri-gallium mesa-egl mesa-gles
+	libdrm libinput libseat
 	libxkbcommon fontconfig freetype dbus openssl sqlite-libs zlib
 	greetd cage gtk+3.0 bash
 "
-options="!check !strip !docs !libtool"
+options="!check !strip !docs !libtool !fhs"
 
 prepare() {
 	mkdir -p "$builddir"
