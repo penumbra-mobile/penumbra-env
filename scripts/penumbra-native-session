@@ -17,8 +17,10 @@ done
 
 export PENUMBRA_BACKEND=native
 if [ -e /dev/dri/renderD128 ] || [ -e /dev/dri/renderD129 ]; then
-    if grep -qs '^DRIVER=sgpu$' /sys/class/drm/renderD*/device/uevent 2>/dev/null; then
-        export MESA_LOADER_DRIVER_OVERRIDE="${MESA_LOADER_DRIVER_OVERRIDE:-zink}"
+    if grep -qsE '^DRIVER=(sgpu|amdgpu-exynos)$' /sys/class/drm/renderD*/device/uevent 2>/dev/null; then
+        export PENUMBRA_COMP_ZINK=1
+        export PENUMBRA_RENDERER="${PENUMBRA_RENDERER:-software}"
+        export GSK_RENDERER="${GSK_RENDERER:-cairo}"
     fi
 else
     unset MESA_LOADER_DRIVER_OVERRIDE || true

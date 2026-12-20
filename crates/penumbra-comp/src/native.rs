@@ -138,13 +138,13 @@ fn filter_drm_formats(formats: &[Format], no_modifiers: bool, prefer_linear: boo
     }
 }
 
-fn dmabuf_with_linear_modifier(src: &Dmabuf) -> Option<Dmabuf> {
+fn dmabuf_with_modifier(src: &Dmabuf, modifier: Modifier) -> Option<Dmabuf> {
     use smithay::backend::allocator::dmabuf::DmabufFlags;
     use smithay::backend::allocator::Buffer;
     let mut builder = Dmabuf::builder(
         src.size(),
         src.format().code,
-        Modifier::Linear,
+        modifier,
         DmabufFlags::empty(),
     );
     for (idx, ((fd, offset), stride)) in src
@@ -198,6 +198,8 @@ fn find_gpu_render_node() -> Option<smithay::backend::drm::DrmNode> {
 #[derive(Clone)]
 pub struct PenumbraGbmAllocator {
     inner: GbmAllocator<DrmDeviceFd>,
+    card_gbm: GbmDevice<DrmDeviceFd>,
+    gpu_allocator: Option<GbmAllocator<DrmDeviceFd>>,
     prefer_linear_modifier: bool,
 }
 
@@ -212,6 +214,45 @@ impl smithay::backend::allocator::Allocator for PenumbraGbmAllocator {
         fourcc: Fourcc,
         modifiers: &[Modifier],
     ) -> Result<Self::Buffer, Self::Error> {
+        if self.prefer_linear_modifier {
+            if let Some(ref mut gpu_alloc) = self.gpu_allocator {
+                use smithay::backend::allocator::dmabuf::AsDmabuf;
+                static LOG_ALLOC_ONCE: std::sync::Once = std::sync::Once::new();
+                match gpu_alloc.create_buffer_with_flags(
+                    width,
+                    height,
+                    fourcc,
+                    &[Modifier::Linear],
+                    GbmBufferFlags::RENDERING | GbmBufferFlags::LINEAR,
+                ) {
+                    Ok(gpu_buf) => match gpu_buf.export() {
+                        Ok(dmabuf) => {
+                            let implicit_dmabuf =
+                                dmabuf_with_modifier(&dmabuf, Modifier::Invalid).unwrap_or(dmabuf);
+                            match implicit_dmabuf
+                                .import_to(&self.card_gbm, GbmBufferFlags::SCANOUT)
+                                .or_else(|_| {
+                                    implicit_dmabuf.import_to(
+                                        &self.card_gbm,
+                                        GbmBufferFlags::SCANOUT | GbmBufferFlags::LINEAR,
+                                    )
+                                }) {
+                                Ok(imported) => return Ok(imported),
+                                Err(err) => LOG_ALLOC_ONCE.call_once(|| {
+                                    tracing::warn!(?err, "gpu_buf import_to card_gbm failed");
+                                }),
+                            }
+                        }
+                        Err(err) => LOG_ALLOC_ONCE.call_once(|| {
+                            tracing::warn!(?err, "gpu_buf.export() failed");
+                        }),
+                    },
+                    Err(err) => LOG_ALLOC_ONCE.call_once(|| {
+                        tracing::warn!(?err, "gpu_alloc.create_buffer_with_flags failed");
+                    }),
+                }
+            }
+        }
         if self.prefer_linear_modifier
             && !modifiers.contains(&Modifier::Linear)
             && modifiers.iter().all(|m| *m == Modifier::Invalid)
@@ -288,6 +329,9 @@ pub struct KmsOutputSurface {
     pub mode: smithay::reexports::drm::control::Mode,
     pub damage_tracker: OutputDamageTracker,
     pub tracker_key: (i32, i32, i32, Transform),
+    pub offscreen_rb: Option<smithay::backend::renderer::gles::GlesRenderbuffer>,
+    pub offscreen_size: (i32, i32),
+    pub use_offscreen_fb: bool,
 }
 
 smithay::backend::renderer::element::render_elements! {
@@ -475,6 +519,9 @@ impl NativeState {
                 mode: drm_mode,
                 damage_tracker: OutputDamageTracker::new(mode_sz, 1.0, Transform::Normal),
                 tracker_key: (mode_sz.0, mode_sz.1, 100, Transform::Normal),
+                offscreen_rb: None,
+                offscreen_size: (0, 0),
+                use_offscreen_fb: false,
             });
             self.server.external_dirty = true;
             tracing::info!(connector = %discovered_conn.name, mode = ?mode_ext, pos = ?out_pos, "External desktop output successfully initialized");
@@ -926,6 +973,7 @@ fn render_frame(state: &mut NativeState, buffer: &mut Dmabuf, age: usize) -> Res
 
     // Occlusion culling: skip hidden background/overview layers when an opaque fullscreen app
     // or fully open AppDrawer covers the canvas without active transitions.
+    // Only an opaque resting app occludes the background; AppDrawer uses a translucent scrim.
     let app_occludes_bg = server.phone_app_visible()
         && server.shell_state.mode == PhoneMode::App
         && !server.nav_gesture_active
@@ -933,7 +981,7 @@ fn render_frame(state: &mut NativeState, buffer: &mut Dmabuf, age: usize) -> Res
         && !server.is_nav_animating()
         && qs_progress <= 0.001
         && app_drawer_progress <= 0.001;
-    let drawer_occludes_bg = app_drawer_progress >= 0.999 && qs_progress <= 0.001;
+    let drawer_occludes_bg = false;
 
     // Phone Layer 0: homescreen and wallpaper on the background layer (stationary, unshifted).
     let background = if app_occludes_bg || drawer_occludes_bg {
@@ -1128,12 +1176,53 @@ fn render_frame(state: &mut NativeState, buffer: &mut Dmabuf, age: usize) -> Res
         None
     };
 
-    let mut linear_buf = if is_zink && buffer.format().modifier == Modifier::Invalid {
-        dmabuf_with_linear_modifier(buffer)
+    let buf_fourcc = buffer.format().code;
+    let mut linear_buf = if !primary.use_offscreen_fb
+        && is_zink
+        && buffer.format().modifier == Modifier::Invalid
+    {
+        dmabuf_with_modifier(buffer, Modifier::Linear)
     } else {
         None
     };
-    let mut framebuffer = renderer.bind(linear_buf.as_mut().unwrap_or(buffer))?;
+    let mut offscreen_fresh = false;
+    let mut framebuffer = if primary.use_offscreen_fb {
+        use smithay::backend::renderer::Offscreen;
+        let target_sz = (width as i32, height as i32);
+        if primary.offscreen_rb.is_none() || primary.offscreen_size != target_sz {
+            let rb: smithay::backend::renderer::gles::GlesRenderbuffer = renderer.create_buffer(
+                buf_fourcc,
+                size.to_logical(1)
+                    .to_buffer(1, smithay::utils::Transform::Normal),
+            )?;
+            primary.offscreen_rb = Some(rb);
+            primary.offscreen_size = target_sz;
+            offscreen_fresh = true;
+        }
+        renderer.bind(primary.offscreen_rb.as_mut().unwrap())?
+    } else {
+        match renderer.bind(linear_buf.as_mut().unwrap_or(buffer)) {
+            Ok(fb) => fb,
+            Err(bind_err) => {
+                use smithay::backend::renderer::Offscreen;
+                tracing::warn!(
+                    ?bind_err,
+                    "Direct dmabuf bind failed; switching output to persistent GlesRenderbuffer"
+                );
+                let target_sz = (width as i32, height as i32);
+                let rb: smithay::backend::renderer::gles::GlesRenderbuffer = renderer.create_buffer(
+                    buf_fourcc,
+                    size.to_logical(1)
+                        .to_buffer(1, smithay::utils::Transform::Normal),
+                )?;
+                primary.offscreen_rb = Some(rb);
+                primary.offscreen_size = target_sz;
+                primary.use_offscreen_fb = true;
+                offscreen_fresh = true;
+                renderer.bind(primary.offscreen_rb.as_mut().unwrap())?
+            }
+        }
+    };
     let mut damage_clips: Option<Vec<Rectangle<i32, Physical>>> = None;
 
     if let Some(scene_id) = scene_tex_id {
@@ -1225,7 +1314,12 @@ fn render_frame(state: &mut NativeState, buffer: &mut Dmabuf, age: usize) -> Res
             tracked.extend(blurred_bg.into_iter().map(PhoneElement::from));
             tracked.extend(background.into_iter().map(PhoneElement::from));
 
-            let (dmg, _) = primary.damage_tracker.damage_output(age, &tracked)?;
+            let tracker_age = if primary.use_offscreen_fb {
+                if offscreen_fresh { 0 } else { 1 }
+            } else {
+                age
+            };
+            let (dmg, _) = primary.damage_tracker.damage_output(tracker_age, &tracked)?;
             let draw_rects: Vec<Rectangle<i32, Physical>> = if screenshot_req {
                 vec![damage]
             } else {
@@ -1299,6 +1393,46 @@ fn render_frame(state: &mut NativeState, buffer: &mut Dmabuf, age: usize) -> Res
             }
             frame.finish()?.wait()?;
         }
+    }
+
+    if primary.use_offscreen_fb {
+        use smithay::backend::allocator::dmabuf::{DmabufMappingMode, DmabufSyncFlags};
+        use smithay::backend::renderer::ExportMem;
+        let buf_rect = Rectangle::<i32, smithay::utils::Buffer>::from_size(
+            (width as i32, height as i32).into(),
+        );
+        let mapping = renderer.copy_framebuffer(&framebuffer, buf_rect, buf_fourcc)?;
+        drop(framebuffer);
+        let pixels = renderer.map_texture(&mapping)?;
+        let dst_stride = buffer.strides().next().unwrap_or((width as u32) * 4) as usize;
+        let src_stride = (width * 4) as usize;
+        let _ = buffer.sync_plane(0, DmabufSyncFlags::START | DmabufSyncFlags::WRITE);
+        let dst_map = buffer.map_plane(0, DmabufMappingMode::WRITE)?;
+        let dst_slice =
+            unsafe { std::slice::from_raw_parts_mut(dst_map.ptr() as *mut u8, dst_map.length()) };
+        for row in 0..(height as usize) {
+            let src_off = row * src_stride;
+            let dst_off = row * dst_stride;
+            if src_off + src_stride <= pixels.len() && dst_off + src_stride <= dst_slice.len() {
+                dst_slice[dst_off..dst_off + src_stride]
+                    .copy_from_slice(&pixels[src_off..src_off + src_stride]);
+            }
+        }
+        #[cfg(target_arch = "aarch64")]
+        unsafe {
+            let mut addr = (dst_slice.as_ptr() as usize) & !63;
+            let end = (dst_slice.as_ptr() as usize) + dst_slice.len();
+            while addr < end {
+                core::arch::asm!("dc cvac, {}", in(reg) addr, options(nostack, preserves_flags));
+                addr += 64;
+            }
+            core::arch::asm!("dsb sy", options(nostack, preserves_flags));
+        }
+        drop(dst_map);
+        let _ = buffer.sync_plane(0, DmabufSyncFlags::END | DmabufSyncFlags::WRITE);
+        damage_clips = None;
+    } else {
+        drop(framebuffer);
     }
 
     if std::path::Path::new("/tmp/open_shade").exists() {
@@ -1561,7 +1695,7 @@ fn render_external_frame(
     }
 
     let mut linear_buf = if is_zink && buffer.format().modifier == Modifier::Invalid {
-        dmabuf_with_linear_modifier(buffer)
+        dmabuf_with_modifier(buffer, Modifier::Linear)
     } else {
         None
     };
@@ -1757,20 +1891,47 @@ pub fn run(_compositor: &mut PenumbraCompositor) -> Result<(), Box<dyn Error>> {
 
     let drm_surface = device.create_surface(crtc, mode, &[connector_handle])?;
     let gbm = GbmDevice::new(drm_fd.clone())?;
-    let egl_device = EGLDevice::enumerate()
-        .ok()
-        .and_then(|mut devs| {
-            devs.find(|candidate| {
-                candidate.drm_device_path().ok().as_deref() == Some(path)
-                    || candidate.render_device_path().ok().as_deref() == Some(path)
+    let zink_override = std::env::var("MESA_LOADER_DRIVER_OVERRIDE").as_deref() == Ok("zink");
+    let zink_gpu_gbm = if zink_override {
+        find_gpu_render_node()
+            .and_then(|node| node.dev_path())
+            .and_then(|p| {
+                std::fs::OpenOptions::new()
+                    .read(true)
+                    .write(true)
+                    .open(&p)
+                    .ok()
+                    .map(|f| (p, DrmDeviceFd::new(DeviceFd::from(std::os::fd::OwnedFd::from(f)))))
             })
-        });
+            .and_then(|(p, fd)| GbmDevice::new(fd).ok().map(|g| (p, g)))
+    } else {
+        None
+    };
+    let egl_device = if zink_override {
+        None
+    } else {
+        EGLDevice::enumerate()
+            .ok()
+            .and_then(|mut devs| {
+                devs.find(|candidate| {
+                    candidate.drm_device_path().ok().as_deref() == Some(path)
+                        || candidate.render_device_path().ok().as_deref() == Some(path)
+                })
+            })
+    };
     let egl_display = if let Some(ref egl_device) = egl_device {
         unsafe { EGLDisplay::new(egl_device.clone())? }
+    } else if let Some((ref gpu_path, ref gpu_gbm)) = zink_gpu_gbm {
+        tracing::info!(
+            device = %gpu_path.display(),
+            "Initializing GBM EGLDisplay on Zink GPU render node"
+        );
+        unsafe { EGLDisplay::new(gpu_gbm.clone())? }
     } else {
-        tracing::warn!(
+        tracing::info!(
             device = %path.display(),
-            "No matching EGLDevice for DRM node; initializing GBM EGLDisplay"
+            zink_override,
+            "Initializing GBM EGLDisplay"
         );
         unsafe { EGLDisplay::new(gbm.clone())? }
     };
@@ -1835,6 +1996,13 @@ pub fn run(_compositor: &mut PenumbraCompositor) -> Result<(), Box<dyn Error>> {
                 GbmBufferFlags::RENDERING | GbmBufferFlags::SCANOUT
             },
         ),
+        card_gbm: gbm.clone(),
+        gpu_allocator: zink_gpu_gbm.as_ref().map(|(_, gpu_gbm)| {
+            GbmAllocator::new(
+                gpu_gbm.clone(),
+                GbmBufferFlags::RENDERING | GbmBufferFlags::LINEAR,
+            )
+        }),
         prefer_linear_modifier: is_zink,
     };
     let primary_no_mods =
@@ -1859,7 +2027,10 @@ pub fn run(_compositor: &mut PenumbraCompositor) -> Result<(), Box<dyn Error>> {
     } else {
         &renderer_formats
     };
-    let _dmabuf_global = if let Some(node) = dmabuf_render_node {
+    let _dmabuf_global = if is_zink {
+        tracing::info!("Skipping zwp_linux_dmabuf_v1 under Zink so Wayland clients use wl_shm");
+        None
+    } else if let Some(node) = dmabuf_render_node {
         match smithay::wayland::dmabuf::DmabufFeedbackBuilder::new(
             node.dev_id(),
             dmabuf_formats.iter().copied(),
@@ -1872,14 +2043,14 @@ pub fn run(_compositor: &mut PenumbraCompositor) -> Result<(), Box<dyn Error>> {
                     formats = dmabuf_formats.len(),
                     "Advertising zwp_linux_dmabuf_v1 with render node feedback"
                 );
-                dmabuf_state.create_global_with_default_feedback::<PenumbraServerState>(
+                Some(dmabuf_state.create_global_with_default_feedback::<PenumbraServerState>(
                     &dh,
                     &feedback,
-                )
+                ))
             }
             Err(e) => {
                 tracing::warn!("DmabufFeedbackBuilder failed ({}); using v3 dmabuf global", e);
-                dmabuf_state.create_global::<PenumbraServerState>(&dh, dmabuf_formats.iter().copied())
+                Some(dmabuf_state.create_global::<PenumbraServerState>(&dh, dmabuf_formats.iter().copied()))
             }
         }
     } else {
@@ -1887,7 +2058,7 @@ pub fn run(_compositor: &mut PenumbraCompositor) -> Result<(), Box<dyn Error>> {
             formats = dmabuf_formats.len(),
             "Advertising zwp_linux_dmabuf_v1 global (v3)"
         );
-        dmabuf_state.create_global::<PenumbraServerState>(&dh, dmabuf_formats.iter().copied())
+        Some(dmabuf_state.create_global::<PenumbraServerState>(&dh, dmabuf_formats.iter().copied()))
     };
     let mut seat_state = smithay::input::SeatState::new();
     let mut seat = seat_state.new_wl_seat(&dh, "penumbra-seat");
@@ -2062,6 +2233,9 @@ pub fn run(_compositor: &mut PenumbraCompositor) -> Result<(), Box<dyn Error>> {
             Transform::Normal,
         ),
         tracker_key: (mode.size().0 as i32, mode.size().1 as i32, 100, Transform::Normal),
+        offscreen_rb: None,
+        offscreen_size: (0, 0),
+        use_offscreen_fb: false,
     };
 
     let mut event_loop = smithay::reexports::calloop::EventLoop::<NativeState>::try_new()?;
@@ -2269,6 +2443,7 @@ pub fn run(_compositor: &mut PenumbraCompositor) -> Result<(), Box<dyn Error>> {
                 } else {
                     state.server.primary_dirty = false;
                     state.last_frame = Instant::now();
+                    let _ = state.display.flush_clients();
                 }
             }
         }

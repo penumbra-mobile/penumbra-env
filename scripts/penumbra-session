@@ -103,7 +103,11 @@ case "${PENUMBRA_BACKEND:-nested}" in
 esac
 printf '%s backend=%s host_wayland=%s\n' \
     "$(date -Iseconds)" "$backend_name" "${WAYLAND_DISPLAY:-unset}"
-penumbra-comp "${compositor_args[@]}" --socket wayland-penumbra-0 &
+if [[ "${PENUMBRA_COMP_ZINK:-0}" == "1" ]]; then
+    MESA_LOADER_DRIVER_OVERRIDE="${MESA_LOADER_DRIVER_OVERRIDE:-zink}" penumbra-comp "${compositor_args[@]}" --socket wayland-penumbra-0 &
+else
+    penumbra-comp "${compositor_args[@]}" --socket wayland-penumbra-0 &
+fi
 penumbra_comp_pid=$!
 printf '%s compositor_pid=%s\n' "$(date -Iseconds)" "$penumbra_comp_pid"
 

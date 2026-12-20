@@ -22,11 +22,19 @@ fn find_backlight_dir() -> Option<std::path::PathBuf> {
     None
 }
 
+fn read_max_brightness() -> u32 {
+    find_backlight_dir()
+        .and_then(|dir| fs::read_to_string(dir.join("max_brightness")).ok())
+        .and_then(|s| s.trim().parse().ok())
+        .filter(|&v: &u32| v > 0)
+        .unwrap_or(1023)
+}
+
 fn read_current_brightness() -> u32 {
     find_backlight_dir()
         .and_then(|dir| fs::read_to_string(dir.join("brightness")).ok())
         .and_then(|s| s.trim().parse().ok())
-        .unwrap_or(1023)
+        .unwrap_or_else(read_max_brightness)
 }
 
 fn write_brightness(val: u32) {
@@ -94,9 +102,10 @@ pub fn start_button_listener(ui_weak: slint::Weak<GreeterWindow>) {
 
         let mut power_press_start: Option<Instant> = None;
         let mut is_screen_blanked = false;
-        let mut saved_brightness = read_current_brightness();
+        let max_b = read_max_brightness();
+        let mut saved_brightness = read_current_brightness().min(max_b);
         if saved_brightness == 0 {
-            saved_brightness = 1156;
+            saved_brightness = (max_b / 2).max(1);
         }
 
         let volume_hud_epoch = Arc::new(Mutex::new(0u64));
@@ -318,8 +327,9 @@ pub fn start_button_listener(ui_weak: slint::Weak<GreeterWindow>) {
                                                                 is_screen_blanked = true;
                                                                 info!("Screen blanked (saved brightness {})", saved_brightness);
                                                             } else {
-                                                                if saved_brightness == 0 {
-                                                                    saved_brightness = 1023;
+                                                                let max_b = read_max_brightness();
+                                                                if saved_brightness == 0 || saved_brightness > max_b {
+                                                                    saved_brightness = (max_b / 2).max(1);
                                                                 }
                                                                 write_brightness(saved_brightness);
                                                                 is_screen_blanked = false;
