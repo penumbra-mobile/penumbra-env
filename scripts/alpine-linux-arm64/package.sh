@@ -76,8 +76,8 @@ pkgrel=1
 pkgdesc="Penumbra $PENUMBRA_SINGLE_PKG application"
 arch="aarch64"
 license="MIT OR Apache-2.0"
-depends="musl wayland-libs fontconfig freetype dbus"
-options="!check !strip !docs"
+depends="fontconfig freetype dbus"
+options="!check !strip !docs !fhs"
 package() {
     install -d "\$pkgdir"/usr/local/bin
     install -m0755 /workspace/target/cross/aarch64-unknown-linux-musl/release/$PENUMBRA_SINGLE_PKG "\$pkgdir"/usr/local/bin/$PENUMBRA_SINGLE_PKG
@@ -96,7 +96,8 @@ EOF
         fi
         cd /tmp/penumbra-apkbuild
         abuild-keygen -a -n >/dev/null 2>&1 || true
-        abuild -F -P /output
+        cp ~/.abuild/*.rsa.pub /etc/apk/keys/
+        CARCH=aarch64 abuild -r -F -P /output
     '
 
 mapfile -t apks < <(find "$out_dir" -type f -name 'penumbra-*.apk' -print)
