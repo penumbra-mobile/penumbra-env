@@ -29,69 +29,32 @@ export struct LapItemData {
 component ClockIcon inherits Rectangle {
     in property <string> name;
     in property <color> icon-color: #e3e2e6;
-    in property <length> icon-size: 22px;
+    in property <length> icon-size: 24px;
+
+    property <image> icon-src:
+        root.name == "alarm" ? @image-url("../../../assets/icons/alarm.svg")
+        : root.name == "globe" ? @image-url("../../../assets/icons/language.svg")
+        : root.name == "timer" ? @image-url("../../../assets/icons/timer.svg")
+        : root.name == "stopwatch" ? @image-url("../../../assets/icons/av_timer.svg")
+        : root.name == "plus" ? @image-url("../../../assets/icons/add.svg")
+        : root.name == "minus" ? @image-url("../../../assets/icons/remove.svg")
+        : root.name == "trash" ? @image-url("../../../assets/icons/delete.svg")
+        : root.name == "play" ? @image-url("../../../assets/icons/play_arrow.svg")
+        : root.name == "pause" ? @image-url("../../../assets/icons/pause.svg")
+        : root.name == "reset" ? @image-url("../../../assets/icons/restart_alt.svg")
+        : root.name == "flag" ? @image-url("../../../assets/icons/flag.svg")
+        : @image-url("../../../assets/icons/check.svg");
+
     width: root.icon-size;
     height: root.icon-size;
+    background: transparent;
 
-    if root.name == "alarm": Path {
-        width: 100%; height: 100%;
-        viewbox-width: 24; viewbox-height: 24;
-        commands: "M12 5 A 8 8 0 1 1 11.99 5 Z M12 9 V13 L15 15 M5 3 L2 6 M19 3 L22 6";
-        stroke: root.icon-color; stroke-width: 2px; stroke-line-cap: round; stroke-line-join: round; fill: transparent;
-    }
-    if root.name == "globe": Path {
-        width: 100%; height: 100%;
-        viewbox-width: 24; viewbox-height: 24;
-        commands: "M12 3 A 9 9 0 1 1 11.99 3 Z M12 7 V12 L15.5 14";
-        stroke: root.icon-color; stroke-width: 2px; stroke-line-cap: round; stroke-line-join: round; fill: transparent;
-    }
-    if root.name == "timer": Path {
-        width: 100%; height: 100%;
-        viewbox-width: 24; viewbox-height: 24;
-        commands: "M9 3 H15 M12 6 A 8 8 0 1 1 11.99 6 Z M12 10 V14 L14.5 15.5";
-        stroke: root.icon-color; stroke-width: 2px; stroke-line-cap: round; stroke-line-join: round; fill: transparent;
-    }
-    if root.name == "stopwatch": Path {
-        width: 100%; height: 100%;
-        viewbox-width: 24; viewbox-height: 24;
-        commands: "M10 2 H14 M12 2 V5 M12 6 A 8 8 0 1 1 11.99 6 Z M12 10 V14 L15 11 M18.5 6.5 L20 5";
-        stroke: root.icon-color; stroke-width: 2px; stroke-line-cap: round; stroke-line-join: round; fill: transparent;
-    }
-    if root.name == "plus": Path {
-        width: 100%; height: 100%;
-        viewbox-width: 24; viewbox-height: 24;
-        commands: "M12 5 V19 M5 12 H19";
-        stroke: root.icon-color; stroke-width: 2.4px; stroke-line-cap: round; fill: transparent;
-    }
-    if root.name == "trash": Path {
-        width: 100%; height: 100%;
-        viewbox-width: 24; viewbox-height: 24;
-        commands: "M4 7 H20 M9 7 V4 H15 V7 M7 7 V19 A 2 2 0 0 0 9 21 H15 A 2 2 0 0 0 17 19 V7";
-        stroke: root.icon-color; stroke-width: 1.9px; stroke-line-cap: round; stroke-line-join: round; fill: transparent;
-    }
-    if root.name == "play": Path {
-        width: 100%; height: 100%;
-        viewbox-width: 24; viewbox-height: 24;
-        commands: "M7 5 L19 12 L7 19 Z";
-        fill: root.icon-color;
-    }
-    if root.name == "pause": Path {
-        width: 100%; height: 100%;
-        viewbox-width: 24; viewbox-height: 24;
-        commands: "M7 5 H10 V19 H7 Z M14 5 H17 V19 H14 Z";
-        fill: root.icon-color;
-    }
-    if root.name == "reset": Path {
-        width: 100%; height: 100%;
-        viewbox-width: 24; viewbox-height: 24;
-        commands: "M4 12 A 8 8 0 1 0 6.3 6.3 L4 8.5 M4 4 V8.5 H8.5";
-        stroke: root.icon-color; stroke-width: 2px; stroke-line-cap: round; stroke-line-join: round; fill: transparent;
-    }
-    if root.name == "flag": Path {
-        width: 100%; height: 100%;
-        viewbox-width: 24; viewbox-height: 24;
-        commands: "M5 21 V4 H15 L14 9 L19 9 L17 14 H5";
-        stroke: root.icon-color; stroke-width: 2px; stroke-line-cap: round; stroke-line-join: round; fill: transparent;
+    Image {
+        width: root.width;
+        height: root.height;
+        source: root.icon-src;
+        image-fit: contain;
+        colorize: root.icon-color;
     }
 }
 
@@ -99,8 +62,8 @@ component M3Switch inherits Rectangle {
     in-out property <bool> checked: false;
     callback toggled(bool);
     width: 52px;
-    height: 30px;
-    border-radius: 15px;
+    height: 32px;
+    border-radius: 16px;
     in property <color> accent: #adc6ff;
     in property <color> on-accent: #002e69;
     in property <color> track-off: #27232e;
@@ -114,9 +77,9 @@ component M3Switch inherits Rectangle {
     Rectangle {
         x: root.checked ? parent.width - self.width - 4px : 5px;
         y: (parent.height - self.height) / 2;
-        width: root.checked ? 22px : 18px;
-        height: root.checked ? 22px : 18px;
-        border-radius: 11px;
+        width: root.checked ? 24px : 18px;
+        height: root.checked ? 24px : 18px;
+        border-radius: 12px;
         background: root.checked ? root.on-accent : root.knob-off;
         animate x { duration: 140ms; easing: cubic-bezier(0.05, 0.7, 0.1, 1.0); }
         animate width { duration: 120ms; }
@@ -138,7 +101,7 @@ export component ClockWindow inherits Window {
     background: root.surface;
     default-font-family: "Droid Sans";
 
-    // Live Monet Dynamic Theme Tokens
+    // Live Monet dynamic theme tokens
     in-out property <color> surface: #0b0a0e;
     in-out property <color> surface-low: #17151d;
     in-out property <color> surface-high: #27232e;
@@ -154,13 +117,13 @@ export component ClockWindow inherits Window {
     // Navigation: 0=Alarm, 1=Clock, 2=Timer, 3=Stopwatch
     in-out property <int> active-tab: 0;
 
-    // Alarms Tab State
+    // Alarms tab state
     in property <[AlarmItemData]> alarms: [];
     in-out property <string> next-alarm-text: "";
     in-out property <bool> alarm-ringing: false;
     in-out property <string> ringing-alarm-text: "";
 
-    // Alarm Editor Modal State
+    // Alarm editor modal state
     in-out property <bool> show-alarm-editor: false;
     in-out property <int> edit-alarm-id: -1;
     in-out property <int> edit-hour: 7;
@@ -174,7 +137,7 @@ export component ClockWindow inherits Window {
     in-out property <bool> edit-sat: false;
     in-out property <bool> edit-sun: false;
 
-    // World Clock Tab State
+    // World clock tab state
     in-out property <string> local-time-text: "12:00";
     in-out property <string> local-secs-text: "00";
     in-out property <string> local-date-text: "Wednesday, Nov 25";
@@ -182,7 +145,7 @@ export component ClockWindow inherits Window {
     in property <[PresetCityData]> preset-cities: [];
     in-out property <bool> show-city-picker: false;
 
-    // Timer Tab State
+    // Timer tab state
     in-out property <bool> timer-has-active: false;
     in-out property <bool> timer-running: false;
     in-out property <bool> timer-ringing: false;
@@ -191,7 +154,7 @@ export component ClockWindow inherits Window {
     in-out property <int> timer-setup-secs: 300;
     in-out property <string> timer-setup-display: "05:00";
 
-    // Stopwatch Tab State
+    // Stopwatch tab state
     in-out property <bool> sw-running: false;
     in-out property <bool> sw-has-started: false;
     in-out property <string> sw-main-text: "00:00";
@@ -223,9 +186,9 @@ export component ClockWindow inherits Window {
         width: 100%;
         height: 100%;
 
-        // Top App Bar
+        // Top app bar
         Rectangle {
-            height: 56px;
+            height: 60px;
             background: root.surface;
             HorizontalLayout {
                 padding-left: 20px;
@@ -236,15 +199,15 @@ export component ClockWindow inherits Window {
                         : root.active-tab == 1 ? @tr("Clock")
                         : root.active-tab == 2 ? @tr("Timer")
                         : @tr("Stopwatch");
-                    font-size: 24px;
+                    font-size: 26px;
                     font-weight: 700;
                     color: root.on-surface;
                     vertical-alignment: center;
                 }
                 if root.active-tab == 0 && root.next-alarm-text != "": Rectangle {
-                    height: 28px;
+                    height: 30px;
                     y: (parent.height - self.height) / 2;
-                    border-radius: 14px;
+                    border-radius: 15px;
                     background: root.primary-container;
                     HorizontalLayout {
                         padding-left: 12px;
@@ -261,14 +224,12 @@ export component ClockWindow inherits Window {
             }
         }
 
-        // Main Content Viewport
+        // Main content viewport
         Rectangle {
             vertical-stretch: 1;
             clip: true;
 
-            // =================================================================
-            // TAB 0: ALARMS
-            // =================================================================
+            // Tab 0: Alarms
             if root.active-tab == 0: Rectangle {
                 width: 100%;
                 height: 100%;
@@ -282,21 +243,28 @@ export component ClockWindow inherits Window {
                         padding-left: 16px;
                         padding-right: 16px;
                         padding-top: 4px;
-                        padding-bottom: 92px;
+                        padding-bottom: 96px;
                         spacing: 12px;
 
                         if root.alarm-ringing: Rectangle {
                             border-radius: 28px;
                             background: root.primary-container;
                             border-width: 1px;
-                            border-color: #88888828;
+                            border-color: #ffffff18;
                             VerticalLayout {
                                 padding: 18px;
-                                spacing: 12px;
+                                spacing: 14px;
                                 HorizontalLayout {
                                     spacing: 10px;
-                                    ClockIcon { name: "alarm"; icon-color: root.on-primary-container; icon-size: 24px; }
+                                    ClockIcon {
+                                        y: (parent.height - self.height) / 2;
+                                        name: "alarm";
+                                        icon-color: root.on-primary-container;
+                                        icon-size: 24px;
+                                    }
                                     Text {
+                                        horizontal-stretch: 1;
+                                        overflow: elide;
                                         text: @tr("Alarm Ringing: ") + root.ringing-alarm-text;
                                         font-size: 16px;
                                         font-weight: 700;
@@ -308,16 +276,16 @@ export component ClockWindow inherits Window {
                                     spacing: 10px;
                                     Rectangle {
                                         horizontal-stretch: 1;
-                                        height: 44px;
-                                        border-radius: 22px;
+                                        height: 46px;
+                                        border-radius: 23px;
                                         background: root.surface-high;
                                         Text { text: @tr("Snooze 10m"); font-size: 14px; font-weight: 600; color: root.on-surface; horizontal-alignment: center; vertical-alignment: center; }
                                         TouchArea { clicked => { root.snooze-alarm(); } }
                                     }
                                     Rectangle {
                                         horizontal-stretch: 1;
-                                        height: 44px;
-                                        border-radius: 22px;
+                                        height: 46px;
+                                        border-radius: 23px;
                                         background: root.primary;
                                         Text { text: @tr("Dismiss"); font-size: 14px; font-weight: 700; color: root.on-primary; horizontal-alignment: center; vertical-alignment: center; }
                                         TouchArea { clicked => { root.dismiss-alarm(); } }
@@ -327,17 +295,26 @@ export component ClockWindow inherits Window {
                         }
 
                         if root.alarms.length == 0: Rectangle {
-                            height: 160px;
+                            height: 168px;
                             border-radius: 28px;
                             background: root.surface-low;
                             border-width: 1px;
-                            border-color: #88888828;
-                            Text {
-                                text: @tr("No alarms set.\nTap + to create an alarm.");
-                                font-size: 14px;
-                                color: root.on-surface-variant;
-                                horizontal-alignment: center;
-                                vertical-alignment: center;
+                            border-color: #ffffff14;
+                            VerticalLayout {
+                                alignment: center;
+                                spacing: 10px;
+                                ClockIcon {
+                                    x: (parent.width - self.width) / 2;
+                                    name: "alarm";
+                                    icon-size: 32px;
+                                    icon-color: root.on-surface-variant;
+                                }
+                                Text {
+                                    text: @tr("No alarms set. Tap + to create one.");
+                                    font-size: 14px;
+                                    color: root.on-surface-variant;
+                                    horizontal-alignment: center;
+                                }
                             }
                         }
 
@@ -345,13 +322,12 @@ export component ClockWindow inherits Window {
                             border-radius: 28px;
                             background: alarm.enabled ? root.surface-high : root.surface-low;
                             border-width: 1px;
-                            border-color: alarm.enabled ? #88888828 : #88888828;
+                            border-color: #ffffff14;
                             animate background { duration: 150ms; }
 
                             TouchArea {
                                 clicked => {
                                     root.edit-alarm-id = alarm.id;
-                                    // Parse HH:MM in Rust or keep simple defaults via callback; open editor
                                     root.edit-label = alarm.label;
                                     root.show-alarm-editor = true;
                                 }
@@ -359,14 +335,16 @@ export component ClockWindow inherits Window {
 
                             HorizontalLayout {
                                 padding-left: 20px;
-                                padding-right: 18px;
+                                padding-right: 14px;
                                 padding-top: 16px;
                                 padding-bottom: 16px;
+                                spacing: 12px;
                                 alignment: space-between;
 
                                 VerticalLayout {
                                     spacing: 4px;
                                     horizontal-stretch: 1;
+                                    alignment: center;
                                     Text {
                                         text: alarm.time-text;
                                         font-size: 34px;
@@ -376,12 +354,13 @@ export component ClockWindow inherits Window {
                                     Text {
                                         text: (alarm.label != "" ? alarm.label + " • " : "") + alarm.days-text;
                                         font-size: 13px;
+                                        overflow: elide;
                                         color: alarm.enabled ? root.primary : root.on-surface-variant;
                                     }
                                 }
 
                                 HorizontalLayout {
-                                    spacing: 12px;
+                                    spacing: 8px;
                                     alignment: center;
                                     M3Switch {
                                         y: (parent.height - self.height) / 2;
@@ -392,17 +371,17 @@ export component ClockWindow inherits Window {
                                         toggled(v) => { root.toggle-alarm(alarm.id, v); }
                                     }
                                     Rectangle {
-                                        width: 36px;
-                                        height: 36px;
+                                        width: 44px;
+                                        height: 44px;
                                         y: (parent.height - self.height) / 2;
-                                        border-radius: 18px;
+                                        border-radius: 22px;
                                         background: del-ta.pressed ? root.error-container : transparent;
                                         ClockIcon {
                                             x: (parent.width - self.width) / 2;
                                             y: (parent.height - self.height) / 2;
                                             name: "trash";
-                                            icon-size: 18px;
-                                            icon-color: root.on-surface-variant;
+                                            icon-size: 20px;
+                                            icon-color: del-ta.pressed ? root.on-error-container : root.on-surface-variant;
                                         }
                                         del-ta := TouchArea {
                                             clicked => { root.delete-alarm(alarm.id); }
@@ -423,7 +402,7 @@ export component ClockWindow inherits Window {
                     border-radius: 20px;
                     background: fab-alarm.pressed ? root.primary : root.primary-container;
                     border-width: 1px;
-                    border-color: #88888828;
+                    border-color: #ffffff20;
                     ClockIcon {
                         x: (parent.width - self.width) / 2;
                         y: (parent.height - self.height) / 2;
@@ -450,9 +429,7 @@ export component ClockWindow inherits Window {
                 }
             }
 
-            // =================================================================
-            // TAB 1: WORLD CLOCK
-            // =================================================================
+            // Tab 1: World Clock
             if root.active-tab == 1: Rectangle {
                 width: 100%;
                 height: 100%;
@@ -466,33 +443,37 @@ export component ClockWindow inherits Window {
                         padding-left: 16px;
                         padding-right: 16px;
                         padding-top: 4px;
-                        padding-bottom: 92px;
+                        padding-bottom: 96px;
                         spacing: 12px;
 
-                        // Local Time Hero Card
+                        // Local time hero card
                         Rectangle {
                             border-radius: 32px;
                             background: root.surface-low;
                             border-width: 1px;
-                            border-color: #88888828;
+                            border-color: #ffffff14;
                             VerticalLayout {
                                 padding: 22px;
                                 spacing: 6px;
                                 HorizontalLayout {
-                                    spacing: 6px;
+                                    spacing: 4px;
                                     alignment: start;
                                     Text {
                                         text: root.local-time-text;
                                         font-size: 52px;
                                         font-weight: 700;
                                         color: root.on-surface;
+                                        vertical-alignment: center;
                                     }
-                                    Text {
-                                        text: ":" + root.local-secs-text;
-                                        font-size: 24px;
-                                        font-weight: 600;
-                                        color: root.primary;
-                                        vertical-alignment: bottom;
+                                    VerticalLayout {
+                                        alignment: end;
+                                        padding-bottom: 8px;
+                                        Text {
+                                            text: ":" + root.local-secs-text;
+                                            font-size: 24px;
+                                            font-weight: 600;
+                                            color: root.primary;
+                                        }
                                     }
                                 }
                                 Text {
@@ -507,21 +488,24 @@ export component ClockWindow inherits Window {
                             border-radius: 26px;
                             background: root.surface-low;
                             border-width: 1px;
-                            border-color: #88888828;
+                            border-color: #ffffff14;
                             HorizontalLayout {
                                 padding-left: 20px;
-                                padding-right: 16px;
+                                padding-right: 14px;
                                 padding-top: 16px;
                                 padding-bottom: 16px;
+                                spacing: 12px;
                                 alignment: space-between;
 
                                 VerticalLayout {
                                     spacing: 3px;
                                     horizontal-stretch: 1;
+                                    alignment: center;
                                     Text {
                                         text: city.name;
                                         font-size: 18px;
                                         font-weight: 700;
+                                        overflow: elide;
                                         color: root.on-surface;
                                     }
                                     Text {
@@ -532,23 +516,26 @@ export component ClockWindow inherits Window {
                                 }
 
                                 HorizontalLayout {
-                                    spacing: 12px;
+                                    spacing: 8px;
                                     Text {
                                         text: city.time-text;
-                                        font-size: 30px;
+                                        font-size: 28px;
                                         font-weight: 700;
                                         color: root.primary;
                                         vertical-alignment: center;
                                     }
                                     Rectangle {
-                                        width: 34px; height: 34px;
+                                        width: 44px;
+                                        height: 44px;
                                         y: (parent.height - self.height) / 2;
-                                        border-radius: 17px;
+                                        border-radius: 22px;
                                         background: rm-city.pressed ? root.error-container : transparent;
                                         ClockIcon {
                                             x: (parent.width - self.width) / 2;
                                             y: (parent.height - self.height) / 2;
-                                            name: "trash"; icon-size: 17px; icon-color: root.on-surface-variant;
+                                            name: "trash";
+                                            icon-size: 20px;
+                                            icon-color: rm-city.pressed ? root.on-error-container : root.on-surface-variant;
                                         }
                                         rm-city := TouchArea {
                                             clicked => { root.remove-city(city.name); }
@@ -568,7 +555,7 @@ export component ClockWindow inherits Window {
                     border-radius: 20px;
                     background: fab-city.pressed ? root.primary : root.primary-container;
                     border-width: 1px;
-                    border-color: #88888828;
+                    border-color: #ffffff20;
                     ClockIcon {
                         x: (parent.width - self.width) / 2;
                         y: (parent.height - self.height) / 2;
@@ -582,222 +569,225 @@ export component ClockWindow inherits Window {
                 }
             }
 
-            // =================================================================
-            // TAB 2: TIMER
-            // =================================================================
-            if root.active-tab == 2: VerticalLayout {
-                padding: 20px;
-                spacing: 20px;
-                alignment: center;
+            // Tab 2: Timer
+            if root.active-tab == 2: ScrollView {
+                width: 100%;
+                height: 100%;
+                content-width: self.width;
 
-                if !root.timer-has-active: VerticalLayout {
+                VerticalLayout {
+                    padding: 20px;
                     spacing: 20px;
                     alignment: center;
 
-                    Rectangle {
-                        height: 150px;
-                        border-radius: 36px;
-                        background: root.surface-low;
-                        border-width: 1px;
-                        border-color: #88888828;
-                        Text {
-                            text: root.timer-setup-display;
-                            font-size: 56px;
-                            font-weight: 700;
-                            color: root.on-surface;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
-                        }
-                    }
+                    if !root.timer-has-active: VerticalLayout {
+                        spacing: 16px;
+                        alignment: center;
 
-                    // Quick duration presets
-                    HorizontalLayout {
-                        spacing: 8px;
-                        for p in [
-                            { secs: 60, label: "1m" },
-                            { secs: 180, label: "3m" },
-                            { secs: 300, label: "5m" },
-                            { secs: 600, label: "10m" },
-                            { secs: 900, label: "15m" },
-                            { secs: 1800, label: "30m" },
-                        ]: Rectangle {
-                            horizontal-stretch: 1;
-                            height: 42px;
-                            border-radius: 21px;
-                            background: root.timer-setup-secs == p.secs ? root.primary-container : root.surface-high;
-                            border-width: 1px;
-                            border-color: #88888828;
-                            Text {
-                                text: p.label;
-                                font-size: 13px;
-                                font-weight: 700;
-                                color: root.timer-setup-secs == p.secs ? root.on-primary-container : root.on-surface;
-                                horizontal-alignment: center;
-                                vertical-alignment: center;
-                            }
-                            TouchArea { clicked => { root.timer-set-preset(p.secs); } }
-                        }
-                    }
-
-                    // Fine adjust steppers
-                    HorizontalLayout {
-                        spacing: 10px;
-                        for adj in [
-                            { delta: -60, label: "-1m" },
-                            { delta: -10, label: "-10s" },
-                            { delta: 10, label: "+10s" },
-                            { delta: 60, label: "+1m" },
-                        ]: Rectangle {
-                            horizontal-stretch: 1;
-                            height: 46px;
-                            border-radius: 23px;
+                        Rectangle {
+                            height: 148px;
+                            border-radius: 36px;
                             background: root.surface-low;
                             border-width: 1px;
-                            border-color: #88888828;
+                            border-color: #ffffff14;
                             Text {
-                                text: adj.label;
-                                font-size: 14px;
-                                font-weight: 600;
+                                text: root.timer-setup-display;
+                                font-size: 56px;
+                                font-weight: 700;
                                 color: root.on-surface;
                                 horizontal-alignment: center;
                                 vertical-alignment: center;
                             }
-                            TouchArea { clicked => { root.timer-adjust-setup(adj.delta); } }
                         }
-                    }
 
-                    Rectangle {
-                        height: 60px;
-                        border-radius: 30px;
-                        background: root.primary;
+                        // Quick duration presets
                         HorizontalLayout {
-                            alignment: center;
-                            spacing: 10px;
-                            ClockIcon {
-                                y: (parent.height - self.height) / 2;
-                                name: "play"; icon-size: 22px; icon-color: root.on-primary;
-                            }
-                            Text {
-                                text: @tr("Start Timer");
-                                font-size: 16px;
-                                font-weight: 700;
-                                color: root.on-primary;
-                                vertical-alignment: center;
-                            }
-                        }
-                        TouchArea { clicked => { root.timer-start(); } }
-                    }
-                }
-
-                if root.timer-has-active: VerticalLayout {
-                    spacing: 22px;
-                    alignment: center;
-
-                    Rectangle {
-                        height: 220px;
-                        border-radius: 40px;
-                        background: root.timer-ringing ? root.primary-container : root.surface-low;
-                        border-width: 1px;
-                        border-color: root.timer-ringing ? #88888828 : #88888828;
-
-                        VerticalLayout {
-                            padding: 24px;
-                            spacing: 18px;
-                            alignment: center;
-
-                            Text {
-                                text: root.timer-ringing ? @tr("Time's up!") : (root.timer-running ? @tr("Running") : @tr("Paused"));
-                                font-size: 14px;
-                                font-weight: 600;
-                                color: root.timer-ringing ? root.on-primary-container : root.primary;
-                                horizontal-alignment: center;
-                            }
-
-                            Text {
-                                text: root.timer-display;
-                                font-size: 62px;
-                                font-weight: 700;
-                                color: root.timer-ringing ? root.on-primary-container : root.on-surface;
-                                horizontal-alignment: center;
-                            }
-
-                            // Linear M3E Progress Track
-                            Rectangle {
-                                height: 10px;
-                                border-radius: 5px;
-                                background: root.surface-high;
-                                clip: true;
-                                Rectangle {
-                                    x: 0px;
-                                    y: 0px;
-                                    width: parent.width * Math.clamp(root.timer-progress, 0.0, 1.0);
-                                    height: parent.height;
-                                    border-radius: 5px;
-                                    background: root.primary;
+                            spacing: 8px;
+                            for p in [
+                                { secs: 60, label: "1m" },
+                                { secs: 180, label: "3m" },
+                                { secs: 300, label: "5m" },
+                                { secs: 600, label: "10m" },
+                                { secs: 900, label: "15m" },
+                                { secs: 1800, label: "30m" },
+                            ]: Rectangle {
+                                horizontal-stretch: 1;
+                                height: 44px;
+                                border-radius: 22px;
+                                background: root.timer-setup-secs == p.secs ? root.primary-container : root.surface-high;
+                                border-width: 1px;
+                                border-color: #ffffff14;
+                                Text {
+                                    text: p.label;
+                                    font-size: 13px;
+                                    font-weight: 700;
+                                    color: root.timer-setup-secs == p.secs ? root.on-primary-container : root.on-surface;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
                                 }
+                                TouchArea { clicked => { root.timer-set-preset(p.secs); } }
                             }
                         }
-                    }
 
-                    HorizontalLayout {
-                        spacing: 12px;
-                        Rectangle {
-                            horizontal-stretch: 1;
-                            height: 56px;
-                            border-radius: 28px;
-                            background: root.surface-high;
-                            Text { text: "+1:00"; font-size: 15px; font-weight: 700; color: root.on-surface; horizontal-alignment: center; vertical-alignment: center; }
-                            TouchArea { clicked => { root.timer-add-minute(); } }
+                        // Fine adjust steppers
+                        HorizontalLayout {
+                            spacing: 10px;
+                            for adj in [
+                                { delta: -60, label: "-1m" },
+                                { delta: -10, label: "-10s" },
+                                { delta: 10, label: "+10s" },
+                                { delta: 60, label: "+1m" },
+                            ]: Rectangle {
+                                horizontal-stretch: 1;
+                                height: 48px;
+                                border-radius: 24px;
+                                background: root.surface-low;
+                                border-width: 1px;
+                                border-color: #ffffff14;
+                                Text {
+                                    text: adj.label;
+                                    font-size: 14px;
+                                    font-weight: 600;
+                                    color: root.on-surface;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                                TouchArea { clicked => { root.timer-adjust-setup(adj.delta); } }
+                            }
                         }
+
                         Rectangle {
-                            horizontal-stretch: 2;
-                            height: 56px;
-                            border-radius: 28px;
+                            height: 58px;
+                            border-radius: 29px;
                             background: root.primary;
                             HorizontalLayout {
                                 alignment: center;
-                                spacing: 8px;
+                                spacing: 10px;
                                 ClockIcon {
                                     y: (parent.height - self.height) / 2;
-                                    name: root.timer-ringing ? "pause" : (root.timer-running ? "pause" : "play");
-                                    icon-size: 20px;
+                                    name: "play";
+                                    icon-size: 24px;
                                     icon-color: root.on-primary;
                                 }
                                 Text {
-                                    text: root.timer-ringing ? @tr("Stop") : (root.timer-running ? @tr("Pause") : @tr("Resume"));
+                                    text: @tr("Start Timer");
                                     font-size: 16px;
                                     font-weight: 700;
                                     color: root.on-primary;
                                     vertical-alignment: center;
                                 }
                             }
-                            TouchArea { clicked => { root.timer-toggle-pause(); } }
+                            TouchArea { clicked => { root.timer-start(); } }
                         }
+                    }
+
+                    if root.timer-has-active: VerticalLayout {
+                        spacing: 20px;
+                        alignment: center;
+
                         Rectangle {
-                            horizontal-stretch: 1;
-                            height: 56px;
-                            border-radius: 28px;
-                            background: root.error-container;
-                            Text { text: @tr("Cancel"); font-size: 14px; font-weight: 700; color: root.on-error-container; horizontal-alignment: center; vertical-alignment: center; }
-                            TouchArea { clicked => { root.timer-cancel(); } }
+                            height: 220px;
+                            border-radius: 40px;
+                            background: root.timer-ringing ? root.primary-container : root.surface-low;
+                            border-width: 1px;
+                            border-color: #ffffff18;
+
+                            VerticalLayout {
+                                padding: 24px;
+                                spacing: 18px;
+                                alignment: center;
+
+                                Text {
+                                    text: root.timer-ringing ? @tr("Time's up!") : (root.timer-running ? @tr("Running") : @tr("Paused"));
+                                    font-size: 14px;
+                                    font-weight: 600;
+                                    color: root.timer-ringing ? root.on-primary-container : root.primary;
+                                    horizontal-alignment: center;
+                                }
+
+                                Text {
+                                    text: root.timer-display;
+                                    font-size: 62px;
+                                    font-weight: 700;
+                                    color: root.timer-ringing ? root.on-primary-container : root.on-surface;
+                                    horizontal-alignment: center;
+                                }
+
+                                Rectangle {
+                                    height: 10px;
+                                    border-radius: 5px;
+                                    background: root.surface-high;
+                                    clip: true;
+                                    Rectangle {
+                                        x: 0px;
+                                        y: 0px;
+                                        width: parent.width * Math.clamp(root.timer-progress, 0.0, 1.0);
+                                        height: parent.height;
+                                        border-radius: 5px;
+                                        background: root.primary;
+                                    }
+                                }
+                            }
+                        }
+
+                        HorizontalLayout {
+                            spacing: 12px;
+                            Rectangle {
+                                horizontal-stretch: 1;
+                                height: 56px;
+                                border-radius: 28px;
+                                background: root.surface-high;
+                                Text { text: "+1:00"; font-size: 15px; font-weight: 700; color: root.on-surface; horizontal-alignment: center; vertical-alignment: center; }
+                                TouchArea { clicked => { root.timer-add-minute(); } }
+                            }
+                            Rectangle {
+                                horizontal-stretch: 2;
+                                height: 56px;
+                                border-radius: 28px;
+                                background: root.primary;
+                                HorizontalLayout {
+                                    alignment: center;
+                                    spacing: 8px;
+                                    ClockIcon {
+                                        y: (parent.height - self.height) / 2;
+                                        name: root.timer-ringing ? "pause" : (root.timer-running ? "pause" : "play");
+                                        icon-size: 22px;
+                                        icon-color: root.on-primary;
+                                    }
+                                    Text {
+                                        text: root.timer-ringing ? @tr("Stop") : (root.timer-running ? @tr("Pause") : @tr("Resume"));
+                                        font-size: 16px;
+                                        font-weight: 700;
+                                        color: root.on-primary;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                                TouchArea { clicked => { root.timer-toggle-pause(); } }
+                            }
+                            Rectangle {
+                                horizontal-stretch: 1;
+                                height: 56px;
+                                border-radius: 28px;
+                                background: root.error-container;
+                                Text { text: @tr("Cancel"); font-size: 14px; font-weight: 700; color: root.on-error-container; horizontal-alignment: center; vertical-alignment: center; }
+                                TouchArea { clicked => { root.timer-cancel(); } }
+                            }
                         }
                     }
                 }
             }
 
-            // =================================================================
-            // TAB 3: STOPWATCH
-            // =================================================================
+            // Tab 3: Stopwatch
             if root.active-tab == 3: VerticalLayout {
                 padding: 16px;
                 spacing: 16px;
 
                 Rectangle {
-                    height: 170px;
+                    height: 164px;
                     border-radius: 36px;
                     background: root.surface-low;
                     border-width: 1px;
-                    border-color: #88888828;
+                    border-color: #ffffff14;
                     HorizontalLayout {
                         alignment: center;
                         spacing: 4px;
@@ -808,12 +798,15 @@ export component ClockWindow inherits Window {
                             color: root.on-surface;
                             vertical-alignment: center;
                         }
-                        Text {
-                            text: root.sw-cs-text;
-                            font-size: 28px;
-                            font-weight: 700;
-                            color: root.primary;
-                            vertical-alignment: center;
+                        VerticalLayout {
+                            alignment: center;
+                            padding-top: 22px;
+                            Text {
+                                text: root.sw-cs-text;
+                                font-size: 26px;
+                                font-weight: 700;
+                                color: root.primary;
+                            }
                         }
                     }
                 }
@@ -827,11 +820,11 @@ export component ClockWindow inherits Window {
                         background: root.surface-high;
                         HorizontalLayout {
                             alignment: center;
-                            spacing: 6px;
+                            spacing: 8px;
                             ClockIcon {
                                 y: (parent.height - self.height) / 2;
                                 name: root.sw-running ? "flag" : "reset";
-                                icon-size: 18px;
+                                icon-size: 20px;
                                 icon-color: root.on-surface;
                             }
                             Text {
@@ -864,7 +857,7 @@ export component ClockWindow inherits Window {
                             ClockIcon {
                                 y: (parent.height - self.height) / 2;
                                 name: root.sw-running ? "pause" : "play";
-                                icon-size: 20px;
+                                icon-size: 22px;
                                 icon-color: root.on-primary;
                             }
                             Text {
@@ -885,16 +878,38 @@ export component ClockWindow inherits Window {
                     VerticalLayout {
                         spacing: 8px;
                         for lap in root.sw-laps: Rectangle {
-                            height: 46px;
+                            height: 48px;
                             border-radius: 16px;
                             background: root.surface-low;
                             HorizontalLayout {
                                 padding-left: 16px;
                                 padding-right: 16px;
-                                alignment: space-between;
-                                Text { text: lap.num-text; font-size: 13px; font-weight: 700; color: root.primary; vertical-alignment: center; }
-                                Text { text: lap.split-text; font-size: 14px; color: root.on-surface-variant; vertical-alignment: center; }
-                                Text { text: lap.total-text; font-size: 14px; font-weight: 700; color: root.on-surface; vertical-alignment: center; }
+                                spacing: 8px;
+                                Text {
+                                    width: 52px;
+                                    text: lap.num-text;
+                                    font-size: 13px;
+                                    font-weight: 700;
+                                    color: root.primary;
+                                    vertical-alignment: center;
+                                }
+                                Text {
+                                    horizontal-stretch: 1;
+                                    text: lap.split-text;
+                                    font-size: 14px;
+                                    color: root.on-surface-variant;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                                Text {
+                                    width: 88px;
+                                    text: lap.total-text;
+                                    font-size: 14px;
+                                    font-weight: 700;
+                                    color: root.on-surface;
+                                    horizontal-alignment: right;
+                                    vertical-alignment: center;
+                                }
                             }
                         }
                     }
@@ -902,20 +917,23 @@ export component ClockWindow inherits Window {
             }
         }
 
-        // =====================================================================
-        // BOTTOM NAVIGATION BAR (4 M3E Tabs)
-        // =====================================================================
+        // Bottom M3E navigation bar
         Rectangle {
-            height: 72px;
+            height: 76px;
             background: root.surface-low;
-            border-width: 1px;
-            border-color: #88888828;
+
+            Rectangle {
+                y: 0px;
+                width: 100%;
+                height: 1px;
+                background: #ffffff14;
+            }
 
             HorizontalLayout {
+                width: 100%;
+                height: 100%;
                 padding-left: 8px;
                 padding-right: 8px;
-                padding-top: 8px;
-                padding-bottom: 8px;
 
                 for tab in [
                     { idx: 0, icon: "alarm", label: @tr("Alarm") },
@@ -924,41 +942,45 @@ export component ClockWindow inherits Window {
                     { idx: 3, icon: "stopwatch", label: @tr("Stopwatch") },
                 ]: Rectangle {
                     horizontal-stretch: 1;
-                    TouchArea { clicked => { root.active-tab = tab.idx; } }
+                    height: 100%;
+
                     VerticalLayout {
+                        width: 100%;
+                        height: 100%;
                         alignment: center;
                         spacing: 4px;
                         Rectangle {
-                            width: 56px;
-                            height: 30px;
+                            width: 64px;
+                            height: 32px;
                             x: (parent.width - self.width) / 2;
-                            border-radius: 15px;
+                            border-radius: 16px;
                             background: root.active-tab == tab.idx ? root.primary-container : transparent;
                             animate background { duration: 150ms; }
                             ClockIcon {
                                 x: (parent.width - self.width) / 2;
                                 y: (parent.height - self.height) / 2;
                                 name: tab.icon;
-                                icon-size: 20px;
+                                icon-size: 24px;
                                 icon-color: root.active-tab == tab.idx ? root.on-primary-container : root.on-surface-variant;
                             }
                         }
                         Text {
+                            width: 100%;
                             text: tab.label;
-                            font-size: 11px;
+                            font-size: 12px;
                             font-weight: root.active-tab == tab.idx ? 700 : 500;
                             color: root.active-tab == tab.idx ? root.on-surface : root.on-surface-variant;
                             horizontal-alignment: center;
                         }
                     }
+
+                    TouchArea { clicked => { root.active-tab = tab.idx; } }
                 }
             }
         }
     }
 
-    // =========================================================================
-    // MODAL: ADD / EDIT ALARM
-    // =========================================================================
+    // Modal: Add / Edit Alarm
     if root.show-alarm-editor: Rectangle {
         width: 100%;
         height: 100%;
@@ -973,7 +995,7 @@ export component ClockWindow inherits Window {
             border-radius: 32px;
             background: root.surface-low;
             border-width: 1px;
-            border-color: #88888828;
+            border-color: #ffffff18;
             TouchArea {}
 
             editor-col := VerticalLayout {
@@ -987,7 +1009,7 @@ export component ClockWindow inherits Window {
                     color: root.on-surface;
                 }
 
-                // Hour : Minute Stepper Picker
+                // Hour : Minute stepper picker
                 HorizontalLayout {
                     spacing: 12px;
                     alignment: center;
@@ -996,12 +1018,12 @@ export component ClockWindow inherits Window {
                         spacing: 6px;
                         alignment: center;
                         Rectangle {
-                            width: 74px; height: 34px; border-radius: 17px; background: root.surface-high;
-                            Text { text: "+"; font-size: 18px; font-weight: 700; color: root.primary; horizontal-alignment: center; vertical-alignment: center; }
+                            width: 76px; height: 44px; border-radius: 22px; background: root.surface-high;
+                            ClockIcon { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; name: "plus"; icon-size: 22px; icon-color: root.primary; }
                             TouchArea { clicked => { root.edit-hour = Math.mod(root.edit-hour + 1, 24); } }
                         }
                         Rectangle {
-                            width: 74px; height: 64px; border-radius: 20px; background: root.primary-container;
+                            width: 76px; height: 64px; border-radius: 20px; background: root.primary-container;
                             Text {
                                 text: (root.edit-hour < 10 ? "0" : "") + root.edit-hour;
                                 font-size: 36px; font-weight: 700; color: root.on-primary-container;
@@ -1009,8 +1031,8 @@ export component ClockWindow inherits Window {
                             }
                         }
                         Rectangle {
-                            width: 74px; height: 34px; border-radius: 17px; background: root.surface-high;
-                            Text { text: "-"; font-size: 18px; font-weight: 700; color: root.primary; horizontal-alignment: center; vertical-alignment: center; }
+                            width: 76px; height: 44px; border-radius: 22px; background: root.surface-high;
+                            ClockIcon { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; name: "minus"; icon-size: 22px; icon-color: root.primary; }
                             TouchArea { clicked => { root.edit-hour = Math.mod(root.edit-hour + 23, 24); } }
                         }
                     }
@@ -1021,12 +1043,12 @@ export component ClockWindow inherits Window {
                         spacing: 6px;
                         alignment: center;
                         Rectangle {
-                            width: 74px; height: 34px; border-radius: 17px; background: root.surface-high;
-                            Text { text: "+"; font-size: 18px; font-weight: 700; color: root.primary; horizontal-alignment: center; vertical-alignment: center; }
+                            width: 76px; height: 44px; border-radius: 22px; background: root.surface-high;
+                            ClockIcon { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; name: "plus"; icon-size: 22px; icon-color: root.primary; }
                             TouchArea { clicked => { root.edit-minute = Math.mod(root.edit-minute + 1, 60); } }
                         }
                         Rectangle {
-                            width: 74px; height: 64px; border-radius: 20px; background: root.surface-high;
+                            width: 76px; height: 64px; border-radius: 20px; background: root.surface-high;
                             Text {
                                 text: (root.edit-minute < 10 ? "0" : "") + root.edit-minute;
                                 font-size: 36px; font-weight: 700; color: root.on-surface;
@@ -1034,8 +1056,8 @@ export component ClockWindow inherits Window {
                             }
                         }
                         Rectangle {
-                            width: 74px; height: 34px; border-radius: 17px; background: root.surface-high;
-                            Text { text: "-"; font-size: 18px; font-weight: 700; color: root.primary; horizontal-alignment: center; vertical-alignment: center; }
+                            width: 76px; height: 44px; border-radius: 22px; background: root.surface-high;
+                            ClockIcon { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; name: "minus"; icon-size: 22px; icon-color: root.primary; }
                             TouchArea { clicked => { root.edit-minute = Math.mod(root.edit-minute + 59, 60); } }
                         }
                     }
@@ -1054,8 +1076,8 @@ export component ClockWindow inherits Window {
                         { idx: 6, ch: "S", active: root.edit-sun },
                     ]: Rectangle {
                         horizontal-stretch: 1;
-                        height: 36px;
-                        border-radius: 18px;
+                        height: 40px;
+                        border-radius: 20px;
                         background: day.active ? root.primary : root.surface-high;
                         Text {
                             text: day.ch;
@@ -1082,23 +1104,23 @@ export component ClockWindow inherits Window {
                 LineEdit {
                     text <=> root.edit-label;
                     placeholder-text: @tr("Alarm label");
-                    height: 42px;
+                    height: 44px;
                 }
 
                 HorizontalLayout {
                     spacing: 10px;
                     Rectangle {
                         horizontal-stretch: 1;
-                        height: 44px;
-                        border-radius: 22px;
+                        height: 46px;
+                        border-radius: 23px;
                         background: root.surface-high;
                         Text { text: @tr("Cancel"); font-size: 14px; font-weight: 600; color: root.on-surface; horizontal-alignment: center; vertical-alignment: center; }
                         TouchArea { clicked => { root.show-alarm-editor = false; } }
                     }
                     Rectangle {
                         horizontal-stretch: 1;
-                        height: 44px;
-                        border-radius: 22px;
+                        height: 46px;
+                        border-radius: 23px;
                         background: root.primary;
                         Text { text: @tr("Save"); font-size: 14px; font-weight: 700; color: root.on-primary; horizontal-alignment: center; vertical-alignment: center; }
                         TouchArea {
@@ -1125,9 +1147,7 @@ export component ClockWindow inherits Window {
         }
     }
 
-    // =========================================================================
-    // MODAL: ADD WORLD CITY
-    // =========================================================================
+    // Modal: Add World City
     if root.show-city-picker: Rectangle {
         width: 100%;
         height: 100%;
@@ -1142,7 +1162,7 @@ export component ClockWindow inherits Window {
             border-radius: 32px;
             background: root.surface-low;
             border-width: 1px;
-            border-color: #88888828;
+            border-color: #ffffff18;
             TouchArea {}
 
             VerticalLayout {
@@ -1155,7 +1175,7 @@ export component ClockWindow inherits Window {
                     VerticalLayout {
                         spacing: 8px;
                         for city in root.preset-cities: Rectangle {
-                            height: 46px;
+                            height: 48px;
                             border-radius: 16px;
                             background: city.added ? root.primary-container : root.surface-high;
                             HorizontalLayout {
@@ -1169,12 +1189,11 @@ export component ClockWindow inherits Window {
                                     color: city.added ? root.on-primary-container : root.on-surface;
                                     vertical-alignment: center;
                                 }
-                                if city.added: Text {
-                                    text: "✓";
-                                    font-size: 14px;
-                                    font-weight: 700;
-                                    color: root.on-primary-container;
-                                    vertical-alignment: center;
+                                if city.added: ClockIcon {
+                                    y: (parent.height - self.height) / 2;
+                                    name: "check";
+                                    icon-size: 18px;
+                                    icon-color: root.on-primary-container;
                                 }
                             }
                             TouchArea {
@@ -1184,8 +1203,8 @@ export component ClockWindow inherits Window {
                     }
                 }
                 Rectangle {
-                    height: 42px;
-                    border-radius: 21px;
+                    height: 44px;
+                    border-radius: 22px;
                     background: root.surface-high;
                     Text { text: @tr("Done"); font-size: 14px; font-weight: 600; color: root.on-surface; horizontal-alignment: center; vertical-alignment: center; }
                     TouchArea { clicked => { root.show-city-picker = false; } }
@@ -1194,4 +1213,3 @@ export component ClockWindow inherits Window {
         }
     }
 }
-
