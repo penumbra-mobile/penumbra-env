@@ -401,8 +401,11 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
                         state.drawer_progress = if state.drawer_open { final_progress as f64 } else { 0.0 };
                         state.drawer_dragging = false;
 
-                        // When settled retracted, collapse input region to 0 so top bar receives gestures
+                        // When settled retracted, reset transient drawer state and collapse input region
                         if target <= closed_thresh {
+                            if let Some(ui) = qs_weak.upgrade() {
+                                ui.invoke_reset_drawer_state();
+                            }
                             layer_shell_slint::sync_input_region("penumbra-quick-settings", cur_w, cur_h, 0, false);
                             slint::Timer::single_shot(Duration::from_millis(100), || {
                                 layer_shell_slint::set_render_suspended("penumbra-quick-settings", true);

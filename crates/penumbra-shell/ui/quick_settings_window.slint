@@ -72,6 +72,10 @@ export component QuickSettingsWindow inherits Window {
     callback settings-action();
     callback brightness-changed(float);
     callback adaptive-brightness-toggled(bool);
+
+    public function reset-drawer-state() {
+        slider.reset-state();
+    }
     callback volume-changed(float);
     callback tile-clicked(string);
     callback tile-long-pressed(string);

@@ -179,17 +179,38 @@ export component NotificationCard inherits Rectangle {
 // Material 3 Expressive Notification Empty State
 export component NotificationEmptyState inherits Rectangle {
     callback swipe-up();
+    callback h-drag-moved(length);
+    callback h-drag-released(length);
 
     TouchArea {
         width: 100%;
         height: 100%;
+        property <length> press-x: 0px;
         property <length> press-y: 0px;
+        property <bool> is-h-drag: false;
         pointer-event(event) => {
             if (event.kind == PointerEventKind.down) {
+                self.press-x = self.mouse-x;
                 self.press-y = self.mouse-y;
+                self.is-h-drag = false;
             } else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
-                if (self.mouse-y - self.press-y < -15px) {
+                if (self.is-h-drag) {
+                    self.is-h-drag = false;
+                    root.h-drag-released(self.mouse-x - self.press-x);
+                } else if (self.mouse-y - self.press-y < -15px) {
                     root.swipe-up();
+                }
+            }
+        }
+        moved => {
+            if (self.pressed) {
+                let dx = self.mouse-x - self.press-x;
+                let dy = self.mouse-y - self.press-y;
+                if (!self.is-h-drag && Math.abs(dx) > 8px && Math.abs(dx) > Math.abs(dy) * 1.1) {
+                    self.is-h-drag = true;
+                }
+                if (self.is-h-drag) {
+                    root.h-drag-moved(dx);
                 }
             }
         }
@@ -249,6 +270,8 @@ export component NotificationStack inherits Rectangle {
     callback clear-all();
     callback open-settings();
     callback swipe-up();
+    callback h-drag-moved(length);
+    callback h-drag-released(length);
     callback clock-alarm-snooze();
     callback clock-alarm-dismiss();
     callback clock-alarm-disable();
@@ -257,13 +280,17 @@ export component NotificationStack inherits Rectangle {
     callback clock-timer-cancel();
     callback clock-open-app();
 
+    public function reset-scroll() {
+        notifs-flick.content-y = 0px;
+    }
+
     border-radius: Theme.radius-tile;
     background: Theme.glass-card;
     border-width: 1px;
     border-color: Theme.specular-rim;
     clip: true;
 
-    Flickable {
+    notifs-flick := Flickable {
         width: 100%;
         height: 100%;
         content-height: stack-layout.min-height;
@@ -340,6 +367,8 @@ export component NotificationStack inherits Rectangle {
             if root.notifications.length == 0 && !root.clock-alarm-active && !root.clock-alarm-ringing && !root.clock-timer-active && !root.clock-timer-ringing: NotificationEmptyState {
                 height: 200px;
                 swipe-up => { root.swipe-up(); }
+                h-drag-moved(dx) => { root.h-drag-moved(dx); }
+                h-drag-released(dx) => { root.h-drag-released(dx); }
             }
 
             // Live Alarm Notification Card

@@ -1,4 +1,3 @@
-// Font-independent stroke icons on a 24x24 grid. Unknown names render the app grid.
 import { Theme } from "theme.slint";
 
 export component Icon inherits Rectangle {
@@ -6,63 +5,62 @@ export component Icon inherits Rectangle {
     in property <color> icon-color: Theme.on-surface;
     in property <length> icon-size: 20px;
 
-    property <string> d: root.name == "close" ? "M6 6 L18 18 M18 6 L6 18"
-        : root.name == "search" ? "M11 4 A 7 7 0 1 0 11 18 A 7 7 0 1 0 11 4 Z M16 16 L21 21"
-        : root.name == "check" ? "M4 12 L9 17 L20 6"
-        : root.name == "minus" ? "M5 12 L19 12"
-        : root.name == "plus" ? "M12 5 L12 19 M5 12 L19 12"
-        : root.name == "chevron-left" ? "M15 5 L8 12 L15 19"
-        : root.name == "chevron-right" ? "M9 5 L16 12 L9 19"
-        : root.name == "edit" ? "M4 20 L8 19 L19 8 L16 5 L5 16 Z"
-        : root.name == "settings" ? "M4 7 L20 7 M4 17 L20 17 M9 4 L9 10 M15 14 L15 20"
-        : root.name == "power" ? "M6.34 6.34 A 8 8 0 1 0 17.66 6.34 M12 3 L12 12"
-        : root.name == "restart" ? "M21 12 A 9 9 0 1 1 12 3 M21 3 L21 9 L15 9"
-        : root.name == "logout" ? "M9 21 L5 21 A 2 2 0 0 1 3 19 L3 5 A 2 2 0 0 1 5 5 L9 5 M16 17 L21 12 L16 7 M21 12 L9 12"
-        : root.name == "brightness-low" ? "M12 9 A 3 3 0 1 0 12 15 A 3 3 0 1 0 12 9 Z M12 3 L12 5 M12 19 L12 21 M3 12 L5 12 M19 12 L21 12"
-        : root.name == "brightness" ? "M8 12 A 4 4 0 1 0 16 12 A 4 4 0 1 0 8 12 Z M12 2 L12 4 M12 20 L12 22 M2 12 L4 12 M20 12 L22 12 M4.93 4.93 L6.34 6.34 M17.66 17.66 L19.07 19.07 M4.93 19.07 L6.34 17.66 M17.66 6.34 L19.07 4.93"
-        : root.name == "volume-mute" ? "M4 9 L8 9 L13 5 L13 19 L8 15 L4 15 Z M17 9 L21 13 M21 9 L17 13"
-        : root.name == "volume-low" ? "M4 9 L8 9 L13 5 L13 19 L8 15 L4 15 Z M16 9 Q18.5 12 16 15"
-        : root.name == "volume" ? "M4 9 L8 9 L13 5 L13 19 L8 15 L4 15 Z M16 9 Q18.5 12 16 15 M18.5 6.5 Q22 12 18.5 17.5"
-        : root.name == "bell" ? "M6 10 A 6 6 0 0 1 18 10 L18 15 L20 17 L4 17 L6 15 Z M10 17 A 2 2 0 0 0 14 17"
-        : root.name == "music" ? "M9 18 L9 6 L19 4 L19 16 M5 18 A 2 2 0 1 0 9 18 A 2 2 0 1 0 5 18 Z M15 16 A 2 2 0 1 0 19 16 A 2 2 0 1 0 15 16 Z"
-        : root.name == "wifi" ? "M2 9 Q12 -1 22 9 M5 12.5 Q12 6 19 12.5 M8.5 16 Q12 12.5 15.5 16 M11.5 19 A 0.5 0.5 0 1 0 12.5 19 A 0.5 0.5 0 1 0 11.5 19 Z"
-        : root.name == "bluetooth" ? "M7 7 L17 17 L12 22 L12 2 L17 7 L7 17"
-        : root.name == "flashlight" ? "M9 3 L15 3 L15 7 L13 9 L13 21 L11 21 L11 9 L9 7 Z"
-        : root.name == "dnd" ? "M3 12 A 9 9 0 1 0 21 12 A 9 9 0 1 0 3 12 Z M7 12 L17 12"
-        : root.name == "rotation" ? "M20 12 A 8 8 0 1 1 12 4 M9 1.5 L12 4 L9 6.5"
-        : root.name == "battery" ? "M3 8 L19 8 L19 16 L3 16 Z M21 11 L21 13 M6 11 L13 11 L13 13 L6 13 Z"
-        : root.name == "airplane" ? "M12 3 L12 10 L21 14 L21 16 L12 13.5 L12 19 L15 21 L15 22 L12 21 L9 22 L9 21 L12 19"
-        : root.name == "hotspot" ? "M11.5 12 A 0.5 0.5 0 1 0 12.5 12 A 0.5 0.5 0 1 0 11.5 12 Z M6.5 6.5 Q3 12 6.5 17.5 M17.5 6.5 Q21 12 17.5 17.5 M9.5 9.5 Q7.5 12 9.5 14.5 M14.5 9.5 Q16.5 12 14.5 14.5"
-        : root.name == "night" ? "M14 3 A 9 9 0 1 0 21 14 A 7 7 0 0 1 14 3 Z"
-        : root.name == "mic" ? "M12 2 A 3 3 0 0 0 9 5 L9 11 A 3 3 0 0 0 15 11 L15 5 A 3 3 0 0 0 12 2 Z M19 10 L19 11 A 7 7 0 0 1 5 11 L5 10 M12 18 L12 22 M8 22 L16 22"
-        : root.name == "lens" ? "M21 19 A 2 2 0 0 1 19 21 L5 21 A 2 2 0 0 1 3 19 L3 8 A 2 2 0 0 1 5 6 L8 6 L9.5 4 L14.5 4 L16 6 L19 6 A 2 2 0 0 1 21 8 Z M12 17 A 4 4 0 1 0 12 9 A 4 4 0 1 0 12 17 Z"
-        : root.name == "folder" ? "M2 6 A 2 2 0 0 1 4 4 L9 4 L11 7 L20 7 A 2 2 0 0 1 22 9 L22 18 A 2 2 0 0 1 20 20 L4 20 A 2 2 0 0 1 2 18 Z"
-        : root.name == "app" ? "M7 2 L17 2 A 2 2 0 0 1 19 4 L19 20 A 2 2 0 0 1 17 22 L7 22 A 2 2 0 0 1 5 20 L5 4 A 2 2 0 0 1 7 2 Z M12 18 L12.01 18"
-        : root.name == "recorder" ? "M12 3 A 9 9 0 1 0 12 21 A 9 9 0 1 0 12 3 Z M8 12 A 4 4 0 1 0 16 12 A 4 4 0 1 0 8 12 Z"
-        : root.name == "play" ? "M8 5 L19 12 L8 19 Z"
-        : root.name == "pause" ? "M6 5 L10 5 L10 19 L6 19 Z M14 5 L18 5 L18 19 L14 19 Z"
-        : root.name == "account" || root.name == "person" ? "M12 4 A 4 4 0 1 0 12 12 A 4 4 0 1 0 12 4 Z M6 20 A 6 6 0 0 1 18 20"
-        : root.name == "phone" ? "M7 2 L17 2 A 2 2 0 0 1 19 4 L19 20 A 2 2 0 0 1 17 22 L7 22 A 2 2 0 0 1 5 20 L5 4 A 2 2 0 0 1 7 2 Z M12 18 L12.01 18"
-        : root.name == "volume-high" ? "M4 9 L8 9 L13 5 L13 19 L8 15 L4 15 Z M16 9 Q18.5 12 16 15 M18.5 6.5 Q22 12 18.5 17.5"
-        : root.name == "alarm" ? "M12 4 A 8 8 0 1 0 12 20 A 8 8 0 1 0 12 4 Z M12 8 L12 12 L15 14 M5 3 L2 6 M19 3 L22 6"
-        : root.name == "wallet" ? "M3 6 A 2 2 0 0 1 5 4 L19 4 A 2 2 0 0 1 21 6 L21 18 A 2 2 0 0 1 19 20 L5 20 A 2 2 0 0 1 3 18 Z M16 12 A 1 1 0 1 0 16 12.01"
-        : root.name == "home" ? "M3 10 L12 3 L21 10 L21 20 A 1 1 0 0 1 20 21 L15 21 L15 14 L9 14 L9 21 L4 21 A 1 1 0 0 1 3 20 Z"
-        : root.name == "qr" ? "M3 3 L9 3 L9 9 L3 9 Z M15 3 L21 3 L21 9 L15 9 Z M3 15 L9 15 L9 21 L3 21 Z M15 15 L17 15 L17 17 L15 17 Z M19 15 L21 15 L21 17 L19 17 Z M15 19 L19 19 L19 21 L15 21 Z"
-        : root.name == "cast" ? "M2 17 A 4 4 0 0 1 6 21 M2 12 A 9 9 0 0 1 11 21 M2 20 L2.01 20 M21 5 L21 19 L14 19 M9 3 L21 3"
-        : root.name == "share" ? "M16 6 A 3 3 0 1 0 16 6.01 M8 12 A 3 3 0 1 0 8 12.01 M16 18 A 3 3 0 1 0 16 18.01 M10.5 10.5 L13.5 7.5 M10.5 13.5 L13.5 16.5"
-        : root.name == "shield" ? "M12 3 L20 7 V12 C20 17 12 21 12 21 C12 21 4 17 4 12 V7 Z"
-        : root.name == "lock" ? "M12 2 A 4 4 0 0 0 8 6 L8 10 L6 10 A 2 2 0 0 0 4 12 L4 20 A 2 2 0 0 0 6 22 L18 22 A 2 2 0 0 0 20 20 L20 12 A 2 2 0 0 0 18 10 L16 10 L16 6 A 4 4 0 0 0 12 2 Z M10 6 A 2 2 0 0 1 14 6 L14 10 L10 10 Z"
-        : root.name == "lock-open" ? "M12 2 A 4 4 0 0 0 8 6 L8 10 L18 10 A 2 2 0 0 1 20 12 L20 20 A 2 2 0 0 1 18 22 L6 22 A 2 2 0 0 1 4 20 L4 12 A 2 2 0 0 1 6 10 L6 6 A 6 6 0 0 1 18 6"
-        : root.name == "fingerprint" ? "M12 11 A 3 3 0 0 0 9 14 C9 16 10 17 12 18 C14 17 15 16 15 14 A 3 3 0 0 0 12 11 Z M12 7 A 7 7 0 0 0 5 14 C5 18 8 20 12 22 C16 20 19 18 19 14 A 7 7 0 0 0 12 7 Z"
-        : root.name == "backspace" ? "M22 6 L9 6 L3 12 L9 18 L22 18 Z M16 9 L12 15 M12 9 L16 15"
-        : root.name == "eye" ? "M2 12 S5 5 12 5 S22 12 22 12 S19 19 12 19 S2 12 2 12 Z M12 9 A 3 3 0 1 0 12 15 A 3 3 0 1 0 12 9 Z"
-        : root.name == "eye-off" ? "M2 12 S5 5 12 5 S22 12 22 12 S19 19 12 19 S2 12 2 12 Z M3 3 L21 21"
-        : root.name == "chevron-up" ? "M19 15 L12 8 L5 15"
-        : root.name == "skip-prev" ? "M18 5 L8 12 L18 19 Z M7 5 L7 19"
-        : root.name == "skip-next" ? "M6 5 L16 12 L6 19 Z M17 5 L17 19"
-        : root.name == "forward-10" ? "M12 4 A 8 8 0 1 1 4 12 M4 6 L4 12 L10 12"
-        : root.name == "replay-10" ? "M12 4 A 8 8 0 1 0 20 12 M20 6 L20 12 L14 12"
-        : "M4 4 L10 4 L10 10 L4 10 Z M14 4 L20 4 L20 10 L14 10 Z M4 14 L10 14 L10 20 L4 20 Z M14 14 L20 14 L20 20 L14 20 Z";
+    property <image> icon-src: root.name == "close" ? @image-url("../../../assets/icons/close.svg")
+        : root.name == "search" ? @image-url("../../../assets/icons/search.svg")
+        : root.name == "check" ? @image-url("../../../assets/icons/check.svg")
+        : root.name == "minus" ? @image-url("../../../assets/icons/remove.svg")
+        : root.name == "plus" ? @image-url("../../../assets/icons/add.svg")
+        : root.name == "chevron-left" ? @image-url("../../../assets/icons/chevron_left.svg")
+        : root.name == "chevron-right" ? @image-url("../../../assets/icons/chevron_right.svg")
+        : root.name == "chevron-up" ? @image-url("../../../assets/icons/keyboard_arrow_up.svg")
+        : root.name == "arrow-back" ? @image-url("../../../assets/icons/arrow_back.svg")
+        : root.name == "edit" ? @image-url("../../../assets/icons/edit.svg")
+        : root.name == "settings" ? @image-url("../../../assets/icons/settings.svg")
+        : root.name == "power" ? @image-url("../../../assets/icons/power_settings_new.svg")
+        : root.name == "restart" ? @image-url("../../../assets/icons/restart_alt.svg")
+        : root.name == "logout" ? @image-url("../../../assets/icons/logout.svg")
+        : root.name == "brightness-low" ? @image-url("../../../assets/icons/brightness_low.svg")
+        : root.name == "brightness" ? @image-url("../../../assets/icons/brightness_6.svg")
+        : root.name == "brightness-auto" ? @image-url("../../../assets/icons/brightness_auto.svg")
+        : root.name == "volume-mute" ? @image-url("../../../assets/icons/volume_off.svg")
+        : root.name == "volume-low" ? @image-url("../../../assets/icons/volume_down.svg")
+        : root.name == "volume" || root.name == "volume-high" ? @image-url("../../../assets/icons/volume_up.svg")
+        : root.name == "bell" ? @image-url("../../../assets/icons/notifications.svg")
+        : root.name == "music" ? @image-url("../../../assets/icons/music_note.svg")
+        : root.name == "wifi" ? @image-url("../../../assets/icons/wifi.svg")
+        : root.name == "bluetooth" ? @image-url("../../../assets/icons/bluetooth.svg")
+        : root.name == "flashlight" ? @image-url("../../../assets/icons/flashlight_on.svg")
+        : root.name == "dnd" ? @image-url("../../../assets/icons/do_not_disturb_on.svg")
+        : root.name == "rotation" ? @image-url("../../../assets/icons/screen_rotation.svg")
+        : root.name == "battery" ? @image-url("../../../assets/icons/battery_full.svg")
+        : root.name == "airplane" ? @image-url("../../../assets/icons/flight.svg")
+        : root.name == "hotspot" ? @image-url("../../../assets/icons/wifi_tethering.svg")
+        : root.name == "night" ? @image-url("../../../assets/icons/dark_mode.svg")
+        : root.name == "mic" ? @image-url("../../../assets/icons/mic.svg")
+        : root.name == "lens" ? @image-url("../../../assets/icons/photo_camera.svg")
+        : root.name == "folder" ? @image-url("../../../assets/icons/folder.svg")
+        : root.name == "app" || root.name == "phone" ? @image-url("../../../assets/icons/smartphone.svg")
+        : root.name == "recorder" ? @image-url("../../../assets/icons/radio_button_checked.svg")
+        : root.name == "play" ? @image-url("../../../assets/icons/play_arrow.svg")
+        : root.name == "pause" ? @image-url("../../../assets/icons/pause.svg")
+        : root.name == "alarm" ? @image-url("../../../assets/icons/alarm.svg")
+        : root.name == "wallet" ? @image-url("../../../assets/icons/wallet.svg")
+        : root.name == "home" ? @image-url("../../../assets/icons/home.svg")
+        : root.name == "qr" ? @image-url("../../../assets/icons/qr_code_scanner.svg")
+        : root.name == "cast" ? @image-url("../../../assets/icons/cast.svg")
+        : root.name == "share" ? @image-url("../../../assets/icons/share.svg")
+        : root.name == "shield" ? @image-url("../../../assets/icons/shield.svg")
+        : root.name == "lock" ? @image-url("../../../assets/icons/lock.svg")
+        : root.name == "lock-open" ? @image-url("../../../assets/icons/lock_open.svg")
+        : root.name == "fingerprint" ? @image-url("../../../assets/icons/fingerprint.svg")
+        : root.name == "backspace" ? @image-url("../../../assets/icons/backspace.svg")
+        : root.name == "eye" ? @image-url("../../../assets/icons/visibility.svg")
+        : root.name == "eye-off" ? @image-url("../../../assets/icons/visibility_off.svg")
+        : root.name == "skip-prev" ? @image-url("../../../assets/icons/skip_previous.svg")
+        : root.name == "skip-next" ? @image-url("../../../assets/icons/skip_next.svg")
+        : root.name == "forward-10" ? @image-url("../../../assets/icons/forward_10.svg")
+        : root.name == "replay-10" ? @image-url("../../../assets/icons/replay_10.svg")
+        : @image-url("../../../assets/icons/apps.svg");
 
     width: root.icon-size;
     height: root.icon-size;
@@ -70,14 +68,11 @@ export component Icon inherits Rectangle {
     vertical-stretch: 0;
     background: transparent;
 
-    Path {
-        width: root.width;
-        height: root.height;
-        viewbox-width: 24;
-        viewbox-height: 24;
-        commands: root.d;
-        stroke: root.icon-color;
-        stroke-width: 2px;
-        fill: transparent;
+    Image {
+        width: 100%;
+        height: 100%;
+        source: root.icon-src;
+        colorize: root.icon-color;
+        image-fit: contain;
     }
 }

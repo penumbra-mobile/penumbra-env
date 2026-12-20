@@ -65,9 +65,12 @@ export component QSTile inherits Rectangle {
 
     callback clicked();
     callback long-pressed();
+    callback h-drag-moved(length);
+    callback h-drag-released(length);
 
     property <bool> is-down: false;
     property <bool> did-long-press: false;
+    property <bool> is-h-drag: false;
     property <float> touch-start-x: 0.0;
     property <float> touch-start-y: 0.0;
 
@@ -163,16 +166,31 @@ export component QSTile inherits Rectangle {
                 root.touch-start-y = self.mouse-y / 1px;
                 root.is-down = true;
                 root.did-long-press = false;
+                root.is-h-drag = false;
                 lp-timer.running = true;
             } else if (event.kind == PointerEventKind.move) {
-                if (root.is-down) {
-                    let dx = Math.abs((self.mouse-x / 1px) - root.touch-start-x);
-                    let dy = Math.abs((self.mouse-y / 1px) - root.touch-start-y);
+                if (root.is-down || root.is-h-drag) {
+                    let raw-dx = (self.mouse-x / 1px) - root.touch-start-x;
+                    let raw-dy = (self.mouse-y / 1px) - root.touch-start-y;
+                    let dx = Math.abs(raw-dx);
+                    let dy = Math.abs(raw-dy);
                     if (dx > 12.0 || dy > 12.0) { lp-timer.running = false; }
+                    if (!root.is-h-drag && dx > 8.0 && dx > dy * 1.1) {
+                        root.is-h-drag = true;
+                        root.is-down = false;
+                        lp-timer.running = false;
+                    }
+                    if (root.is-h-drag) {
+                        root.h-drag-moved(raw-dx * 1px);
+                    }
                 }
             } else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
                 lp-timer.running = false;
-                if (root.is-down) {
+                if (root.is-h-drag) {
+                    root.is-h-drag = false;
+                    root.is-down = false;
+                    root.h-drag-released(((self.mouse-x / 1px) - root.touch-start-x) * 1px);
+                } else if (root.is-down) {
                     root.is-down = false;
                     let dx = Math.abs((self.mouse-x / 1px) - root.touch-start-x);
                     let dy = Math.abs((self.mouse-y / 1px) - root.touch-start-y);
@@ -191,25 +209,46 @@ component EditTileItem inherits Rectangle {
     in property <string> subtitle: "Off";
     in property <string> icon-name: "wifi";
     in property <bool> is-removable: true;
+    in property <int> grid-index: 0;
+    in property <int> grid-count: 0;
+    in property <length> grid-col-w: 180px;
     callback action();
+    callback drag-reorder(int, int);
 
     property <bool> is-down: false;
+    property <bool> is-reordering: false;
+    property <length> drag-dx: 0px;
+    property <length> drag-dy: 0px;
+    property <float> press-x: 0.0;
+    property <float> press-y: 0.0;
 
     height: 64px;
     background: transparent;
+    z: root.is-reordering ? 20 : 0;
+
+    lp-timer := Timer {
+        interval: 250ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            if (root.is-down && root.is-removable) {
+                root.is-reordering = true;
+            }
+        }
+    }
 
     inner-box := Rectangle {
-        x: root.is-down ? 2px : 0px;
-        y: root.is-down ? 1.5px : 0px;
-        width: parent.width - (root.is-down ? 4px : 0px);
-        height: parent.height - (root.is-down ? 3px : 0px);
+        x: root.is-reordering ? root.drag-dx : (root.is-down ? 2px : 0px);
+        y: root.is-reordering ? root.drag-dy : (root.is-down ? 1.5px : 0px);
+        width: parent.width - (root.is-down && !root.is-reordering ? 4px : 0px);
+        height: parent.height - (root.is-down && !root.is-reordering ? 3px : 0px);
         border-radius: root.is-down ? 18px : 22px;
-        background: root.is-down ? Theme.surface-container-highest : (root.is-removable ? Theme.surface-container-high : Theme.surface-container-low);
-        border-width: 1px;
-        border-color: root.is-removable ? Theme.specular-rim-active : Theme.specular-rim;
+        background: root.is-reordering ? Theme.surface-container-highest : (root.is-down ? Theme.surface-container-highest : (root.is-removable ? Theme.surface-container-high : Theme.surface-container-low));
+        border-width: root.is-reordering ? 2px : 1px;
+        border-color: root.is-reordering ? Theme.primary : (root.is-removable ? Theme.specular-rim-active : Theme.specular-rim);
         clip: true;
 
-        animate x, y, width, height { duration: 120ms; easing: cubic-bezier(0.2, 0.0, 0.0, 1.0); }
+        animate x, y, width, height { duration: root.is-reordering ? 0ms : 120ms; easing: cubic-bezier(0.2, 0.0, 0.0, 1.0); }
         animate background { duration: 150ms; easing: ease-out; }
         animate border-radius { duration: 160ms; easing: cubic-bezier(0.2, 0.0, 0.0, 1.0); }
 
@@ -219,17 +258,20 @@ component EditTileItem inherits Rectangle {
             spacing: 10px;
             alignment: center;
 
-            Rectangle {
-                width: 24px;
-                height: 24px;
-                background: transparent;
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 24px;
+                    height: 24px;
+                    background: transparent;
 
-                Icon {
-                    name: root.icon-name;
-                    icon-size: 22px;
-                    icon-color: root.is-removable ? Theme.primary : Theme.on-surface-variant;
-                    x: (parent.width - self.width) / 2;
-                    y: (parent.height - self.height) / 2;
+                    Icon {
+                        name: root.icon-name;
+                        icon-size: 22px;
+                        icon-color: root.is-removable ? Theme.primary : Theme.on-surface-variant;
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                    }
                 }
             }
 
@@ -256,20 +298,23 @@ component EditTileItem inherits Rectangle {
             }
 
             // Circular action badge: Minus for active tiles, Plus for available tiles
-            Rectangle {
-                width: 28px;
-                height: 28px;
-                border-radius: 14px;
-                background: root.is-removable ? Theme.tertiary-container : Theme.primary-container;
-                border-width: 1px;
-                border-color: Theme.specular-rim;
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 28px;
+                    height: 28px;
+                    border-radius: 14px;
+                    background: root.is-removable ? Theme.tertiary-container : Theme.primary-container;
+                    border-width: 1px;
+                    border-color: Theme.specular-rim;
 
-                Icon {
-                    name: root.is-removable ? "minus" : "plus";
-                    icon-size: 14px;
-                    icon-color: root.is-removable ? Theme.on-tertiary-container : Theme.on-primary-container;
-                    x: (parent.width - self.width) / 2;
-                    y: (parent.height - self.height) / 2;
+                    Icon {
+                        name: root.is-removable ? "minus" : "plus";
+                        icon-size: 14px;
+                        icon-color: root.is-removable ? Theme.on-tertiary-container : Theme.on-primary-container;
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                    }
                 }
             }
         }
@@ -278,12 +323,55 @@ component EditTileItem inherits Rectangle {
     TouchArea {
         pointer-event(event) => {
             if (event.kind == PointerEventKind.down) {
+                root.press-x = self.mouse-x / 1px;
+                root.press-y = self.mouse-y / 1px;
+                root.drag-dx = 0px;
+                root.drag-dy = 0px;
                 root.is-down = true;
+                root.is-reordering = false;
+                if (root.is-removable) {
+                    lp-timer.running = true;
+                }
+            } else if (event.kind == PointerEventKind.move) {
+                if (root.is-reordering) {
+                    root.drag-dx = ((self.mouse-x / 1px) - root.press-x) * 1px;
+                    root.drag-dy = ((self.mouse-y / 1px) - root.press-y) * 1px;
+                } else if (root.is-down) {
+                    let dx = Math.abs((self.mouse-x / 1px) - root.press-x);
+                    let dy = Math.abs((self.mouse-y / 1px) - root.press-y);
+                    if (dx > 10.0 || dy > 10.0) {
+                        lp-timer.running = false;
+                    }
+                }
             } else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
-                root.is-down = false;
+                lp-timer.running = false;
+                if (root.is-reordering) {
+                    let cur-col = Math.mod(root.grid-index, 2);
+                    let cur-row = Math.floor(root.grid-index / 2);
+                    let col-step = Math.max((root.grid-col-w / 1px) + 12.0, 1.0);
+                    let abs-x = (cur-col * col-step) + (root.drag-dx / 1px) + (col-step * 0.5);
+                    let abs-y = (cur-row * 72.0) + (root.drag-dy / 1px) + 36.0;
+                    let target-col = Math.clamp(Math.floor(abs-x / col-step), 0, 1);
+                    let max-row = Math.max(Math.floor((root.grid-count - 1) / 2), 0);
+                    let target-row = Math.clamp(Math.floor(abs-y / 72.0), 0, max-row);
+                    let target-idx = Math.clamp(target-row * 2 + target-col, 0, Math.max(root.grid-count - 1, 0));
+                    root.is-reordering = false;
+                    root.is-down = false;
+                    root.drag-dx = 0px;
+                    root.drag-dy = 0px;
+                    if (target-idx != root.grid-index) {
+                        root.drag-reorder(root.grid-index, target-idx);
+                    }
+                } else {
+                    let dx = Math.abs((self.mouse-x / 1px) - root.press-x);
+                    let dy = Math.abs((self.mouse-y / 1px) - root.press-y);
+                    root.is-down = false;
+                    if (event.kind == PointerEventKind.up && dx < 14.0 && dy < 14.0) {
+                        root.action();
+                    }
+                }
             }
         }
-        clicked => { root.action(); }
     }
 }
 
@@ -685,31 +773,13 @@ component SliderPill inherits Rectangle {
             padding-right: 16px;
             alignment: space-between;
 
-            HorizontalLayout {
-                spacing: 10px;
-                alignment: center;
-                VerticalLayout {
-                    alignment: center;
-                    Rectangle {
-                        width: 20px;
-                        height: 20px;
-                        Icon {
-                            name: "brightness";
-                            icon-size: 18px;
-                            icon-color: root.value > 0.12 ? Theme.on-primary : Theme.on-surface;
-                            x: (parent.width - self.width) / 2;
-                            y: (parent.height - self.height) / 2;
-                        }
-                    }
-                }
-                Text {
-                    height: 100%;
-                    text: root.label;
-                    font-size: 13px;
-                    font-weight: 700;
-                    color: root.value > 0.48 ? Theme.on-primary : (root.value > 0.18 ? Theme.on-surface.with-alpha(0.0) : Theme.on-surface);
-                    vertical-alignment: center;
-                }
+            Text {
+                height: 100%;
+                text: root.label;
+                font-size: 13px;
+                font-weight: 700;
+                color: root.value > 0.35 ? Theme.on-primary : Theme.on-surface;
+                vertical-alignment: center;
             }
 
             // Clean numerical percentage display on right
@@ -887,6 +957,46 @@ export component QuickSettingsSlider inherits Rectangle {
     in-out property <length> slide-offset-y: -915px;
     in property <float> expansion-progress: 0.0;
     in-out property <bool> edit-mode: false;
+    property <length> page-drag-x: 0px;
+    property <bool> is-swiping-page: false;
+    property <float> page-velocity: 0.0;
+    property <float> last-drag-dx: 0.0;
+
+    function update-page-drag(dx: length) {
+        let dx-px = dx / 1px;
+        let step = dx-px - root.last-drag-dx;
+        root.last-drag-dx = dx-px;
+        root.page-velocity = root.is-swiping-page ? (root.page-velocity * 0.5 + step * 0.5) : 0.0;
+        root.is-swiping-page = true;
+        root.page-drag-x = dx;
+    }
+
+    function finish-page-drag(dx: length) {
+        let threshold = root.width * 0.28;
+        let target-qs = (root.page-velocity < -4.0) ? true :
+            ((root.page-velocity > 4.0) ? false :
+            ((!root.is-full-qs && dx < -threshold) ? true :
+            ((root.is-full-qs && dx > threshold) ? false : root.is-full-qs)));
+        root.is-swiping-page = false;
+        root.page-drag-x = 0px;
+        root.page-velocity = 0.0;
+        root.last-drag-dx = 0.0;
+        if (target-qs != root.is-full-qs) {
+            root.is-full-qs = target-qs;
+            root.mode-changed(target-qs);
+        }
+    }
+
+    public function reset-state() {
+        root.edit-mode = false;
+        root.page-drag-x = 0px;
+        root.is-swiping-page = false;
+        root.page-velocity = 0.0;
+        root.last-drag-dx = 0.0;
+        qs-tiles-flick.content-y = 0px;
+        qs-edit-flick.content-y = 0px;
+        notif-stack.reset-scroll();
+    }
 
     in-out property <float> brightness: 0.75;
     in-out property <bool> adaptive-brightness: true;
@@ -994,7 +1104,7 @@ export component QuickSettingsSlider inherits Rectangle {
 
         // Full chassis background gesture receiver:
         // - Drag up anywhere on empty area to collapse the shade
-        // - Swipe horizontally between Notifications and Quick Settings
+        // - Drag horizontally 1:1 between Notifications and Quick Settings
         chassis-gesture-area := TouchArea {
             property <float> touch-start-x: 0.0;
             property <float> touch-start-y: 0.0;
@@ -1007,35 +1117,38 @@ export component QuickSettingsSlider inherits Rectangle {
                     self.touch-start-y = (self.mouse-y + root.slide-offset-y) / 1px;
                     self.last-screen-y = self.touch-start-y;
                     self.is-dragging-v = false;
+                    root.is-swiping-page = false;
+                    root.page-velocity = 0.0;
+                    root.last-drag-dx = 0.0;
                 } else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
                     let dx = (self.mouse-x / 1px) - self.touch-start-x;
                     let dy = ((self.mouse-y + root.slide-offset-y) / 1px) - self.touch-start-y;
                     if (self.is-dragging-v) {
                         root.drag-released(root.slide-offset-y, 0.0);
+                    } else if (root.is-swiping-page) {
+                        root.finish-page-drag(dx * 1px);
                     } else if (dy < -25.0 && Math.abs(dy) > Math.abs(dx)) {
                         root.fast-pull-up();
-                    } else if (Math.abs(dx) > 25.0 && Math.abs(dx) > Math.abs(dy) * 1.1) {
-                        // Horizontal swipe between Notifications and Quick Settings
-                        if (dx < -25.0) {
-                            root.is-full-qs = true; // swipe left -> Quick Settings
-                            root.mode-changed(true);
-                        } else if (dx > 25.0) {
-                            root.is-full-qs = false; // swipe right -> Notifications
-                            root.mode-changed(false);
-                        }
                     }
                     self.is-dragging-v = false;
                 }
             }
             moved => {
                 if (self.pressed) {
+                    let screen-x = self.mouse-x / 1px;
                     let screen-y = (self.mouse-y + root.slide-offset-y) / 1px;
                     let total-dy = screen-y - self.touch-start-y;
-                    let dx = (self.mouse-x / 1px) - self.touch-start-x;
-                    if (!self.is-dragging-v && total-dy < -10.0 && Math.abs(total-dy) > Math.abs(dx)) {
-                        self.is-dragging-v = true;
+                    let dx = screen-x - self.touch-start-x;
+                    if (!self.is-dragging-v && !root.is-swiping-page) {
+                        if (Math.abs(dx) > 8.0 && Math.abs(dx) > Math.abs(total-dy) * 1.1) {
+                            root.is-swiping-page = true;
+                        } else if (total-dy < -10.0 && Math.abs(total-dy) > Math.abs(dx)) {
+                            self.is-dragging-v = true;
+                        }
                     }
-                    if (self.is-dragging-v) {
+                    if (root.is-swiping-page) {
+                        root.update-page-drag(dx * 1px);
+                    } else if (self.is-dragging-v) {
                         let step = screen-y - self.last-screen-y;
                         self.last-screen-y = screen-y;
                         if (Math.abs(step) > 0.1) {
@@ -1157,15 +1270,15 @@ export component QuickSettingsSlider inherits Rectangle {
 
             // SCREEN 1: NOTIFICATIONS SCREEN
             notifications-screen := Rectangle {
-                x: root.is-full-qs ? -parent.width : 0px;
+                x: Math.clamp((root.is-full-qs ? -parent.width : 0px) + root.page-drag-x, -parent.width, 0px);
                 y: 0px;
                 width: parent.width;
                 height: parent.height;
-                opacity: root.is-full-qs ? 0.0 : 1.0;
-                visible: self.opacity > 0.01;
+                opacity: 1.0 - Math.clamp(-self.x / Math.max(parent.width, 1px), 0.0, 1.0) * 0.35;
+                visible: self.x > -parent.width + 1px;
 
                 animate x, opacity {
-                    duration: 190ms;
+                    duration: root.is-swiping-page ? 0ms : 220ms;
                     easing: cubic-bezier(0.05, 0.7, 0.1, 1.0);
                 }
 
@@ -1203,7 +1316,7 @@ export component QuickSettingsSlider inherits Rectangle {
                 }
 
                 // Notifications Container Stack
-                NotificationStack {
+                notif-stack := NotificationStack {
                     x: root.is-landscape ? root.right-col-x : root.pad;
                     y: root.is-landscape ? 44px : (root.media-active ? 268px : 114px);
                     width: root.right-col-w;
@@ -1222,6 +1335,8 @@ export component QuickSettingsSlider inherits Rectangle {
                     clear-all => { root.clear-notifications(); }
                     open-settings => { root.settings-action(); }
                     swipe-up => { root.fast-pull-up(); }
+                    h-drag-moved(dx) => { root.update-page-drag(dx); }
+                    h-drag-released(dx) => { root.finish-page-drag(dx); }
                     clock-alarm-snooze => { root.clock-alarm-snooze(); }
                     clock-alarm-dismiss => { root.clock-alarm-dismiss(); }
                     clock-alarm-disable => { root.clock-alarm-disable(); }
@@ -1280,15 +1395,15 @@ export component QuickSettingsSlider inherits Rectangle {
 
             // SCREEN 2: QUICK SETTINGS SCREEN
             qs-screen := Rectangle {
-                x: root.is-full-qs ? 0px : parent.width;
+                x: notifications-screen.x + parent.width;
                 y: 0px;
                 width: parent.width;
                 height: parent.height;
-                opacity: root.is-full-qs ? 1.0 : 0.0;
-                visible: self.opacity > 0.01;
+                opacity: 1.0 - Math.clamp(self.x / Math.max(parent.width, 1px), 0.0, 1.0) * 0.35;
+                visible: self.x < parent.width - 1px;
 
                 animate x, opacity {
-                    duration: 190ms;
+                    duration: root.is-swiping-page ? 0ms : 220ms;
                     easing: cubic-bezier(0.05, 0.7, 0.1, 1.0);
                 }
 
@@ -1303,26 +1418,6 @@ export component QuickSettingsSlider inherits Rectangle {
                     HorizontalLayout {
                         spacing: 8px;
                         alignment: center;
-
-                        // Avatar Circle
-                        VerticalLayout {
-                            alignment: center;
-                            Rectangle {
-                                width: 36px;
-                                height: 36px;
-                                border-radius: 18px;
-                                background: Theme.surface-container-highest;
-                                border-width: 1px;
-                                border-color: Theme.specular-rim-active;
-                                Icon {
-                                    name: "account";
-                                    icon-size: 18px;
-                                    icon-color: Theme.primary;
-                                    x: (parent.width - self.width) / 2;
-                                    y: (parent.height - self.height) / 2;
-                                }
-                            }
-                        }
 
                         // Edit Button
                         HeaderIconButton {
@@ -1384,29 +1479,11 @@ export component QuickSettingsSlider inherits Rectangle {
                     }
 
                     Icon {
-                        name: "brightness";
-                        icon-size: 18px;
+                        name: root.adaptive-brightness ? "brightness-auto" : "brightness";
+                        icon-size: 20px;
                         icon-color: root.adaptive-brightness ? Theme.on-primary : Theme.on-surface;
                         x: (parent.width - self.width) / 2;
                         y: (parent.height - self.height) / 2;
-                    }
-
-                    if root.adaptive-brightness: Rectangle {
-                        x: parent.width - 15px;
-                        y: parent.height - 15px;
-                        width: 13px;
-                        height: 13px;
-                        border-radius: 6.5px;
-                        background: Theme.on-primary;
-
-                        Text {
-                            text: "A";
-                            font-size: 8.5px;
-                            font-weight: 800;
-                            color: Theme.primary;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
-                        }
                     }
 
                     auto-bright-ta := TouchArea {
@@ -1428,7 +1505,7 @@ export component QuickSettingsSlider inherits Rectangle {
                 }
 
                 // Quick Settings Tiles Flickable Grid (Dynamic, real tiles only)
-                Flickable {
+                qs-tiles-flick := Flickable {
                     x: root.right-col-x;
                     y: root.is-landscape ? 100px : (root.media-active ? 312px : 156px);
                     width: root.right-col-w;
@@ -1446,6 +1523,8 @@ export component QuickSettingsSlider inherits Rectangle {
                         is-active: tile.active;
                         clicked => { root.tile-clicked(tile.id); }
                         long-pressed => { root.tile-long-pressed(tile.id); }
+                        h-drag-moved(dx) => { root.update-page-drag(dx); }
+                        h-drag-released(dx) => { root.finish-page-drag(dx); }
                     }
                 }
             }
@@ -1523,7 +1602,8 @@ export component QuickSettingsSlider inherits Rectangle {
             }
 
             // Slate Editor Scrollable Canvas
-            Flickable {
+            qs-edit-flick := Flickable {
+                property <length> editor-col-w: (self.width - 12px) / 2;
                 x: root.pad;
                 y: 72px;
                 width: parent.width - 2 * root.pad;
@@ -1531,6 +1611,7 @@ export component QuickSettingsSlider inherits Rectangle {
                 content-height: editor-content.min-height;
 
                 editor-content := VerticalLayout {
+                    width: qs-edit-flick.width;
                     padding-top: 8px;
                     padding-bottom: 50px;
                     spacing: 16px;
@@ -1564,7 +1645,7 @@ export component QuickSettingsSlider inherits Rectangle {
                             }
                         }
                         Text {
-                            text: @tr("Tiles visible in quick settings. Tap - to remove.");
+                            text: @tr("Hold and drag to reorder. Tap - to remove.");
                             font-size: 11px;
                             color: Theme.on-surface-variant;
                         }
@@ -1573,45 +1654,25 @@ export component QuickSettingsSlider inherits Rectangle {
                     // Active Tiles 2-Column Grid
                     Rectangle {
                         width: 100%;
-                        height: ((root.active-tiles.length + 1) / 2) * 72px;
+                        height: Math.floor((root.active-tiles.length + 1) / 2) * 72px;
 
                         for tile[idx] in root.active-tiles: EditTileItem {
-                            x: Math.mod(idx, 2) == 0 ? 0px : (root.col-w + 12px);
+                            x: Math.mod(idx, 2) == 0 ? 0px : (qs-edit-flick.editor-col-w + 12px);
                             y: Math.floor(idx / 2) * 72px;
-                            width: root.col-w;
+                            width: qs-edit-flick.editor-col-w;
                             title: tile.title;
                             subtitle: tile.subtitle;
                             icon-name: tile.icon-name;
                             is-removable: true;
+                            grid-index: idx;
+                            grid-count: root.active-tiles.length;
+                            grid-col-w: qs-edit-flick.editor-col-w;
                             action => { root.remove-tile(tile.id); }
+                            drag-reorder(from, to) => { root.reorder-tiles(from, to); }
                         }
                     }
 
-                    // 2. REORDER / DIVIDER BANNER
-                    Rectangle {
-                        height: 42px;
-                        border-radius: 21px;
-                        background: Theme.surface-container-high;
-                        border-width: 1px;
-                        border-color: Theme.specular-rim;
-
-                        HorizontalLayout {
-                            padding-left: 14px;
-                            padding-right: 14px;
-                            spacing: 10px;
-                            alignment: center;
-                            Icon { name: "edit"; icon-size: 16px; icon-color: Theme.primary; }
-                            Text {
-                                text: @tr("Hold and drag tiles to reorder");
-                                font-size: 12px;
-                                font-weight: 600;
-                                color: Theme.on-surface;
-                                vertical-alignment: center;
-                            }
-                        }
-                    }
-
-                    // 3. AVAILABLE TILES SECTION
+                    // 2. AVAILABLE TILES SECTION
                     VerticalLayout {
                         spacing: 4px;
                         HorizontalLayout {
@@ -1649,12 +1710,12 @@ export component QuickSettingsSlider inherits Rectangle {
                     // Available Tiles 2-Column Grid
                     Rectangle {
                         width: 100%;
-                        height: ((root.available-tiles.length + 1) / 2) * 72px;
+                        height: Math.floor((root.available-tiles.length + 1) / 2) * 72px;
 
                         for tile[idx] in root.available-tiles: EditTileItem {
-                            x: Math.mod(idx, 2) == 0 ? 0px : (root.col-w + 12px);
+                            x: Math.mod(idx, 2) == 0 ? 0px : (qs-edit-flick.editor-col-w + 12px);
                             y: Math.floor(idx / 2) * 72px;
-                            width: root.col-w;
+                            width: qs-edit-flick.editor-col-w;
                             title: tile.title;
                             subtitle: tile.subtitle;
                             icon-name: tile.icon-name;
