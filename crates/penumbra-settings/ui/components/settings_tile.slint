@@ -49,6 +49,7 @@ export component SettingsTile inherits Rectangle {
     in property <string> subtitle: "";
     in property <string> trailing-text: "";
     in property <bool> show-chevron: false;
+    in property <bool> show-check: false;
     in property <bool> is-switch: false;
     in-out property <bool> switch-checked: false;
     in property <bool> show-divider: true;
@@ -144,6 +145,21 @@ export component SettingsTile inherits Rectangle {
             toggled(val) => {
                 root.switch-checked = val;
                 root.toggled(val);
+            }
+        }
+
+        // Trailing Checkmark Indicator
+        if root.show-check && !root.is-switch: Rectangle {
+            width: 24px;
+            height: 24px;
+            y: (parent.height - self.height) / 2;
+
+            Icon {
+                name: "check";
+                icon-size: 18px;
+                icon-color: Theme.on-primary-container;
+                x: parent.width - self.width;
+                y: (parent.height - self.height) / 2;
             }
         }
 

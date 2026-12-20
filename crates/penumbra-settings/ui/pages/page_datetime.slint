@@ -152,12 +152,11 @@ export component PageDateTime inherits Flickable {
                                 color: root.current-language == lang.code ? Theme.on-primary-container : Theme.on-surface;
                                 vertical-alignment: center;
                             }
-                            if root.current-language == lang.code: Text {
-                                text: "✓";
-                                font-size: 13px;
-                                font-weight: 700;
-                                color: Theme.primary;
-                                vertical-alignment: center;
+                            if root.current-language == lang.code: Icon {
+                                name: "check";
+                                icon-size: 16px;
+                                icon-color: Theme.primary;
+                                y: (parent.height - self.height) / 2;
                             }
                         }
 

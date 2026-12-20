@@ -318,7 +318,6 @@ export component PageSound inherits Rectangle {
                                 icon-tint: Theme.on-primary-container;
                                 title: @tr("Output Device");
                                 subtitle: root.active-output-label != "" ? root.active-output-label : @tr("Default output");
-                                trailing-text: "▾";
                                 is-first: true;
                                 is-last: root.output-profiles.length == 0;
                                 show-divider: root.output-profiles.length > 0;
@@ -330,7 +329,6 @@ export component PageSound inherits Rectangle {
                                 icon-tint: Theme.on-surface-variant;
                                 title: @tr("Configuration");
                                 subtitle: root.active-output-profile-label != "" ? root.active-output-profile-label : @tr("Default profile");
-                                trailing-text: "▾";
                                 is-first: false;
                                 is-last: true;
                                 show-divider: false;
@@ -385,7 +383,6 @@ export component PageSound inherits Rectangle {
                                 icon-tint: Theme.on-primary-container;
                                 title: @tr("Input Device");
                                 subtitle: root.active-input-label != "" ? root.active-input-label : @tr("Default input");
-                                trailing-text: "▾";
                                 is-first: true;
                                 is-last: root.input-profiles.length == 0;
                                 show-divider: root.input-profiles.length > 0;
@@ -397,7 +394,6 @@ export component PageSound inherits Rectangle {
                                 icon-tint: Theme.on-surface-variant;
                                 title: @tr("Configuration");
                                 subtitle: root.active-input-profile-label != "" ? root.active-input-profile-label : @tr("Default profile");
-                                trailing-text: "▾";
                                 is-first: false;
                                 is-last: true;
                                 show-divider: false;
@@ -431,7 +427,6 @@ export component PageSound inherits Rectangle {
                             icon-tint: #042b59;
                             title: @tr("Volume Levels");
                             subtitle: @tr("Per-application volume controls");
-                            trailing-text: "›";
                             is-first: true;
                             is-last: false;
                             show-divider: true;
@@ -446,7 +441,6 @@ export component PageSound inherits Rectangle {
                             icon-tint: #042b59;
                             title: @tr("Phone Ringtone");
                             subtitle: root.selected-ringtone-label;
-                            trailing-text: "›";
                             is-first: false;
                             is-last: false;
                             show-divider: true;
@@ -458,7 +452,6 @@ export component PageSound inherits Rectangle {
                             icon-tint: #001d35;
                             title: @tr("Notification Sound");
                             subtitle: root.selected-notification-label;
-                            trailing-text: "›";
                             is-first: false;
                             is-last: false;
                             show-divider: true;
@@ -474,7 +467,6 @@ export component PageSound inherits Rectangle {
                                     : root.alert-sound == "swing" ? @tr("Swing")
                                     : root.alert-sound == "hum" ? @tr("Hum")
                                     : @tr("Click");
-                            trailing-text: "›";
                             is-first: false;
                             is-last: false;
                             show-divider: true;
@@ -528,7 +520,7 @@ export component PageSound inherits Rectangle {
                 height: 44px;
                 Rectangle {
                     width: 40px; height: 40px; border-radius: 20px; background: Theme.surface-high;
-                    Text { text: "←"; font-size: 18px; color: Theme.on-surface; horizontal-alignment: center; vertical-alignment: center; }
+                    Icon { name: "arrow-back"; icon-size: 20px; icon-color: Theme.on-surface; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
                     TouchArea { clicked => { root.subpage = "main"; } }
                 }
                 Text {
@@ -604,7 +596,7 @@ export component PageSound inherits Rectangle {
                 height: 44px;
                 Rectangle {
                     width: 40px; height: 40px; border-radius: 20px; background: Theme.surface-high;
-                    Text { text: "←"; font-size: 18px; color: Theme.on-surface; horizontal-alignment: center; vertical-alignment: center; }
+                    Icon { name: "arrow-back"; icon-size: 20px; icon-color: Theme.on-surface; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
                     TouchArea { clicked => { root.subpage = "main"; } }
                 }
                 Text {
@@ -629,7 +621,7 @@ export component PageSound inherits Rectangle {
                         icon-bg: root.alert-sound == opt.id ? Theme.primary-container : Theme.surface-high;
                         icon-tint: root.alert-sound == opt.id ? Theme.on-primary-container : Theme.on-surface-variant;
                         title: opt.label;
-                        trailing-text: root.alert-sound == opt.id ? "✓" : "";
+                        show-check: root.alert-sound == opt.id;
                         is-first: idx == 0;
                         is-last: idx == 4;
                         show-divider: idx < 4;
@@ -659,7 +651,7 @@ export component PageSound inherits Rectangle {
                 height: 44px;
                 Rectangle {
                     width: 40px; height: 40px; border-radius: 20px; background: Theme.surface-high;
-                    Text { text: "←"; font-size: 18px; color: Theme.on-surface; horizontal-alignment: center; vertical-alignment: center; }
+                    Icon { name: "arrow-back"; icon-size: 20px; icon-color: Theme.on-surface; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
                     TouchArea {
                         clicked => {
                             root.stop-sound-preview();
@@ -683,7 +675,7 @@ export component PageSound inherits Rectangle {
                         icon-bg: root.selected-ringtone == opt.id ? Theme.primary-container : Theme.surface-high;
                         icon-tint: root.selected-ringtone == opt.id ? Theme.on-primary-container : Theme.on-surface-variant;
                         title: opt.label;
-                        trailing-text: root.selected-ringtone == opt.id ? "✓" : "";
+                        show-check: root.selected-ringtone == opt.id;
                         is-first: idx == 0;
                         is-last: idx == root.ringtones.length - 1;
                         show-divider: idx < root.ringtones.length - 1;
@@ -714,7 +706,7 @@ export component PageSound inherits Rectangle {
                 height: 44px;
                 Rectangle {
                     width: 40px; height: 40px; border-radius: 20px; background: Theme.surface-high;
-                    Text { text: "←"; font-size: 18px; color: Theme.on-surface; horizontal-alignment: center; vertical-alignment: center; }
+                    Icon { name: "arrow-back"; icon-size: 20px; icon-color: Theme.on-surface; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
                     TouchArea {
                         clicked => {
                             root.stop-sound-preview();
@@ -738,7 +730,7 @@ export component PageSound inherits Rectangle {
                         icon-bg: root.selected-notification-sound == opt.id ? Theme.primary-container : Theme.surface-high;
                         icon-tint: root.selected-notification-sound == opt.id ? Theme.on-primary-container : Theme.on-surface-variant;
                         title: opt.label;
-                        trailing-text: root.selected-notification-sound == opt.id ? "✓" : "";
+                        show-check: root.selected-notification-sound == opt.id;
                         is-first: idx == 0;
                         is-last: idx == root.notification-sounds.length - 1;
                         show-divider: idx < root.notification-sounds.length - 1;
@@ -796,7 +788,7 @@ export component PageSound inherits Rectangle {
                             horizontal-stretch: 1; height: 72px; border-radius: 24px; background: Theme.primary-container;
                             VerticalLayout {
                                 alignment: center; spacing: 4px;
-                                Text { text: "🔊"; font-size: 20px; horizontal-alignment: center; }
+                                Icon { name: "sound"; icon-size: 22px; icon-color: Theme.on-primary-container; x: (parent.width - self.width) / 2; }
                                 Text { text: @tr("Front Left"); font-size: 13px; font-weight: 600; color: Theme.on-primary-container; horizontal-alignment: center; }
                             }
                             TouchArea { clicked => { root.test-speaker("left"); } }
@@ -805,7 +797,7 @@ export component PageSound inherits Rectangle {
                             horizontal-stretch: 1; height: 72px; border-radius: 24px; background: Theme.primary-container;
                             VerticalLayout {
                                 alignment: center; spacing: 4px;
-                                Text { text: "🔊"; font-size: 20px; horizontal-alignment: center; }
+                                Icon { name: "sound"; icon-size: 22px; icon-color: Theme.on-primary-container; x: (parent.width - self.width) / 2; }
                                 Text { text: @tr("Front Right"); font-size: 13px; font-weight: 600; color: Theme.on-primary-container; horizontal-alignment: center; }
                             }
                             TouchArea { clicked => { root.test-speaker("right"); } }
@@ -828,7 +820,7 @@ export component PageSound inherits Rectangle {
                         HorizontalLayout {
                             padding-left: 14px; padding-right: 14px; alignment: space-between;
                             Text { text: dev.label; font-size: 14px; color: dev.is-default ? Theme.on-primary-container : Theme.on-surface; vertical-alignment: center; overflow: elide; }
-                            if dev.is-default: Text { text: "✓"; font-size: 14px; font-weight: 700; color: Theme.on-primary-container; vertical-alignment: center; }
+                            if dev.is-default: Icon { name: "check"; icon-size: 16px; icon-color: Theme.on-primary-container; y: (parent.height - self.height) / 2; }
                         }
                         TouchArea {
                             clicked => {
@@ -849,7 +841,7 @@ export component PageSound inherits Rectangle {
                         HorizontalLayout {
                             padding-left: 14px; padding-right: 14px; alignment: space-between;
                             Text { text: prof.description; font-size: 14px; color: prof.active ? Theme.on-primary-container : Theme.on-surface; vertical-alignment: center; overflow: elide; }
-                            if prof.active: Text { text: "✓"; font-size: 14px; font-weight: 700; color: Theme.on-primary-container; vertical-alignment: center; }
+                            if prof.active: Icon { name: "check"; icon-size: 16px; icon-color: Theme.on-primary-container; y: (parent.height - self.height) / 2; }
                         }
                         TouchArea {
                             clicked => {
@@ -870,7 +862,7 @@ export component PageSound inherits Rectangle {
                         HorizontalLayout {
                             padding-left: 14px; padding-right: 14px; alignment: space-between;
                             Text { text: dev.label; font-size: 14px; color: dev.is-default ? Theme.on-primary-container : Theme.on-surface; vertical-alignment: center; overflow: elide; }
-                            if dev.is-default: Text { text: "✓"; font-size: 14px; font-weight: 700; color: Theme.on-primary-container; vertical-alignment: center; }
+                            if dev.is-default: Icon { name: "check"; icon-size: 16px; icon-color: Theme.on-primary-container; y: (parent.height - self.height) / 2; }
                         }
                         TouchArea {
                             clicked => {
@@ -891,7 +883,7 @@ export component PageSound inherits Rectangle {
                         HorizontalLayout {
                             padding-left: 14px; padding-right: 14px; alignment: space-between;
                             Text { text: prof.description; font-size: 14px; color: prof.active ? Theme.on-primary-container : Theme.on-surface; vertical-alignment: center; overflow: elide; }
-                            if prof.active: Text { text: "✓"; font-size: 14px; font-weight: 700; color: Theme.on-primary-container; vertical-alignment: center; }
+                            if prof.active: Icon { name: "check"; icon-size: 16px; icon-color: Theme.on-primary-container; y: (parent.height - self.height) / 2; }
                         }
                         TouchArea {
                             clicked => {
