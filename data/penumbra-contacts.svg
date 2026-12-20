@@ -1,6 +1,49 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-  <rect x="16" y="16" width="480" height="480" rx="112" ry="112" fill="#2b1e16"/>
-  <circle cx="256" cy="188" r="64" fill="#ffcc80"/>
-  <path fill="#ffcc80" d="M144 364c0-53 50.1-92 112-92s112 39 112 92v16c0 13.3-10.7 24-24 24H168c-13.3 0-24-10.7-24-24v-16z"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="12 15 104 104">
+  <defs>
+    <linearGradient id="shadowGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#05060a" stop-opacity="0.38"/>
+      <stop offset="100%" stop-color="#05060a" stop-opacity="0.10"/>
+    </linearGradient>
+    <linearGradient id="extrudeGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#8f4e0e"/>
+      <stop offset="65%" stop-color="#5c3006"/>
+      <stop offset="100%" stop-color="#361b02"/>
+    </linearGradient>
+    <linearGradient id="faceGrad" x1="0.18" y1="0.05" x2="0.82" y2="0.95">
+      <stop offset="0%" stop-color="#ffeed9"/>
+      <stop offset="40%" stop-color="#ffc370"/>
+      <stop offset="80%" stop-color="#eb9334"/>
+      <stop offset="100%" stop-color="#b86614"/>
+    </linearGradient>
+    <linearGradient id="rimGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.72"/>
+      <stop offset="45%" stop-color="#ffffff" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.0"/>
+    </linearGradient>
+  </defs>
 
+  <!-- Contact shadow -->
+  <g transform="translate(0, 11)" fill="url(#shadowGrad)">
+    <circle cx="64" cy="36" r="20"/>
+    <path d="M 24 94 C 24 75 41.9 62 64 62 C 86.1 62 104 75 104 94 V 100 A 8 8 0 0 1 96 108 H 32 A 8 8 0 0 1 24 100 Z"/>
+  </g>
+
+  <!-- 3D Extruded lower body -->
+  <g transform="translate(0, 9)" fill="url(#extrudeGrad)">
+    <circle cx="64" cy="36" r="20"/>
+    <path d="M 24 94 C 24 75 41.9 62 64 62 C 86.1 62 104 75 104 94 V 100 A 8 8 0 0 1 96 108 H 32 A 8 8 0 0 1 24 100 Z"/>
+  </g>
+  <g transform="translate(0, 5)" fill="#733d09">
+    <circle cx="64" cy="36" r="20"/>
+    <path d="M 24 94 C 24 75 41.9 62 64 62 C 86.1 62 104 75 104 94 V 100 A 8 8 0 0 1 96 108 H 32 A 8 8 0 0 1 24 100 Z"/>
+  </g>
+
+  <!-- Top sculpted head & shoulders -->
+  <circle cx="64" cy="36" r="20" fill="url(#faceGrad)"/>
+  <circle cx="64" cy="36" r="19.3" fill="none" stroke="url(#rimGrad)" stroke-width="1.4"/>
+
+  <path fill="url(#faceGrad)"
+    d="M 24 94 C 24 75 41.9 62 64 62 C 86.1 62 104 75 104 94 V 100 A 8 8 0 0 1 96 108 H 32 A 8 8 0 0 1 24 100 Z"/>
+  <path fill="none" stroke="url(#rimGrad)" stroke-width="1.4"
+    d="M 24 94 C 24 75 41.9 62 64 62 C 86.1 62 104 75 104 94 V 100 A 8 8 0 0 1 96 108 H 32 A 8 8 0 0 1 24 100 Z"/>
+</svg>

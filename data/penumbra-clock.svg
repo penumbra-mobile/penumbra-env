@@ -1,13 +1,68 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="13 14 102 102">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#254070"/>
-      <stop offset="100%" stop-color="#17151d"/>
+    <linearGradient id="shadowGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#05060a" stop-opacity="0.38"/>
+      <stop offset="100%" stop-color="#05060a" stop-opacity="0.10"/>
+    </linearGradient>
+    <linearGradient id="extrudeGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#283d66"/>
+      <stop offset="65%" stop-color="#192642"/>
+      <stop offset="100%" stop-color="#0f1729"/>
+    </linearGradient>
+    <linearGradient id="bezelGrad" x1="0.18" y1="0.05" x2="0.82" y2="0.95">
+      <stop offset="0%" stop-color="#e3ecff"/>
+      <stop offset="40%" stop-color="#adc6ff"/>
+      <stop offset="80%" stop-color="#698cd6"/>
+      <stop offset="100%" stop-color="#405f9e"/>
+    </linearGradient>
+    <linearGradient id="dialGrad" x1="0.2" y1="0.1" x2="0.8" y2="0.9">
+      <stop offset="0%" stop-color="#1a243b"/>
+      <stop offset="100%" stop-color="#0f1626"/>
+    </linearGradient>
+    <linearGradient id="rimGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.72"/>
+      <stop offset="45%" stop-color="#ffffff" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.0"/>
     </linearGradient>
   </defs>
-  <rect x="8" y="8" width="112" height="112" rx="30" fill="url(#bg)"/>
-  <circle cx="64" cy="66" r="34" fill="none" stroke="#adc6ff" stroke-width="6"/>
-  <path d="M64 46 V66 L78 76" fill="none" stroke="#d8e2ff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M36 32 L26 42 M92 32 L102 42" fill="none" stroke="#adc6ff" stroke-width="6" stroke-linecap="round"/>
-</svg>
 
+  <!-- Contact shadow -->
+  <g transform="translate(0, 11)" fill="url(#shadowGrad)">
+    <circle cx="64" cy="64" r="44"/>
+    <circle cx="30" cy="28" r="11"/>
+    <circle cx="98" cy="28" r="11"/>
+  </g>
+
+  <!-- Twin alarm bells (extruded + top) -->
+  <circle cx="30" cy="31" r="11" fill="url(#extrudeGrad)"/>
+  <circle cx="98" cy="31" r="11" fill="url(#extrudeGrad)"/>
+  <circle cx="30" cy="26" r="11" fill="url(#bezelGrad)"/>
+  <circle cx="98" cy="26" r="11" fill="url(#bezelGrad)"/>
+  <circle cx="30" cy="26" r="10.3" fill="none" stroke="url(#rimGrad)" stroke-width="1.3"/>
+  <circle cx="98" cy="26" r="10.3" fill="none" stroke="url(#rimGrad)" stroke-width="1.3"/>
+
+  <!-- 3D Extruded Clock Body -->
+  <circle cx="64" cy="70" r="44" fill="url(#extrudeGrad)"/>
+  <circle cx="64" cy="66" r="44" fill="#213357"/>
+
+  <!-- Top Sculpted Metallic Bezel -->
+  <circle cx="64" cy="61" r="44" fill="url(#bezelGrad)"/>
+  <circle cx="64" cy="61" r="43.2" fill="none" stroke="url(#rimGrad)" stroke-width="1.5"/>
+
+  <!-- Recessed Dial Face -->
+  <circle cx="64" cy="61" r="35" fill="url(#dialGrad)"/>
+  <circle cx="64" cy="61" r="35" fill="none" stroke="#0b101c" stroke-opacity="0.6" stroke-width="1.5"/>
+  <circle cx="64" cy="61" r="33.5" fill="none" stroke="#d8e2ff" stroke-opacity="0.2" stroke-width="1"/>
+
+  <!-- Hour markers (12, 3, 6, 9) -->
+  <line x1="64" y1="31" x2="64" y2="36" stroke="#adc6ff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="94" y1="61" x2="89" y2="61" stroke="#adc6ff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="64" y1="91" x2="64" y2="86" stroke="#adc6ff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="34" y1="61" x2="39" y2="61" stroke="#adc6ff" stroke-width="3" stroke-linecap="round"/>
+
+  <!-- Clock Hands -->
+  <path d="M 64 41 V 61 L 79 70" fill="none" stroke="#e3ecff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="64" y1="61" x2="46" y2="73" stroke="#efb8c8" stroke-width="2.6" stroke-linecap="round"/>
+  <circle cx="64" cy="61" r="4.5" fill="#e3ecff"/>
+  <circle cx="64" cy="61" r="2" fill="#283d66"/>
+</svg>

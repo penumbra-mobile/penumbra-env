@@ -1,5 +1,52 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-  <rect x="16" y="16" width="480" height="480" rx="112" ry="112" fill="#182538"/>
-  <path fill="#90d5ff" d="M128 128h256c26.5 0 48 21.5 48 48v144c0 26.5-21.5 48-48 48H212l-76 56c-8.2 6-19.9.2-19.9-10V176c0-26.5 21.5-48 48-48zm48 92c-11 0-20 9-20 20s9 20 20 20 20-9 20-20-9-20-20-20zm80 0c-11 0-20 9-20 20s9 20 20 20 20-9 20-20-9-20-20-20zm80 0c-11 0-20 9-20 20s9 20 20 20 20-9 20-20-9-20-20-20z"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="19 23 96 96">
+  <defs>
+    <linearGradient id="shadowGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#05060a" stop-opacity="0.38"/>
+      <stop offset="100%" stop-color="#05060a" stop-opacity="0.10"/>
+    </linearGradient>
+    <linearGradient id="extrudeGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#205582"/>
+      <stop offset="65%" stop-color="#143757"/>
+      <stop offset="100%" stop-color="#0b2033"/>
+    </linearGradient>
+    <linearGradient id="faceGrad" x1="0.18" y1="0.05" x2="0.82" y2="0.95">
+      <stop offset="0%" stop-color="#dcf2ff"/>
+      <stop offset="40%" stop-color="#8cd1ff"/>
+      <stop offset="80%" stop-color="#489ee0"/>
+      <stop offset="100%" stop-color="#2b6da6"/>
+    </linearGradient>
+    <linearGradient id="rimGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.72"/>
+      <stop offset="45%" stop-color="#ffffff" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.0"/>
+    </linearGradient>
+    <linearGradient id="dotGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#132e4a"/>
+      <stop offset="100%" stop-color="#25517a"/>
+    </linearGradient>
+  </defs>
 
+  <!-- Contact shadow -->
+  <path transform="translate(0, 11)" fill="url(#shadowGrad)"
+    d="M 28 24 H 100 A 14 14 0 0 1 114 38 V 76 A 14 14 0 0 1 100 90 H 50 L 28 106 C 24.5 108.5 20 106 20 101.8 V 38 A 14 14 0 0 1 28 24 Z"/>
+
+  <!-- 3D Extruded lower body -->
+  <path transform="translate(0, 9)" fill="url(#extrudeGrad)"
+    d="M 28 24 H 100 A 14 14 0 0 1 114 38 V 76 A 14 14 0 0 1 100 90 H 50 L 28 106 C 24.5 108.5 20 106 20 101.8 V 38 A 14 14 0 0 1 28 24 Z"/>
+  <path transform="translate(0, 5)" fill="#19456b"
+    d="M 28 24 H 100 A 14 14 0 0 1 114 38 V 76 A 14 14 0 0 1 100 90 H 50 L 28 106 C 24.5 108.5 20 106 20 101.8 V 38 A 14 14 0 0 1 28 24 Z"/>
+
+  <!-- Top sculpted speech bubble -->
+  <path fill="url(#faceGrad)"
+    d="M 28 24 H 100 A 14 14 0 0 1 114 38 V 76 A 14 14 0 0 1 100 90 H 50 L 28 106 C 24.5 108.5 20 106 20 101.8 V 38 A 14 14 0 0 1 28 24 Z"/>
+  <path fill="none" stroke="url(#rimGrad)" stroke-width="1.5"
+    d="M 28 24 H 100 A 14 14 0 0 1 114 38 V 76 A 14 14 0 0 1 100 90 H 50 L 28 106 C 24.5 108.5 20 106 20 101.8 V 38 A 14 14 0 0 1 28 24 Z"/>
+
+  <!-- Recessed message dots with subtle inner highlight -->
+  <circle cx="46" cy="57" r="6.5" fill="url(#dotGrad)"/>
+  <circle cx="67" cy="57" r="6.5" fill="url(#dotGrad)"/>
+  <circle cx="88" cy="57" r="6.5" fill="url(#dotGrad)"/>
+  <circle cx="46" cy="57.6" r="6.5" fill="none" stroke="#e6f5ff" stroke-opacity="0.35" stroke-width="1"/>
+  <circle cx="67" cy="57.6" r="6.5" fill="none" stroke="#e6f5ff" stroke-opacity="0.35" stroke-width="1"/>
+  <circle cx="88" cy="57.6" r="6.5" fill="none" stroke="#e6f5ff" stroke-opacity="0.35" stroke-width="1"/>
+</svg>
