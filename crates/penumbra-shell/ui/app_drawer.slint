@@ -5,7 +5,7 @@ import { Icon } from "icon.slint";
 export component DrawerAppTile inherits Rectangle {
     in property <AppItem> app;
     in property <length> base-x: 0px;
-    in property <bool> is-list-at-top: true;
+    in property <length> list-scroll-y: 0px;
 
     callback clicked();
     callback drag-started(string, AppItem, length, length); // id, app, screen_x, tile_local_y
@@ -19,8 +19,7 @@ export component DrawerAppTile inherits Rectangle {
 
     property <float> touch-x: 0.0;
     property <float> touch-y: 0.0;
-    property <float> last-y: 0.0;
-    property <float> last-screen-y: 0.0;
+    property <float> last-vp-y: 0.0;
     property <float> velocity: 0.0;
     property <bool> is-down: false;
     property <bool> is-dragging: false;
@@ -49,12 +48,12 @@ export component DrawerAppTile inherits Rectangle {
         alignment: center;
         spacing: 7px;
 
-        // Material 3 Expressive Continuous Squircle / Shape Container
         Rectangle {
-            width: (root.is-down && !root.is-dragging && !root.is-drawer-grabbing) ? 64px : 70px;
-            height: Theme.icon-shape == "pill" ? ((root.is-down && !root.is-dragging && !root.is-drawer-grabbing) ? 50px : 56px) : ((root.is-down && !root.is-dragging && !root.is-drawer-grabbing) ? 64px : 70px);
+            property <bool> press-active: root.is-down && !root.is-dragging && !root.is-drawer-grabbing && !root.is-scrolling-list;
+            width: self.press-active ? 64px : 70px;
+            height: Theme.icon-shape == "pill" ? (self.press-active ? 50px : 56px) : (self.press-active ? 64px : 70px);
             border-radius: Theme.icon-shape-radius;
-            background: (Theme.icon-is-path-shape || Theme.icon-shape == "none") ? transparent : (Theme.themed-icons ? Theme.primary-container : ((root.is-down && !root.is-dragging && !root.is-drawer-grabbing) ? Theme.surface-bright : Theme.surface-container.with-alpha(0.92)));
+            background: (Theme.icon-is-path-shape || Theme.icon-shape == "none") ? transparent : (Theme.themed-icons ? Theme.primary-container : (self.press-active ? Theme.surface-bright : Theme.surface-container));
             border-width: (Theme.icon-is-path-shape || Theme.icon-shape == "none") ? 0px : 1px;
             border-color: Theme.themed-icons ? Theme.primary.with-alpha(0.45) : Theme.specular-rim-active;
             x: (parent.width - self.width) / 2;
@@ -68,7 +67,7 @@ export component DrawerAppTile inherits Rectangle {
                 viewbox-width: 100;
                 viewbox-height: 100;
                 commands: Theme.icon-shape-path;
-                fill: Theme.themed-icons ? Theme.primary-container : ((root.is-down && !root.is-dragging && !root.is-drawer-grabbing) ? Theme.surface-bright : Theme.surface-container);
+                fill: Theme.themed-icons ? Theme.primary-container : (parent.press-active ? Theme.surface-bright : Theme.surface-container);
                 stroke: Theme.themed-icons ? Theme.primary.with-alpha(0.45) : Theme.specular-rim-active;
                 stroke-width: 1.5px;
             }
@@ -92,76 +91,57 @@ export component DrawerAppTile inherits Rectangle {
             }
         }
 
-        Rectangle {
+        Text {
             width: 100%;
             height: 18px;
-            background: transparent;
-
-            if Theme.dark-mode: Text {
-                x: 0px; y: 1.5px; width: 100%; height: 100%;
-                text: root.app.name;
-                color: #00000099;
-                font-size: 12.5px;
-                font-weight: 600;
-                horizontal-alignment: center;
-                overflow: elide;
-            }
-            Text {
-                x: 0px; y: 0px; width: 100%; height: 100%;
-                text: root.app.name;
-                color: Theme.on-surface;
-                font-size: 12.5px;
-                font-weight: 600;
-                horizontal-alignment: center;
-                overflow: elide;
-            }
+            text: root.app.name;
+            color: Theme.on-surface;
+            font-size: 12.5px;
+            font-weight: 600;
+            horizontal-alignment: center;
+            overflow: elide;
         }
     }
 
     tile-ta := TouchArea {
         pointer-event(event) => {
-            let cur-screen-y = 42.0 + (tile-ta.mouse-y / 1px);
+            // Viewport-relative Y stays invariant as list-content scrolls by list-scroll-y.
+            let vp-y = (root.list-scroll-y / 1px) + (tile-ta.mouse-y / 1px);
             if (event.kind == PointerEventKind.down) {
                 root.touch-x = tile-ta.mouse-x / 1px;
-                root.touch-y = tile-ta.mouse-y / 1px;
-                root.last-y = tile-ta.mouse-y / 1px;
-                root.last-screen-y = cur-screen-y;
+                root.touch-y = vp-y;
+                root.last-vp-y = vp-y;
                 root.velocity = 0.0;
                 root.is-down = true;
                 root.is-dragging = false;
                 root.is-drawer-grabbing = false;
                 root.is-scrolling-list = false;
-                root.started-at-top = root.is-list-at-top;
+                root.started-at-top = root.list-scroll-y >= -1px;
                 lp-timer.running = true;
                 root.scroll-interrupted();
             } else if (event.kind == PointerEventKind.move) {
-                let step-screen-dy = cur-screen-y - root.last-screen-y;
-                root.last-screen-y = cur-screen-y;
-                let cur-y = tile-ta.mouse-y / 1px;
-                let step-tile-dy = cur-y - root.last-y;
-                let total-dy = cur-y - root.touch-y;
+                let step-vp-dy = vp-y - root.last-vp-y;
+                root.last-vp-y = vp-y;
+                let total-dy = vp-y - root.touch-y;
                 let total-dx = (tile-ta.mouse-x / 1px) - root.touch-x;
 
                 if (root.is-dragging) {
-                    let sx = root.base-x + tile-ta.mouse-x;
-                    let sy = tile-ta.mouse-y;
-                    root.drag-moved(sx, sy);
+                    root.drag-moved(root.base-x + tile-ta.mouse-x, tile-ta.mouse-y);
                 } else if (root.is-drawer-grabbing) {
-                    root.velocity = root.velocity * 0.6 + ((-step-screen-dy / 873.0) / 0.016) * 0.4;
-                    root.drawer-drag-delta(-step-screen-dy / 873.0);
+                    root.velocity = root.velocity * 0.6 + ((-step-vp-dy / 873.0) / 0.016) * 0.4;
+                    root.drawer-drag-delta(-step-vp-dy / 873.0);
                 } else if (root.is-scrolling-list) {
-                    root.velocity = root.velocity * 0.6 + (step-tile-dy / 0.016) * 0.4;
-                    // Tile moves with list-content; keep last-y anchored so deltas are never dropped
-                    root.list-scrolled(step-tile-dy * 1px);
+                    root.velocity = root.velocity * 0.6 + (step-vp-dy / 0.016) * 0.4;
+                    root.list-scrolled(step-vp-dy * 1px);
                 } else if (root.is-down) {
                     let abs-dy = Math.abs(total-dy);
                     let abs-dx = Math.abs(total-dx);
-                    if (abs-dy > 8.0 || abs-dx > 8.0) {
+                    if (abs-dy > 6.0 || abs-dx > 6.0) {
                         lp-timer.running = false;
                         if (abs-dy > abs-dx * 0.8) {
                             if (root.started-at-top && total-dy > 0.0) {
                                 root.is-drawer-grabbing = true;
-                                root.drawer-drag-delta(-step-screen-dy / 873.0);
+                                root.drawer-drag-delta(-total-dy / 873.0);
                             } else {
                                 root.is-scrolling-list = true;
                                 root.list-scrolled(total-dy * 1px);
@@ -174,9 +154,7 @@ export component DrawerAppTile inherits Rectangle {
                 if (root.is-dragging) {
                     root.is-dragging = false;
                     root.is-down = false;
-                    let sx = root.base-x + tile-ta.mouse-x;
-                    let sy = tile-ta.mouse-y;
-                    root.drag-ended(root.app.id, sx, sy);
+                    root.drag-ended(root.app.id, root.base-x + tile-ta.mouse-x, tile-ta.mouse-y);
                 } else if (root.is-drawer-grabbing) {
                     root.is-drawer-grabbing = false;
                     root.is-down = false;
@@ -188,8 +166,8 @@ export component DrawerAppTile inherits Rectangle {
                 } else if (root.is-down) {
                     root.is-down = false;
                     let dx = Math.abs((tile-ta.mouse-x / 1px) - root.touch-x);
-                    let dy = Math.abs((tile-ta.mouse-y / 1px) - root.touch-y);
-                    if (dx < 10.0 && dy < 10.0) {
+                    let dy = Math.abs(vp-y - root.touch-y);
+                    if (event.kind == PointerEventKind.up && dx < 10.0 && dy < 10.0) {
                         root.clicked();
                     }
                 }
@@ -217,14 +195,13 @@ export component AppDrawer inherits Rectangle {
     callback drawer-drag-released(float);
     callback dismiss-keyboard();
 
-    // Android 1:1 kinetic scrolling state
     property <int> num-cols: root.width > root.height ? 7 : 4;
     property <length> scroll-y: 0px;
     property <float> scroll-velocity: 0.0;
     property <length> content-height: Math.max(1, Math.ceil(root.installed-apps.length / root.num-cols)) * 116px + 84px;
 
     pure function compute-min-y() -> length {
-        let vh = root.height - 124px;
+        let vh = root.height - 110px;
         if (root.content-height > vh) {
             return -(root.content-height - vh);
         }
@@ -255,6 +232,13 @@ export component AppDrawer inherits Rectangle {
     function stop-kinetic-scroll() {
         scroll-timer.running = false;
         root.scroll-velocity = 0.0;
+    }
+
+    function blur-search-and-hide-osk() {
+        if (search-input.has-focus) {
+            bg-focus.focus();
+        }
+        root.dismiss-keyboard();
     }
 
     scroll-timer := Timer {
@@ -294,14 +278,9 @@ export component AppDrawer inherits Rectangle {
             root.scroll-y = 0px;
             root.scroll-velocity = 0.0;
             scroll-timer.running = false;
-        }
-    }
-
-    changed is-dragging-app => {
-        if (!self.is-dragging-app && self.drawer-progress < 0.05) {
-            root.scroll-y = 0px;
-            root.scroll-velocity = 0.0;
-            scroll-timer.running = false;
+            if (search-input.has-focus) {
+                bg-focus.focus();
+            }
         }
     }
 
@@ -311,14 +290,10 @@ export component AppDrawer inherits Rectangle {
     border-top-left-radius: Theme.radius-card;
     border-top-right-radius: Theme.radius-card;
     border-width: 0px;
-    clip: true;
 
-    Rectangle {
-        x: 32px;
-        y: 1.5px;
-        width: parent.width - 64px;
-        height: 1px;
-        background: Theme.specular-rim;
+    bg-focus := FocusScope {
+        width: 0px;
+        height: 0px;
     }
 
     VerticalLayout {
@@ -329,13 +304,10 @@ export component AppDrawer inherits Rectangle {
         spacing: 10px;
         alignment: start;
 
-        // Unified Header Container (Drag Handle + Search Bar Pill + Margins)
         header-box := Rectangle {
-            height: 106px;
+            height: 92px;
             background: transparent;
 
-            // Header Gesture TouchArea (placed behind search-pill so TextInput receives taps directly,
-            // while still handling drag-down on empty header / drag-handle areas)
             header-touch := TouchArea {
                 x: 0px;
                 y: 0px;
@@ -344,37 +316,33 @@ export component AppDrawer inherits Rectangle {
 
                 property <float> touch-x: 0.0;
                 property <float> touch-y: 0.0;
-                property <float> last-screen-y: 0.0;
+                property <float> last-y: 0.0;
                 property <float> velocity: 0.0;
                 property <bool> is-down: false;
                 property <bool> is-dragging-drawer: false;
 
                 pointer-event(event) => {
-                    let cur-screen-y = 42.0 + 8.0 + (header-touch.mouse-y / 1px);
+                    let cur-y = header-touch.mouse-y / 1px;
                     if (event.kind == PointerEventKind.down) {
                         self.touch-x = header-touch.mouse-x / 1px;
-                        self.touch-y = header-touch.mouse-y / 1px;
-                        self.last-screen-y = cur-screen-y;
+                        self.touch-y = cur-y;
+                        self.last-y = cur-y;
                         self.velocity = 0.0;
                         self.is-down = true;
                         self.is-dragging-drawer = false;
                     } else if (event.kind == PointerEventKind.move) {
                         if (self.is-down) {
-                            let step-screen-dy = cur-screen-y - self.last-screen-y;
-                            self.last-screen-y = cur-screen-y;
-                            let cur-y = header-touch.mouse-y / 1px;
+                            let step-dy = cur-y - self.last-y;
+                            self.last-y = cur-y;
                             let total-dy = cur-y - self.touch-y;
                             let total-dx = (header-touch.mouse-x / 1px) - self.touch-x;
-                            let abs-dy = Math.abs(total-dy);
-                            let abs-dx = Math.abs(total-dx);
-
                             if (self.is-dragging-drawer) {
-                                self.velocity = self.velocity * 0.6 + ((-step-screen-dy / 873.0) / 0.016) * 0.4;
-                                root.drawer-drag-delta(-step-screen-dy / 873.0);
-                            } else if (abs-dy > 6.0 && abs-dy > abs-dx * 0.8) {
+                                self.velocity = self.velocity * 0.6 + ((-step-dy / 873.0) / 0.016) * 0.4;
+                                root.drawer-drag-delta(-step-dy / 873.0);
+                            } else if (Math.abs(total-dy) > 6.0 && Math.abs(total-dy) > Math.abs(total-dx) * 0.8) {
                                 self.is-dragging-drawer = true;
-                                self.velocity = ((-step-screen-dy / 873.0) / 0.016);
-                                root.drawer-drag-delta(-step-screen-dy / 873.0);
+                                self.velocity = ((-step-dy / 873.0) / 0.016);
+                                root.drawer-drag-delta(-step-dy / 873.0);
                             }
                         }
                     } else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
@@ -384,12 +352,12 @@ export component AppDrawer inherits Rectangle {
                                 root.drawer-drag-released(self.velocity);
                             } else {
                                 let dx = Math.abs((header-touch.mouse-x / 1px) - self.touch-x);
-                                let dy = Math.abs((header-touch.mouse-y / 1px) - self.touch-y);
+                                let dy = Math.abs(cur-y - self.touch-y);
                                 if (dx < 10.0 && dy < 10.0) {
                                     if (header-touch.mouse-y < 24px && header-touch.mouse-x >= (parent.width - 70px) / 2 && header-touch.mouse-x <= (parent.width + 70px) / 2) {
                                         root.close-requested();
                                     } else {
-                                        root.dismiss-keyboard();
+                                        root.blur-search-and-hide-osk();
                                     }
                                 }
                             }
@@ -398,7 +366,6 @@ export component AppDrawer inherits Rectangle {
                 }
             }
 
-            // Centered Drag Pill Handle
             Rectangle {
                 width: 48px;
                 height: 5px;
@@ -408,7 +375,6 @@ export component AppDrawer inherits Rectangle {
                 y: 6px;
             }
 
-            // Top Search Bar Pill (Material 3 Expressive - translucent glass pill)
             search-pill := Rectangle {
                 y: 26px;
                 x: 0px;
@@ -422,13 +388,14 @@ export component AppDrawer inherits Rectangle {
                 animate border-color { duration: 150ms; }
 
                 search-pill-touch := TouchArea {
+                    width: 100%;
+                    height: 100%;
                     clicked => {
                         search-input.focus();
                         root.search-focused();
                     }
                 }
 
-                // Search Icon on the left
                 Icon {
                     name: "search";
                     icon-size: 20px;
@@ -437,7 +404,6 @@ export component AppDrawer inherits Rectangle {
                     y: (parent.height - self.height) / 2;
                 }
 
-                // Input Container with overlay placeholder
                 Rectangle {
                     x: 48px;
                     y: 6px;
@@ -467,6 +433,11 @@ export component AppDrawer inherits Rectangle {
                         vertical-alignment: center;
                         single-line: true;
 
+                        changed has-focus => {
+                            if (self.has-focus) {
+                                root.search-focused();
+                            }
+                        }
                         edited => {
                             root.search-query-changed(self.text);
                             root.search-focused();
@@ -477,7 +448,6 @@ export component AppDrawer inherits Rectangle {
                     }
                 }
 
-                // Clear button "✕" when search query is not empty
                 if root.search-query != "": Rectangle {
                     x: parent.width - 42px;
                     y: (parent.height - self.height) / 2;
@@ -507,18 +477,24 @@ export component AppDrawer inherits Rectangle {
             }
         }
 
-        // Section: Real Installed Applications Grid
         if root.installed-apps.length == 0: Rectangle {
-            vertical-stretch: 1;
+            height: root.height - 110px;
+
+            TouchArea {
+                clicked => {
+                    root.blur-search-and-hide-osk();
+                }
+            }
 
             VerticalLayout {
                 alignment: center;
                 spacing: 12px;
 
-                Text {
-                    text: "🔍";
-                    font-size: 40px;
-                    horizontal-alignment: center;
+                Icon {
+                    name: "search";
+                    icon-size: 40px;
+                    icon-color: Theme.on-surface-variant;
+                    x: (parent.width - self.width) / 2;
                 }
                 Text {
                     text: @tr("No apps found");
@@ -537,10 +513,9 @@ export component AppDrawer inherits Rectangle {
         }
 
         if root.installed-apps.length > 0: list-viewport := Rectangle {
-            height: root.height - 124px;
+            height: root.height - 110px;
             clip: true;
 
-            // Background touch listener (for empty space taps & drags)
             list-bg-touch := TouchArea {
                 x: 0px;
                 y: 0px;
@@ -550,7 +525,6 @@ export component AppDrawer inherits Rectangle {
                 property <float> touch-x: 0.0;
                 property <float> touch-y: 0.0;
                 property <float> last-y: 0.0;
-                property <float> last-screen-y: 0.0;
                 property <float> velocity: 0.0;
                 property <bool> is-down: false;
                 property <bool> is-drawer-grabbing: false;
@@ -558,12 +532,11 @@ export component AppDrawer inherits Rectangle {
                 property <bool> started-at-top: true;
 
                 pointer-event(event) => {
-                    let cur-screen-y = 42.0 + 124.0 + (list-bg-touch.mouse-y / 1px);
+                    let cur-y = list-bg-touch.mouse-y / 1px;
                     if (event.kind == PointerEventKind.down) {
                         self.touch-x = list-bg-touch.mouse-x / 1px;
-                        self.touch-y = list-bg-touch.mouse-y / 1px;
-                        self.last-y = list-bg-touch.mouse-y / 1px;
-                        self.last-screen-y = cur-screen-y;
+                        self.touch-y = cur-y;
+                        self.last-y = cur-y;
                         self.velocity = 0.0;
                         self.is-down = true;
                         self.is-drawer-grabbing = false;
@@ -572,32 +545,28 @@ export component AppDrawer inherits Rectangle {
                         root.stop-kinetic-scroll();
                     } else if (event.kind == PointerEventKind.move) {
                         if (self.is-down) {
-                            let step-screen-dy = cur-screen-y - self.last-screen-y;
-                            self.last-screen-y = cur-screen-y;
-                            let cur-y = list-bg-touch.mouse-y / 1px;
                             let step-y = cur-y - self.last-y;
+                            self.last-y = cur-y;
                             let total-dy = cur-y - self.touch-y;
                             let total-dx = (list-bg-touch.mouse-x / 1px) - self.touch-x;
 
                             if (self.is-drawer-grabbing) {
-                                self.velocity = self.velocity * 0.6 + ((-step-screen-dy / 873.0) / 0.016) * 0.4;
-                                root.drawer-drag-delta(-step-screen-dy / 873.0);
+                                self.velocity = self.velocity * 0.6 + ((-step-y / 873.0) / 0.016) * 0.4;
+                                root.drawer-drag-delta(-step-y / 873.0);
                             } else if (self.is-scrolling-list) {
                                 self.velocity = self.velocity * 0.6 + (step-y / 0.016) * 0.4;
-                                self.last-y = cur-y;
                                 root.manual-scroll(step-y * 1px);
                             } else {
                                 let abs-dy = Math.abs(total-dy);
                                 let abs-dx = Math.abs(total-dx);
-                                if (abs-dy > 8.0 || abs-dx > 8.0) {
+                                if (abs-dy > 6.0 || abs-dx > 6.0) {
                                     if (abs-dy > abs-dx * 0.8) {
                                         if (self.started-at-top && total-dy > 0.0) {
                                             self.is-drawer-grabbing = true;
-                                            root.drawer-drag-delta(-step-screen-dy / 873.0);
+                                            root.drawer-drag-delta(-total-dy / 873.0);
                                         } else {
                                             self.is-scrolling-list = true;
-                                            self.last-y = cur-y;
-                                            root.manual-scroll(step-y * 1px);
+                                            root.manual-scroll(total-dy * 1px);
                                         }
                                     }
                                 }
@@ -614,10 +583,9 @@ export component AppDrawer inherits Rectangle {
                                 root.start-kinetic-scroll(self.velocity);
                             } else {
                                 let dx = Math.abs((list-bg-touch.mouse-x / 1px) - self.touch-x);
-                                let dy = Math.abs((list-bg-touch.mouse-y / 1px) - self.touch-y);
-                                if (dx < 10.0 && dy < 10.0) {
-                                    // Tap on empty space: dismiss keyboard!
-                                    root.dismiss-keyboard();
+                                let dy = Math.abs(cur-y - self.touch-y);
+                                if (event.kind == PointerEventKind.up && dx < 10.0 && dy < 10.0) {
+                                    root.blur-search-and-hide-osk();
                                 }
                             }
                         }
@@ -625,7 +593,6 @@ export component AppDrawer inherits Rectangle {
                 }
             }
 
-            // Scrollable app content (culls off-screen tiles for fast SoftwareRenderer scrolling)
             list-content := Rectangle {
                 x: 0px;
                 y: root.scroll-y;
@@ -640,8 +607,9 @@ export component AppDrawer inherits Rectangle {
                     visible: (self.y + root.scroll-y + 116px >= 0px) && (self.y + root.scroll-y <= list-viewport.height);
                     app: app;
                     base-x: 16px + Math.mod(idx, root.num-cols) * list-content.col-w + (list-content.col-w - self.width) / 2;
-                    is-list-at-top: root.scroll-y >= -1px;
+                    list-scroll-y: root.scroll-y;
                     clicked => {
+                        root.blur-search-and-hide-osk();
                         root.app-clicked(app.id);
                     }
                     drawer-drag-delta(d) => {
@@ -660,13 +628,13 @@ export component AppDrawer inherits Rectangle {
                         root.stop-kinetic-scroll();
                     }
                     drag-started(id, item, sx, sy) => {
-                        root.start-drag(id, item, sx, 166px + root.scroll-y + Math.floor(idx / 4) * 116px + sy);
+                        root.start-drag(id, item, sx, 152px + root.scroll-y + Math.floor(idx / root.num-cols) * 116px + sy);
                     }
                     drag-moved(sx, sy) => {
-                        root.drag-moved(sx, 166px + root.scroll-y + Math.floor(idx / 4) * 116px + sy);
+                        root.drag-moved(sx, 152px + root.scroll-y + Math.floor(idx / root.num-cols) * 116px + sy);
                     }
                     drag-ended(id, sx, sy) => {
-                        root.drag-ended(id, sx, 166px + root.scroll-y + Math.floor(idx / 4) * 116px + sy);
+                        root.drag-ended(id, sx, 152px + root.scroll-y + Math.floor(idx / root.num-cols) * 116px + sy);
                     }
                 }
             }

@@ -110,9 +110,9 @@ fn resolve_app_item(id: &str, apps_list: &[InstalledApp]) -> AppItem {
 
     if let Some(app) = app_opt {
         let (has_icon, img) = if let Some(ref path) = app.icon_path {
-            match slint::Image::load_from_path(path) {
-                Ok(img) => (true, img),
-                Err(_) => (false, slint::Image::default()),
+            match load_app_icon(path) {
+                Some(img) => (true, img),
+                None => (false, slint::Image::default()),
             }
         } else {
             (false, slint::Image::default())
@@ -138,6 +138,37 @@ fn resolve_app_item(id: &str, apps_list: &[InstalledApp]) -> AppItem {
             icon: slint::Image::default(),
         }
     }
+}
+
+/// Loads an app icon, pre-scaling oversized raster images once at load time so CPU
+/// software rendering does not downscale large 256px/512px PNGs on every scroll frame.
+fn load_app_icon(path: &std::path::Path) -> Option<slint::Image> {
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|s| s.to_ascii_lowercase())
+        .unwrap_or_default();
+    if ext != "svg" && ext != "svgz" {
+        if let Ok(dyn_img) = image::open(path) {
+            let max_dim = 144;
+            if dyn_img.width() > max_dim || dyn_img.height() > max_dim {
+                let resized = dyn_img.resize(
+                    max_dim,
+                    max_dim,
+                    image::imageops::FilterType::Triangle,
+                );
+                let rgba = resized.into_rgba8();
+                let (w, h) = rgba.dimensions();
+                let buf = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(
+                    rgba.as_raw(),
+                    w,
+                    h,
+                );
+                return Some(slint::Image::from_rgba8(buf));
+            }
+        }
+    }
+    slint::Image::load_from_path(path).ok()
 }
 
 fn load_blurred_wallpaper(path: &std::path::Path) -> Option<slint::Image> {
@@ -379,9 +410,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut initial_slint_items = Vec::with_capacity(discovered.len());
     for app in discovered.iter() {
         let (has_icon, img) = if let Some(ref path) = app.icon_path {
-            match slint::Image::load_from_path(path) {
-                Ok(img) => (true, img),
-                Err(_) => (false, slint::Image::default()),
+            match load_app_icon(path) {
+                Some(img) => (true, img),
+                None => (false, slint::Image::default()),
             }
         } else {
             (false, slint::Image::default())
@@ -1392,6 +1423,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let last_drawer_spring_time = Rc::clone(&last_drawer_spring_time);
         let ui_weak = ui_weak.clone();
         let app_drawer_weak = app_drawer_weak.clone();
+        let cached_all_apps = Rc::clone(&cached_all_apps);
         let drawer_progress_path = drawer_progress_path.clone();
 
         move |target: f64, initial_vel: f64| {
@@ -1413,6 +1445,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let last_drawer_spring_time = Rc::clone(&last_drawer_spring_time);
             let ui_weak = ui_weak.clone();
             let app_drawer_weak = app_drawer_weak.clone();
+            let cached_all_apps = Rc::clone(&cached_all_apps);
             let drawer_progress_path = drawer_progress_path.clone();
 
             drawer_spring_timer.borrow().start(
@@ -1441,9 +1474,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         let _ = std::fs::write(&drawer_progress_path, format!("{:.4}", target));
                         if let Some(ui) = ui_weak.upgrade() {
                             ui.set_active_mode(if target > 0.5 { 2 } else { 0 });
+                            if target <= 0.0 {
+                                ui.set_app_search_query("".into());
+                            }
                         }
                         if let Some(drawer) = app_drawer_weak.upgrade() {
                             drawer.set_drawer_progress(target as f32);
+                            if target <= 0.0 {
+                                drawer.set_search_query("".into());
+                                drawer.set_installed_apps(ModelRc::from(Rc::new(VecModel::from(
+                                    cached_all_apps.as_ref().clone(),
+                                ))));
+                            }
                         }
                         if target <= 0.0 {
                             layer_shell_slint::sync_input_region("penumbra-app-drawer", lw, lh, 0, false);
@@ -1574,10 +1616,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     {
         let ui_weak = ui_weak.clone();
+        let app_drawer_weak = app_drawer_weak.clone();
+        let cached_all_apps = Rc::clone(&cached_all_apps);
         let animate_drawer_to = Rc::clone(&animate_drawer_to);
         app_drawer.on_app_clicked(move |id| {
             if let Some(ui) = ui_weak.upgrade() {
                 ui.invoke_app_clicked(id);
+                ui.set_app_search_query("".into());
+            }
+            if let Some(drawer) = app_drawer_weak.upgrade() {
+                drawer.set_search_query("".into());
+                drawer.set_installed_apps(ModelRc::from(Rc::new(VecModel::from(
+                    cached_all_apps.as_ref().clone(),
+                ))));
             }
             animate_drawer_to(0.0, -2.0);
         });
