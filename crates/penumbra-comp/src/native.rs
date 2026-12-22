@@ -1150,7 +1150,15 @@ fn render_frame(state: &mut NativeState, buffer: &mut Dmabuf, age: usize) -> Res
 
     // Scene Capture Pass (when QuickSettings or AppDrawer gesture is active):
     // Skip multi-pass Dual-Kawase FBO blur on software EGL (llvmpipe) to keep frame times fast.
-    let scene_tex_id = if !is_software_egl && blur_progress > 0.001 {
+    // When AppDrawer is settled open (qs_progress <= 0.001 && app_drawer_progress >= 0.99),
+    // reuse the cached blurred backdrop instead of re-rendering scene_tex + 5 Kawase passes every scroll frame.
+    let use_cached_backdrop = !is_software_egl
+        && qs_progress <= 0.001
+        && app_drawer_progress >= 0.99
+        && server
+            .qs_backdrop_pipeline
+            .has_cached_blur(width as i32, height as i32, blur_progress);
+    let scene_tex_id = if !is_software_egl && !use_cached_backdrop && blur_progress > 0.001 {
         let scene_tex = server.qs_backdrop_pipeline.ensure_scene_texture(renderer, width as i32, height as i32)?;
         let tex_id = scene_tex.tex_id();
         {
@@ -1173,6 +1181,9 @@ fn render_frame(state: &mut NativeState, buffer: &mut Dmabuf, age: usize) -> Res
         }
         Some(tex_id)
     } else {
+        if blur_progress <= 0.001 || qs_progress > 0.001 || app_drawer_progress < 0.99 {
+            server.qs_backdrop_pipeline.invalidate_cache();
+        }
         None
     };
 
@@ -1225,7 +1236,7 @@ fn render_frame(state: &mut NativeState, buffer: &mut Dmabuf, age: usize) -> Res
     };
     let mut damage_clips: Option<Vec<Rectangle<i32, Physical>>> = None;
 
-    if let Some(scene_id) = scene_tex_id {
+    if scene_tex_id.is_some() || use_cached_backdrop {
         let mut frame = renderer.render(&mut framebuffer, size, server.output_a.current_transform())?;
         frame.clear(Color32F::new(0.02, 0.02, 0.03, 1.0), &[damage])?;
         let (base_w, base_h) = if transformed_size == size {
@@ -1246,17 +1257,26 @@ fn render_frame(state: &mut NativeState, buffer: &mut Dmabuf, age: usize) -> Res
         let sy = (panel_off.1 as f64 * panel_scale).round() as i32;
         let sw = (base_w as f64 * panel_scale).round() as i32;
         let sh = (base_h as f64 * panel_scale).round() as i32;
-        // 2. Downsample & Dual-Kawase Pass + 3. Progressive Cross-Fade Pass
+        // 2. Downsample & Dual-Kawase Pass + 3. Progressive Cross-Fade Pass (or cached blit)
         frame.with_context(|gl| unsafe {
             gl.Enable(smithay::backend::renderer::gles::ffi::SCISSOR_TEST);
             gl.Scissor(sx, sy, sw, sh);
-            server.qs_backdrop_pipeline.render_blur_and_backdrop(
-                gl,
-                scene_id,
-                blur_progress,
-                width as i32,
-                height as i32,
-            );
+            if let Some(scene_id) = scene_tex_id {
+                server.qs_backdrop_pipeline.render_blur_and_backdrop(
+                    gl,
+                    scene_id,
+                    blur_progress,
+                    width as i32,
+                    height as i32,
+                );
+            } else {
+                server.qs_backdrop_pipeline.render_cached_backdrop(
+                    gl,
+                    blur_progress,
+                    width as i32,
+                    height as i32,
+                );
+            }
             gl.Disable(smithay::backend::renderer::gles::ffi::SCISSOR_TEST);
         })?;
         // When AppDrawer is open without QuickSettings covering it, composite AppDrawer unblurred above the blurred homescreen

@@ -63,6 +63,8 @@ pub struct QuickSettingsBackdropPipeline {
 
     vbo: ffi::types::GLuint,
     initialized: bool,
+    cached_blur_valid: bool,
+    cached_blur_progress: f64,
 }
 
 impl QuickSettingsBackdropPipeline {
@@ -95,7 +97,25 @@ impl QuickSettingsBackdropPipeline {
             backdrop_a_position: -1,
             vbo: 0,
             initialized: false,
+            cached_blur_valid: false,
+            cached_blur_progress: 0.0,
         }
+    }
+
+    /// Returns true when the cached scene + Dual-Kawase blurred texture matches the current size and progress.
+    pub fn has_cached_blur(&self, width: i32, height: i32, progress: f64) -> bool {
+        self.initialized
+            && self.cached_blur_valid
+            && self.scene_tex.is_some()
+            && self.blurred_tex != 0
+            && self.width == width
+            && self.height == height
+            && (self.cached_blur_progress - progress).abs() < 0.005
+    }
+
+    /// Invalidates the cached Dual-Kawase blur so the next frame re-captures and re-blurs the scene.
+    pub fn invalidate_cache(&mut self) {
+        self.cached_blur_valid = false;
     }
 
     /// Ensures that the offscreen scene texture has matching dimensions.
@@ -121,6 +141,7 @@ impl QuickSettingsBackdropPipeline {
             let tex = renderer.create_buffer(Fourcc::Abgr8888, (width, height).into())?;
             self.scene_tex = Some(tex);
             self.initialized = false;
+            self.cached_blur_valid = false;
         }
 
         self.width = width;
@@ -398,6 +419,88 @@ impl QuickSettingsBackdropPipeline {
         gl.UseProgram(0);
 
         // Restore framebuffer, viewport, and rasterization flags to caller's state
+        gl.BindFramebuffer(ffi::FRAMEBUFFER, prev_fbo as u32);
+        gl.Viewport(
+            prev_viewport[0],
+            prev_viewport[1],
+            prev_viewport[2],
+            prev_viewport[3],
+        );
+        if prev_blend == ffi::TRUE {
+            gl.Enable(ffi::BLEND);
+            gl.BlendFunc(ffi::ONE, ffi::ONE_MINUS_SRC_ALPHA);
+        } else {
+            gl.Disable(ffi::BLEND);
+        }
+        if prev_scissor == ffi::TRUE {
+            gl.Enable(ffi::SCISSOR_TEST);
+        } else {
+            gl.Disable(ffi::SCISSOR_TEST);
+        }
+
+        self.cached_blur_valid = true;
+        self.cached_blur_progress = progress;
+    }
+
+    /// Composites only the final cross-fade + scrim pass using the cached `scene_tex` and `blurred_tex`,
+    /// skipping scene capture and all Dual-Kawase blur passes.
+    pub unsafe fn render_cached_backdrop(
+        &mut self,
+        gl: &ffi::Gles2,
+        progress: f64,
+        viewport_w: i32,
+        viewport_h: i32,
+    ) {
+        let Some(scene_tex_id) = self.scene_tex.as_ref().map(|t| t.tex_id()) else {
+            return;
+        };
+        if !self.initialized || self.blurred_tex == 0 {
+            return;
+        }
+
+        let mut prev_fbo = 0;
+        gl.GetIntegerv(ffi::FRAMEBUFFER_BINDING, &mut prev_fbo);
+        let mut prev_viewport = [0i32; 4];
+        gl.GetIntegerv(ffi::VIEWPORT, prev_viewport.as_mut_ptr());
+        let prev_blend = gl.IsEnabled(ffi::BLEND);
+        let prev_scissor = gl.IsEnabled(ffi::SCISSOR_TEST);
+
+        gl.Disable(ffi::BLEND);
+        gl.Disable(ffi::SCISSOR_TEST);
+        gl.BindBuffer(ffi::ARRAY_BUFFER, self.vbo);
+        gl.Viewport(0, 0, viewport_w, viewport_h);
+
+        gl.UseProgram(self.backdrop_program);
+
+        gl.ActiveTexture(ffi::TEXTURE0);
+        gl.BindTexture(ffi::TEXTURE_2D, scene_tex_id);
+        gl.Uniform1i(self.backdrop_u_scene_tex, 0);
+
+        gl.ActiveTexture(ffi::TEXTURE1);
+        gl.BindTexture(ffi::TEXTURE_2D, self.blurred_tex);
+        gl.Uniform1i(self.backdrop_u_blur_tex, 1);
+
+        gl.Uniform1f(self.backdrop_u_progress, progress.clamp(0.0, 1.0) as f32);
+
+        gl.EnableVertexAttribArray(self.backdrop_a_position as u32);
+        gl.VertexAttribPointer(
+            self.backdrop_a_position as u32,
+            2,
+            ffi::FLOAT,
+            ffi::FALSE,
+            0,
+            std::ptr::null(),
+        );
+        gl.DrawArrays(ffi::TRIANGLE_STRIP, 0, 4);
+
+        gl.DisableVertexAttribArray(self.backdrop_a_position as u32);
+        gl.ActiveTexture(ffi::TEXTURE1);
+        gl.BindTexture(ffi::TEXTURE_2D, 0);
+        gl.ActiveTexture(ffi::TEXTURE0);
+        gl.BindTexture(ffi::TEXTURE_2D, 0);
+        gl.BindBuffer(ffi::ARRAY_BUFFER, 0);
+        gl.UseProgram(0);
+
         gl.BindFramebuffer(ffi::FRAMEBUFFER, prev_fbo as u32);
         gl.Viewport(
             prev_viewport[0],

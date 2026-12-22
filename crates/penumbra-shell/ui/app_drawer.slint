@@ -595,7 +595,7 @@ export component AppDrawer inherits Rectangle {
 
             list-content := Rectangle {
                 x: 0px;
-                y: root.scroll-y;
+                y: Math.round(root.scroll-y / 1px) * 1px;
                 width: parent.width;
                 height: root.content-height;
 
@@ -607,7 +607,7 @@ export component AppDrawer inherits Rectangle {
                     visible: (self.y + root.scroll-y + 116px >= 0px) && (self.y + root.scroll-y <= list-viewport.height);
                     app: app;
                     base-x: 16px + Math.mod(idx, root.num-cols) * list-content.col-w + (list-content.col-w - self.width) / 2;
-                    list-scroll-y: root.scroll-y;
+                    list-scroll-y: list-content.y;
                     clicked => {
                         root.blur-search-and-hide-osk();
                         root.app-clicked(app.id);
