@@ -42,6 +42,9 @@ async fn run_chooser_process(
 ) -> (u32, HashMap<String, OwnedValue>) {
     let exe = std::env::current_exe().unwrap_or_else(|_| "penumbra-files".into());
     let mut cmd = Command::new(exe);
+    if std::env::var_os("SLINT_BACKEND").is_none() {
+        cmd.env("SLINT_BACKEND", "winit-software");
+    }
     cmd.arg("--chooser").arg(mode).arg("--title").arg(title);
     if let Some(dir) = initial_dir {
         if !dir.is_empty() {
@@ -54,7 +57,11 @@ async fn run_chooser_process(
         }
     }
 
-    let result = tokio::task::spawn_blocking(move || cmd.output()).await;
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    std::thread::spawn(move || {
+        let _ = tx.send(cmd.output());
+    });
+    let result = rx.await;
     match result {
         Ok(Ok(out)) if out.status.success() => {
             let uris: Vec<String> = String::from_utf8_lossy(&out.stdout)

@@ -46,6 +46,17 @@ export GTK_USE_PORTAL=1
 export QT_QPA_PLATFORM="wayland;xcb"
 export SDL_VIDEODRIVER=wayland
 export MOZ_ENABLE_WAYLAND=1
+
+# Ensure Firefox profiles use xdg-desktop-portal for file open/save dialogs
+for _ff_base in "${XDG_CONFIG_HOME:-$HOME/.config}/mozilla/firefox" "$HOME/.mozilla/firefox"; do
+    [[ -d "$_ff_base" ]] || continue
+    for _ff_prof in "$_ff_base"/*.default*; do
+        [[ -d "$_ff_prof" && -f "$_ff_prof/prefs.js" ]] || continue
+        if ! grep -qs 'widget.use-xdg-desktop-portal.file-picker' "$_ff_prof/user.js" 2>/dev/null; then
+            printf 'user_pref("widget.use-xdg-desktop-portal.file-picker", 1);\n' >> "$_ff_prof/user.js"
+        fi
+    done
+done
 export XKB_CONFIG_ROOT="${XKB_CONFIG_ROOT:-/usr/share/X11/xkb}"
 export SLINT_DEFAULT_FONT="${SLINT_DEFAULT_FONT:-/usr/share/fonts/droid/DroidSans.ttf}"
 export PENUMBRA_OUTPUT_WIDTH="${PENUMBRA_OUTPUT_WIDTH:-1080}"
@@ -144,11 +155,11 @@ fi
 # Synchronize display and desktop environment with the session D-Bus and systemd
 # This is necessary for D-Bus activated services (such as GNOME Maps / gapplication) to find the display
 if command -v dbus-update-activation-environment >/dev/null 2>&1; then
-    dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE DISPLAY 2>/dev/null || \
-    dbus-update-activation-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE DISPLAY 2>/dev/null || true
+    dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE DISPLAY GTK_USE_PORTAL 2>/dev/null || \
+    dbus-update-activation-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE DISPLAY GTK_USE_PORTAL 2>/dev/null || true
 fi
 if command -v systemctl >/dev/null 2>&1; then
-    systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE DISPLAY 2>/dev/null || true
+    systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE DISPLAY GTK_USE_PORTAL 2>/dev/null || true
 fi
 
 # Launch consolidated Penumbra SystemUI with automatic crash supervisor watchdog (Phase 7)
