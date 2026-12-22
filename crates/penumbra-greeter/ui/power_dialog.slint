@@ -9,10 +9,10 @@ component ActionTile inherits Rectangle {
     callback clicked();
 
     height: 64px;
-    border-radius: 16px;
-    background: touch.pressed ? #32303a : #22202a;
+    border-radius: 20px;
+    background: touch.pressed ? Theme.surface-container-highest : Theme.surface-container;
     border-width: 1px;
-    border-color: #353340;
+    border-color: Theme.specular-rim;
 
     animate background { duration: 100ms; easing: ease-out; }
 
@@ -26,7 +26,7 @@ component ActionTile inherits Rectangle {
             width: 40px;
             height: 40px;
             border-radius: 20px;
-            background: #2b2835;
+            background: Theme.surface-container-high;
             y: (parent.height - self.height) / 2;
 
             Icon {
@@ -82,21 +82,17 @@ export component PowerDialog inherits Rectangle {
         HorizontalLayout {
             alignment: center;
 
-            // Modal Card
             Rectangle {
-                width: 320px;
-                background: #1c1a22;
+                width: Math.min(320px, parent.width - 32px);
+                background: Theme.surface-container-low;
                 border-radius: 28px;
                 border-width: 1px;
-                border-color: #383442;
-                drop-shadow-blur: 32px;
-                drop-shadow-color: #00000099;
+                border-color: Theme.specular-rim-active;
 
                 VerticalLayout {
                     padding: 24px;
                     spacing: 16px;
 
-                    // Header
                     HorizontalLayout {
                         alignment: space-between;
                         Text {
@@ -108,14 +104,14 @@ export component PowerDialog inherits Rectangle {
                         }
 
                         Rectangle {
-                            width: 32px;
-                            height: 32px;
-                            border-radius: 16px;
-                            background: close-btn.pressed ? #35323e : transparent;
+                            width: 44px;
+                            height: 44px;
+                            border-radius: 22px;
+                            background: close-btn.pressed ? Theme.surface-container-highest : transparent;
 
                             Icon {
                                 name: "close";
-                                icon-size: 16px;
+                                icon-size: 18px;
                                 icon-color: Theme.on-surface-variant;
                                 x: (parent.width - self.width) / 2;
                                 y: (parent.height - self.height) / 2;

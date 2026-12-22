@@ -1,7 +1,9 @@
+import { ScrollView, ProgressIndicator } from "std-widgets.slint";
 import { Theme } from "theme.slint";
 import { Icon } from "icon.slint";
 import { VirtualKeyboard } from "virtual_keyboard.slint";
 import { PowerDialog } from "power_dialog.slint";
+import { QuickSettingsDropdown, WifiNetworkItem, BtDeviceItem } from "quick_settings_dropdown.slint";
 
 export struct UserInfo {
     username: string,
@@ -19,19 +21,33 @@ export component GreeterWindow inherits Window {
     title: "Penumbra Greeter";
     preferred-width: 412px;
     preferred-height: 915px;
-    background: #0b0910;
+    background: Theme.surface-container-lowest;
+    default-font-family: "Droid Sans";
 
-    // Assets & theming
+    property <bool> is-wide: root.width >= 760px;
+    property <bool> is-compact-h: root.height < 620px;
+
     in-out property <image> background-image: @image-url("../assets/wallpaper.jpg");
 
-    // State properties
+    // Status & hardware telemetry
     in-out property <string> time-text: "";
     in-out property <string> date-text: "";
     in-out property <string> battery-text: "";
     in-out property <string> wifi-text: "";
     in-out property <bool> has-wifi: false;
     in-out property <bool> has-battery: false;
+    in-out property <float> brightness-level: 0.5;
+    in-out property <int> volume-level: 50;
 
+    // Connectivity state
+    in-out property <bool> wifi-enabled: true;
+    in-out property <string> wifi-ssid: "";
+    in property <[WifiNetworkItem]> wifi-networks: [];
+    in-out property <bool> bt-enabled: false;
+    in property <[BtDeviceItem]> bt-devices: [];
+    in-out property <string> net-status-msg: "";
+
+    // Users & sessions
     in-out property <string> current-username: "";
     in-out property <string> current-display-name: "";
     in-out property <[UserInfo]> users: [];
@@ -41,30 +57,42 @@ export component GreeterWindow inherits Window {
     in-out property <[SessionInfo]> sessions: [];
     in-out property <int> selected-session-index: 0;
 
+    // Auth state
     in-out property <string> password-input: "";
     in-out property <bool> password-masked: true;
     in-out property <string> error-message: "";
     in-out property <bool> is-authenticating: false;
 
+    // Overlays
     in-out property <bool> is-keyboard-visible: false;
+    in-out property <bool> has-hardware-keyboard: false;
+    in-out property <bool> is-quick-settings-visible: false;
     in-out property <bool> is-power-dialog-visible: false;
     in-out property <bool> is-user-picker-visible: false;
     in-out property <bool> is-session-picker-visible: false;
     in-out property <bool> is-custom-user-input: false;
     in-out property <string> focused-field: "password";
     in-out property <bool> is-volume-hud-visible: false;
-    in-out property <int> volume-level: 50;
 
     // Callbacks
-    callback login-requested(string, string); // (username, password)
+    callback login-requested(string, string);
     callback backspace-requested();
     callback user-selected(int);
     callback session-selected(int);
     callback suspend-requested();
     callback reboot-requested();
     callback poweroff-requested();
+    callback brightness-changed(float);
+    callback volume-changed(int);
+    callback blank-screen-requested();
+    callback wifi-toggled(bool);
+    callback wifi-refresh-requested();
+    callback wifi-connect-requested(string, string);
+    callback bt-toggled(bool);
+    callback bt-refresh-requested();
+    callback bt-device-toggled(string, bool);
 
-    // 1. Wallpaper & Atmospheric Scrim Layers (Full Window Canvas)
+    // Wallpaper & atmospheric scrim
     Image {
         width: 100%;
         height: 100%;
@@ -72,178 +100,241 @@ export component GreeterWindow inherits Window {
         image-fit: cover;
     }
 
-    // High-contrast atmospheric gradient scrim for legibility (smooth 2-point gradient)
     Rectangle {
         width: 100%;
         height: 100%;
         background: @linear-gradient(180deg, #09070f77, #09070fee);
     }
 
-    // 2. Main Interface Layout Stack
     VerticalLayout {
+        x: 0px;
+        y: 0px;
+        width: 100%;
+        height: 100%;
         padding: 0px;
         spacing: 0px;
 
-        // TOP SYSTEM BAR
-        HorizontalLayout {
-            height: 60px;
-            padding-left: 16px;
-            padding-right: 16px;
-            padding-top: 8px;
-            alignment: space-between;
+        // Penumbra M3E 42px Top Status Bar (tap or pull down for Quick Settings)
+        top-bar := Rectangle {
+            height: 42px;
+            background: @linear-gradient(180deg, #00000066 0%, #00000000 100%);
 
-            // Left Spacer (clean mobile top bar without uppercase brand badge)
-            Rectangle {
-                width: 44px;
-                background: transparent;
-            }
-
-            // Right Status & Actions Cluster
-            HorizontalLayout {
-                spacing: 8px;
-                alignment: end;
-
-                // Status Capsule (WiFi + Battery)
-                if (root.has-wifi || root.has-battery): VerticalLayout {
-                    alignment: center;
-                    Rectangle {
-                        height: 32px;
-                        border-radius: 16px;
-                        background: Theme.surface-container-low.with-alpha(0.85);
-                        border-width: 1px;
-                        border-color: Theme.outline-variant.with-alpha(0.5);
-
-                        HorizontalLayout {
-                            padding-left: 12px;
-                            padding-right: 12px;
-                            spacing: 10px;
-                            alignment: center;
-
-                            if root.has-wifi: HorizontalLayout {
-                                alignment: center;
-                                Icon {
-                                    name: "wifi";
-                                    icon-size: 15px;
-                                    icon-color: Theme.on-surface;
-                                    y: (parent.height - self.height) / 2;
-                                }
-                            }
-
-                            if root.has-battery: HorizontalLayout {
-                                spacing: 5px;
-                                alignment: center;
-                                Icon {
-                                    name: "battery";
-                                    icon-size: 15px;
-                                    icon-color: Theme.on-surface;
-                                    y: (parent.height - self.height) / 2;
-                                }
-                                Text {
-                                    text: root.battery-text;
-                                    font-size: 12px;
-                                    font-weight: 600;
-                                    color: Theme.on-surface;
-                                    vertical-alignment: center;
-                                }
-                            }
+            top-bar-ta := TouchArea {
+                property <length> press-y: 0px;
+                property <bool> dragged: false;
+                pointer-event(event) => {
+                    if (event.kind == PointerEventKind.down) {
+                        self.press-y = top-bar-ta.mouse-y;
+                        self.dragged = false;
+                    } else if (event.kind == PointerEventKind.move && top-bar-ta.pressed) {
+                        if (top-bar-ta.mouse-y - self.press-y > 10px) {
+                            self.dragged = true;
+                            root.is-quick-settings-visible = true;
                         }
+                    } else if (event.kind == PointerEventKind.up && !self.dragged) {
+                        root.is-quick-settings-visible = true;
                     }
                 }
+            }
 
-                // Power Dialog Button
-                Rectangle {
-                    width: 44px;
-                    height: 44px;
-                    border-radius: 22px;
-                    background: pwr-touch.pressed ? Theme.surface-container-highest : Theme.surface-container-low.with-alpha(0.85);
-                    border-width: 1px;
-                    border-color: Theme.outline-variant.with-alpha(0.5);
+            HorizontalLayout {
+                padding-left: 16px;
+                padding-right: 12px;
+                alignment: space-between;
 
-                    animate background { duration: 100ms; }
+                Text {
+                    text: root.is-wide ? (root.time-text + "  ·  " + root.date-text) : root.time-text;
+                    font-size: 13px;
+                    font-weight: 600;
+                    color: Theme.on-surface;
+                    vertical-alignment: center;
+                }
 
-                    Icon {
-                        name: "power";
-                        icon-size: 16px;
-                        icon-color: #f0ecf7;
-                        x: (parent.width - self.width) / 2;
+                HorizontalLayout {
+                    spacing: 10px;
+                    alignment: end;
+
+                    if root.has-wifi: Icon {
+                        name: "wifi";
+                        icon-size: 15px;
+                        icon-color: Theme.on-surface;
                         y: (parent.height - self.height) / 2;
                     }
 
-                    pwr-touch := TouchArea {
-                        clicked => {
-                            root.is-power-dialog-visible = true;
+                    if root.bt-enabled: Icon {
+                        name: "bluetooth";
+                        icon-size: 15px;
+                        icon-color: Theme.on-surface;
+                        y: (parent.height - self.height) / 2;
+                    }
+
+                    if root.has-battery: HorizontalLayout {
+                        spacing: 4px;
+                        alignment: center;
+                        Icon {
+                            name: "battery";
+                            icon-size: 15px;
+                            icon-color: Theme.on-surface;
+                            y: (parent.height - self.height) / 2;
+                        }
+                        Text {
+                            text: root.battery-text;
+                            font-size: 12px;
+                            font-weight: 600;
+                            color: Theme.on-surface;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    Rectangle {
+                        width: 36px;
+                        height: 36px;
+                        y: (parent.height - self.height) / 2;
+                        border-radius: 18px;
+                        background: pwr-touch.pressed ? Theme.surface-container-highest : transparent;
+
+                        Icon {
+                            name: "power";
+                            icon-size: 16px;
+                            icon-color: Theme.on-surface;
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                        }
+
+                        pwr-touch := TouchArea {
+                            clicked => {
+                                root.is-power-dialog-visible = true;
+                            }
                         }
                     }
                 }
             }
         }
 
-        // FLEXIBLE TOP SPACER (expands to balance vertical layout)
+        // Responsive Content Area: Two-column on PC (is-wide), stacked on Phone
         Rectangle {
-            vertical-stretch: root.is-keyboard-visible ? 1 : 2;
-        }
+            vertical-stretch: 1;
 
-        // GLANCE CLOCK & DATE
-        VerticalLayout {
-            alignment: center;
-            spacing: 4px;
-
-            Text {
-                text: root.time-text;
-                font-size: root.is-keyboard-visible ? 44px : 68px;
-                font-weight: 300;
-                letter-spacing: -2px;
-                color: #ffffff;
-                horizontal-alignment: center;
-                animate font-size { duration: 150ms; }
-            }
-
-            Text {
-                text: root.date-text;
-                font-size: root.is-keyboard-visible ? 13px : 16px;
-                font-weight: 500;
-                letter-spacing: 0.2px;
-                color: #d1cbdc;
-                horizontal-alignment: center;
-            }
-        }
-
-        // MIDDLE SPACER
-        Rectangle {
-            height: root.is-keyboard-visible ? 12px : 32px;
-        }
-
-        // AUTHENTICATION CARD CLUSTER (Centered horizontally with 320px width)
-        HorizontalLayout {
-            alignment: center;
-            padding-left: 20px;
-            padding-right: 20px;
-
-            Rectangle {
-                width: 320px;
-                background: transparent;
+            // Left / Top Hero Clock (Wide: left half; Phone: top above auth cluster)
+            if root.is-wide: HorizontalLayout {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                width: Math.min(860px, root.width - 64px);
+                spacing: 48px;
+                alignment: center;
 
                 VerticalLayout {
-                    spacing: root.is-keyboard-visible ? 10px : 16px;
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: 8px;
+
+                    Text {
+                        text: root.time-text;
+                        font-size: 76px;
+                        font-weight: 300;
+                        letter-spacing: -2px;
+                        color: #ffffff;
+                    }
+
+                    Text {
+                        text: root.date-text;
+                        font-size: 18px;
+                        font-weight: 500;
+                        color: Theme.on-surface-variant;
+                    }
+
+                    if root.wifi-ssid != "" || root.has-battery: Text {
+                        text: (root.wifi-ssid != "" ? root.wifi-ssid : "")
+                            + (root.wifi-ssid != "" && root.has-battery ? " · " : "")
+                            + (root.has-battery ? ("Battery " + root.battery-text) : "");
+                        font-size: 13px;
+                        color: Theme.primary;
+                    }
+                }
+
+                // Right column anchor space (actual auth card sits below so there is only one FocusScope/TextInput)
+                Rectangle {
+                    width: 360px;
+                    height: 440px;
+                    background: transparent;
+                }
+            }
+
+            property <length> phone-clock-h: (root.is-compact-h && root.is-keyboard-visible) ? 0px
+                : (root.is-keyboard-visible || root.is-compact-h ? 58px : 88px);
+            property <length> phone-gap: (root.is-compact-h && root.is-keyboard-visible) ? 0px
+                : (root.is-keyboard-visible ? 10px : 24px);
+            property <length> phone-top: Math.max(8px, (parent.height - self.phone-clock-h - self.phone-gap - auth-card.height) * 0.42);
+
+            // Phone Clock Header (mathematically stacked above auth-card, never overlapping)
+            if !root.is-wide && !(root.is-compact-h && root.is-keyboard-visible): VerticalLayout {
+                x: 0px;
+                y: parent.phone-top;
+                width: 100%;
+                height: parent.phone-clock-h;
+                alignment: center;
+                spacing: 2px;
+
+                Text {
+                    text: root.time-text;
+                    font-size: root.is-keyboard-visible || root.is-compact-h ? 38px : 64px;
+                    font-weight: 300;
+                    letter-spacing: -2px;
+                    color: #ffffff;
+                    horizontal-alignment: center;
+                    animate font-size { duration: 150ms; }
+                }
+
+                Text {
+                    text: root.date-text;
+                    font-size: root.is-keyboard-visible || root.is-compact-h ? 12px : 15px;
+                    font-weight: 500;
+                    color: Theme.on-surface-variant;
+                    horizontal-alignment: center;
+                }
+            }
+
+            // Single Canonical Auth Card (positions on right column when wide, below phone clock when narrow)
+            auth-card := Rectangle {
+                width: root.is-wide ? 360px : Math.min(340px, root.width - 32px);
+                height: auth-col.min-height + (root.is-wide ? 40px : 0px);
+                x: root.is-wide
+                    ? ((parent.width + Math.min(860px, root.width - 64px)) / 2 - self.width)
+                    : ((parent.width - self.width) / 2);
+                y: root.is-wide
+                    ? ((parent.height - self.height) / 2)
+                    : (parent.phone-top + parent.phone-clock-h + parent.phone-gap);
+                border-radius: root.is-wide ? Theme.radius-card : 0px;
+                background: root.is-wide ? Theme.surface-container-low.with-alpha(0.90) : transparent;
+                border-width: root.is-wide ? 1px : 0px;
+                border-color: Theme.specular-rim;
+
+                auth-col := VerticalLayout {
+                    x: 0px;
+                    y: (parent.height - self.height) / 2;
+                    width: 100%;
+                    padding-left: root.is-wide ? 20px : 0px;
+                    padding-right: root.is-wide ? 20px : 0px;
+                    spacing: root.is-keyboard-visible || root.is-compact-h ? 10px : 14px;
                     alignment: center;
 
-                    // User Avatar Circle
+                    // User Avatar
                     HorizontalLayout {
                         alignment: center;
                         Rectangle {
-                            width: root.is-keyboard-visible ? 56px : 80px;
-                            height: root.is-keyboard-visible ? 56px : 80px;
+                            width: root.is-keyboard-visible || root.is-compact-h ? 52px : 72px;
+                            height: root.is-keyboard-visible || root.is-compact-h ? 52px : 72px;
                             border-radius: self.width / 2;
-                            background: #1c1827dd;
-                            border-width: 2px;
-                            border-color: #4b4462;
+                            background: Theme.surface-container.with-alpha(0.92);
+                            border-width: 1.5px;
+                            border-color: Theme.outline-variant;
 
                             animate width { duration: 150ms; }
                             animate height { duration: 150ms; }
 
                             Icon {
                                 name: "person";
-                                icon-size: root.is-keyboard-visible ? 28px : 42px;
+                                icon-size: root.is-keyboard-visible || root.is-compact-h ? 26px : 38px;
                                 icon-color: Theme.primary;
                                 x: (parent.width - self.width) / 2;
                                 y: (parent.height - self.height) / 2;
@@ -257,24 +348,23 @@ export component GreeterWindow inherits Window {
                         }
                     }
 
-                    // User Name & Session Chips
+                    // User & Session Chips
                     VerticalLayout {
                         alignment: center;
                         spacing: 6px;
 
-                        // Display Name (Tap to switch user)
                         HorizontalLayout {
                             alignment: center;
                             Rectangle {
                                 height: 44px;
                                 border-radius: 22px;
-                                background: user-btn-touch.pressed ? Theme.surface-container-highest : Theme.surface-container.with-alpha(0.85);
+                                background: user-btn-touch.pressed ? Theme.surface-container-highest : Theme.surface-container.with-alpha(0.88);
                                 border-width: 1px;
-                                border-color: Theme.outline-variant;
+                                border-color: Theme.specular-rim-active;
 
                                 HorizontalLayout {
                                     padding-left: 16px;
-                                    padding-right: 16px;
+                                    padding-right: 14px;
                                     spacing: 6px;
                                     alignment: center;
 
@@ -288,7 +378,7 @@ export component GreeterWindow inherits Window {
 
                                     Icon {
                                         name: "chevron-down";
-                                        icon-size: 14px;
+                                        icon-size: 16px;
                                         icon-color: Theme.on-surface-variant;
                                         y: (parent.height - self.height) / 2;
                                     }
@@ -302,25 +392,24 @@ export component GreeterWindow inherits Window {
                             }
                         }
 
-                        // Session Selector Pill
                         HorizontalLayout {
                             alignment: center;
                             Rectangle {
                                 height: 44px;
                                 border-radius: 22px;
-                                background: sess-touch.pressed ? Theme.surface-container-highest : Theme.surface-container-low.with-alpha(0.85);
+                                background: sess-touch.pressed ? Theme.surface-container-highest : Theme.surface-container-low.with-alpha(0.88);
                                 border-width: 1px;
-                                border-color: Theme.outline-variant;
+                                border-color: Theme.specular-rim;
 
                                 HorizontalLayout {
-                                    padding-left: 10px;
-                                    padding-right: 10px;
-                                    spacing: 6px;
+                                    padding-left: 14px;
+                                    padding-right: 14px;
+                                    spacing: 8px;
                                     alignment: center;
 
                                     Icon {
                                         name: "desktop";
-                                        icon-size: 14px;
+                                        icon-size: 15px;
                                         icon-color: Theme.primary;
                                         y: (parent.height - self.height) / 2;
                                     }
@@ -335,7 +424,7 @@ export component GreeterWindow inherits Window {
 
                                     if root.sessions.length > 1: Icon {
                                         name: "chevron-down";
-                                        icon-size: 14px;
+                                        icon-size: 16px;
                                         icon-color: Theme.on-surface-variant;
                                         y: (parent.height - self.height) / 2;
                                     }
@@ -352,20 +441,19 @@ export component GreeterWindow inherits Window {
                         }
                     }
 
-                    // Optional Custom Username Input Field
+                    // Custom Username Field
                     if root.is-custom-user-input: Rectangle {
-                        width: 320px;
-                        height: 50px;
-                        border-radius: 25px;
-                        background: #181423ee;
+                        height: 52px;
+                        border-radius: 26px;
+                        background: Theme.surface-container.with-alpha(0.92);
                         border-width: 1.5px;
-                        border-color: root.focused-field == "username" ? Theme.primary : #463e5b;
+                        border-color: root.focused-field == "username" ? Theme.primary : Theme.outline-variant;
 
                         animate border-color { duration: 120ms; }
 
                         HorizontalLayout {
                             padding-left: 16px;
-                            padding-right: 10px;
+                            padding-right: 8px;
                             spacing: 10px;
 
                             VerticalLayout {
@@ -373,7 +461,7 @@ export component GreeterWindow inherits Window {
                                 Icon {
                                     name: "person";
                                     icon-size: 18px;
-                                    icon-color: root.focused-field == "username" ? Theme.primary : #827b91;
+                                    icon-color: root.focused-field == "username" ? Theme.primary : Theme.on-surface-variant;
                                 }
                             }
 
@@ -383,7 +471,7 @@ export component GreeterWindow inherits Window {
                                 if root.current-username == "": Text {
                                     text: "Enter username";
                                     font-size: 15px;
-                                    color: #7b7489;
+                                    color: Theme.on-surface-variant;
                                     vertical-alignment: center;
                                     x: 0px;
                                     y: 0px;
@@ -395,7 +483,7 @@ export component GreeterWindow inherits Window {
                                     width: 100%;
                                     height: 100%;
                                     font-size: 15px;
-                                    color: #ffffff;
+                                    color: Theme.on-surface;
                                     vertical-alignment: center;
                                     text <=> root.current-username;
                                     init => {
@@ -410,7 +498,9 @@ export component GreeterWindow inherits Window {
                                 TouchArea {
                                     clicked => {
                                         root.focused-field = "username";
-                                        root.is-keyboard-visible = true;
+                                        if (!root.is-wide && !root.has-hardware-keyboard) {
+                                            root.is-keyboard-visible = true;
+                                        }
                                         custom-u-input.focus();
                                     }
                                 }
@@ -427,7 +517,7 @@ export component GreeterWindow inherits Window {
                                     Icon {
                                         name: "close";
                                         icon-size: 16px;
-                                        icon-color: #b8b2c4;
+                                        icon-color: Theme.on-surface-variant;
                                         x: (parent.width - self.width) / 2;
                                         y: (parent.height - self.height) / 2;
                                     }
@@ -448,9 +538,8 @@ export component GreeterWindow inherits Window {
                         }
                     }
 
-                    // Password Input Pill Capsule
+                    // Password Input Pill
                     Rectangle {
-                        width: 320px;
                         height: 56px;
                         border-radius: 28px;
                         background: Theme.surface-container.with-alpha(0.92);
@@ -464,7 +553,6 @@ export component GreeterWindow inherits Window {
                             padding-right: 6px;
                             spacing: 10px;
 
-                            // Leading Lock Icon (Vertically Centered)
                             VerticalLayout {
                                 alignment: center;
                                 Icon {
@@ -474,7 +562,6 @@ export component GreeterWindow inherits Window {
                                 }
                             }
 
-                            // Password Display + Hidden Hardware-Keyboard Input (no stuck '|' cursor at index 0)
                             Rectangle {
                                 horizontal-stretch: 1;
                                 clip: true;
@@ -489,6 +576,9 @@ export component GreeterWindow inherits Window {
                                     text <=> root.password-input;
                                     input-type: root.password-masked ? password : text;
                                     enabled: !root.is-authenticating;
+                                    init => {
+                                        self.focus();
+                                    }
 
                                     accepted => {
                                         if root.password-input != "" && !root.is-authenticating {
@@ -536,13 +626,14 @@ export component GreeterWindow inherits Window {
                                 TouchArea {
                                     clicked => {
                                         root.focused-field = "password";
-                                        root.is-keyboard-visible = true;
+                                        if (!root.is-wide && !root.has-hardware-keyboard) {
+                                            root.is-keyboard-visible = true;
+                                        }
                                         pw-input.focus();
                                     }
                                 }
                             }
 
-                            // Password Reveal Toggle Button (Vertically Centered)
                             VerticalLayout {
                                 alignment: center;
                                 Rectangle {
@@ -567,7 +658,6 @@ export component GreeterWindow inherits Window {
                                 }
                             }
 
-                            // Submit Action Button (Vertically Centered)
                             VerticalLayout {
                                 alignment: center;
                                 Rectangle {
@@ -598,25 +688,25 @@ export component GreeterWindow inherits Window {
                         }
                     }
 
-                    // Touch Keyboard Toggle Button
-                    HorizontalLayout {
+                    // Touch Keyboard Toggle (hidden when a hardware keyboard is attached)
+                    if !root.has-hardware-keyboard: HorizontalLayout {
                         alignment: center;
                         Rectangle {
                             height: 44px;
                             border-radius: 22px;
-                            background: kb-btn-touch.pressed ? Theme.surface-container-highest : (root.is-keyboard-visible ? Theme.primary-container : Theme.surface-container.with-alpha(0.85));
+                            background: kb-btn-touch.pressed ? Theme.surface-container-highest : (root.is-keyboard-visible ? Theme.primary-container : Theme.surface-container.with-alpha(0.88));
                             border-width: 1px;
-                            border-color: root.is-keyboard-visible ? Theme.primary : Theme.outline-variant;
+                            border-color: root.is-keyboard-visible ? Theme.primary : Theme.specular-rim-active;
 
                             HorizontalLayout {
-                                padding-left: 14px;
-                                padding-right: 14px;
+                                padding-left: 16px;
+                                padding-right: 16px;
                                 spacing: 8px;
                                 alignment: center;
 
                                 Icon {
                                     name: root.is-keyboard-visible ? "chevron-down" : "keyboard";
-                                    icon-size: 15px;
+                                    icon-size: 16px;
                                     icon-color: Theme.primary;
                                     y: (parent.height - self.height) / 2;
                                 }
@@ -638,13 +728,13 @@ export component GreeterWindow inherits Window {
                         }
                     }
 
-                    // Error Message Banner
+                    // Error Banner
                     if root.error-message != "": Rectangle {
-                        height: 42px;
-                        border-radius: 14px;
-                        background: #3c1214ee;
+                        height: 44px;
+                        border-radius: 16px;
+                        background: Theme.error-container;
                         border-width: 1px;
-                        border-color: #7b1d24;
+                        border-color: Theme.error.with-alpha(0.5);
 
                         HorizontalLayout {
                             padding-left: 14px;
@@ -654,8 +744,8 @@ export component GreeterWindow inherits Window {
 
                             Icon {
                                 name: "alert-circle";
-                                icon-size: 16px;
-                                icon-color: Theme.error;
+                                icon-size: 18px;
+                                icon-color: Theme.on-error-container;
                                 y: (parent.height - self.height) / 2;
                             }
 
@@ -671,12 +761,19 @@ export component GreeterWindow inherits Window {
 
                     // Authenticating Status
                     if root.is-authenticating: HorizontalLayout {
-                        spacing: 8px;
+                        spacing: 10px;
                         alignment: center;
+
+                        ProgressIndicator {
+                            width: 120px;
+                            height: 6px;
+                            indeterminate: true;
+                            y: (parent.height - self.height) / 2;
+                        }
 
                         Text {
                             text: "Authenticating...";
-                            font-size: 14px;
+                            font-size: 13px;
                             font-weight: 600;
                             color: Theme.primary;
                             vertical-alignment: center;
@@ -686,12 +783,7 @@ export component GreeterWindow inherits Window {
             }
         }
 
-        // FLEXIBLE BOTTOM SPACER
-        Rectangle {
-            vertical-stretch: root.is-keyboard-visible ? 1 : 3;
-        }
-
-        // 3. Bottom Keyboard Drawer
+        // Bottom Keyboard Drawer
         if root.is-keyboard-visible: VirtualKeyboard {
             key-pressed(char) => {
                 if root.focused-field == "username" {
@@ -720,59 +812,94 @@ export component GreeterWindow inherits Window {
         }
     }
 
+    // Quick Settings Dropdown
+    if root.is-quick-settings-visible: QuickSettingsDropdown {
+        is-wide: root.is-wide;
+        time-text: root.time-text;
+        date-text: root.date-text;
+        battery-text: root.battery-text;
+        has-battery: root.has-battery;
+        has-wifi: root.has-wifi;
+        wifi-enabled: root.wifi-enabled;
+        wifi-ssid: root.wifi-ssid;
+        wifi-networks: root.wifi-networks;
+        bt-enabled: root.bt-enabled;
+        bt-devices: root.bt-devices;
+        net-status-msg <=> root.net-status-msg;
+        brightness-level <=> root.brightness-level;
+        volume-level <=> root.volume-level;
+        is-keyboard-visible: root.is-keyboard-visible;
+
+        close-requested => { root.is-quick-settings-visible = false; }
+        brightness-changed(v) => { root.brightness-changed(v); }
+        volume-changed(v) => { root.volume-changed(v); }
+        toggle-keyboard-requested => { root.is-keyboard-visible = !root.is-keyboard-visible; }
+        screen-off-requested => { root.blank-screen-requested(); }
+        power-dialog-requested => { root.is-power-dialog-visible = true; }
+        wifi-toggled(en) => { root.wifi-toggled(en); }
+        wifi-refresh-requested => { root.wifi-refresh-requested(); }
+        wifi-connect-requested(ssid, pass) => { root.wifi-connect-requested(ssid, pass); }
+        bt-toggled(en) => { root.bt-toggled(en); }
+        bt-refresh-requested => { root.bt-refresh-requested(); }
+        bt-device-toggled(addr, conn) => { root.bt-device-toggled(addr, conn); }
+    }
+
     // Modal: User Picker
     if root.is-user-picker-visible: Rectangle {
         background: #000000b0;
         TouchArea { clicked => { root.is-user-picker-visible = false; } }
 
-        VerticalLayout {
-            alignment: center;
+        Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: Math.min(340px, root.width - 32px);
+            height: Math.min(440px, root.height - 64px);
+            background: Theme.surface-container-low;
+            border-radius: Theme.radius-tile;
+            border-width: 1px;
+            border-color: Theme.specular-rim-active;
 
-            HorizontalLayout {
-                alignment: center;
+            VerticalLayout {
+                padding: 20px;
+                spacing: 12px;
 
-                Rectangle {
-                    width: 320px;
-                    background: Theme.surface-container;
-                    border-radius: 28px;
-                    border-width: 1px;
-                    border-color: Theme.outline-variant;
-
-                    VerticalLayout {
-                        padding: 20px;
-                        spacing: 12px;
-
-                        HorizontalLayout {
-                            alignment: space-between;
-                            Text {
-                                text: "Select User";
-                                font-size: 16px;
-                                font-weight: 600;
-                                color: Theme.on-surface;
-                                vertical-alignment: center;
-                            }
-                            Rectangle {
-                                width: 44px;
-                                height: 44px;
-                                border-radius: 22px;
-                                background: u-close.pressed ? Theme.surface-container-highest : transparent;
-                                Icon {
-                                    name: "close";
-                                    icon-size: 18px;
-                                    icon-color: Theme.on-surface-variant;
-                                    x: (parent.width - self.width) / 2;
-                                    y: (parent.height - self.height) / 2;
-                                }
-                                u-close := TouchArea { clicked => { root.is-user-picker-visible = false; } }
-                            }
+                HorizontalLayout {
+                    alignment: space-between;
+                    Text {
+                        text: "Select User";
+                        font-size: 16px;
+                        font-weight: 600;
+                        color: Theme.on-surface;
+                        vertical-alignment: center;
+                    }
+                    Rectangle {
+                        width: 44px;
+                        height: 44px;
+                        border-radius: 22px;
+                        background: u-close.pressed ? Theme.surface-container-highest : transparent;
+                        Icon {
+                            name: "close";
+                            icon-size: 18px;
+                            icon-color: Theme.on-surface-variant;
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
                         }
+                        u-close := TouchArea { clicked => { root.is-user-picker-visible = false; } }
+                    }
+                }
+
+                ScrollView {
+                    vertical-stretch: 1;
+                    content-width: self.width;
+                    VerticalLayout {
+                        spacing: 8px;
 
                         for user[idx] in root.users: Rectangle {
                             height: 52px;
-                            border-radius: 12px;
-                            background: u-touch.pressed ? #352e46 : (root.selected-user-index == idx ? #2d263c : #221d2e);
+                            border-radius: 14px;
+                            background: u-touch.pressed ? Theme.surface-bright : (root.selected-user-index == idx ? Theme.primary-container : Theme.surface-container);
                             border-width: 1px;
-                            border-color: root.selected-user-index == idx ? Theme.primary : transparent;
+                            border-color: root.selected-user-index == idx ? Theme.primary : Theme.specular-rim;
 
                             HorizontalLayout {
                                 padding-left: 14px;
@@ -783,7 +910,7 @@ export component GreeterWindow inherits Window {
                                 Icon {
                                     name: "person";
                                     icon-size: 20px;
-                                    icon-color: root.selected-user-index == idx ? Theme.primary : #a49eb2;
+                                    icon-color: root.selected-user-index == idx ? Theme.on-primary-container : Theme.on-surface-variant;
                                     y: (parent.height - self.height) / 2;
                                 }
 
@@ -794,12 +921,12 @@ export component GreeterWindow inherits Window {
                                         text: user.display_name != "" ? user.display_name : user.username;
                                         font-size: 14px;
                                         font-weight: 600;
-                                        color: #ffffff;
+                                        color: root.selected-user-index == idx ? Theme.on-primary-container : Theme.on-surface;
                                     }
                                     if user.display_name != "": Text {
                                         text: user.username;
                                         font-size: 11px;
-                                        color: #878096;
+                                        color: root.selected-user-index == idx ? Theme.on-primary-container.with-alpha(0.8) : Theme.on-surface-variant;
                                     }
                                 }
                             }
@@ -815,13 +942,12 @@ export component GreeterWindow inherits Window {
                             }
                         }
 
-                        // Option to enter other user
                         Rectangle {
                             height: 48px;
-                            border-radius: 12px;
-                            background: other-touch.pressed ? #352e46 : #221d2e;
+                            border-radius: 14px;
+                            background: other-touch.pressed ? Theme.surface-bright : Theme.surface-container;
                             border-width: 1px;
-                            border-color: #3f3852;
+                            border-color: Theme.specular-rim;
 
                             HorizontalLayout {
                                 padding-left: 14px;
@@ -853,7 +979,9 @@ export component GreeterWindow inherits Window {
                                     root.current-display-name = "";
                                     root.password-input = "";
                                     root.focused-field = "username";
-                                    root.is-keyboard-visible = true;
+                                    if (!root.is-wide && !root.has-hardware-keyboard) {
+                                        root.is-keyboard-visible = true;
+                                    }
                                 }
                             }
                         }
@@ -868,54 +996,57 @@ export component GreeterWindow inherits Window {
         background: #000000b0;
         TouchArea { clicked => { root.is-session-picker-visible = false; } }
 
-        VerticalLayout {
-            alignment: center;
+        Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: Math.min(340px, root.width - 32px);
+            height: Math.min(440px, root.height - 64px);
+            background: Theme.surface-container-low;
+            border-radius: Theme.radius-tile;
+            border-width: 1px;
+            border-color: Theme.specular-rim-active;
 
-            HorizontalLayout {
-                alignment: center;
+            VerticalLayout {
+                padding: 20px;
+                spacing: 12px;
 
-                Rectangle {
-                    width: 320px;
-                    background: Theme.surface-container;
-                    border-radius: 28px;
-                    border-width: 1px;
-                    border-color: Theme.outline-variant;
-
-                    VerticalLayout {
-                        padding: 20px;
-                        spacing: 12px;
-
-                        HorizontalLayout {
-                            alignment: space-between;
-                            Text {
-                                text: "Select Desktop Session";
-                                font-size: 16px;
-                                font-weight: 600;
-                                color: Theme.on-surface;
-                                vertical-alignment: center;
-                            }
-                            Rectangle {
-                                width: 44px;
-                                height: 44px;
-                                border-radius: 22px;
-                                background: s-close.pressed ? Theme.surface-container-highest : transparent;
-                                Icon {
-                                    name: "close";
-                                    icon-size: 18px;
-                                    icon-color: Theme.on-surface-variant;
-                                    x: (parent.width - self.width) / 2;
-                                    y: (parent.height - self.height) / 2;
-                                }
-                                s-close := TouchArea { clicked => { root.is-session-picker-visible = false; } }
-                            }
+                HorizontalLayout {
+                    alignment: space-between;
+                    Text {
+                        text: "Select Desktop Session";
+                        font-size: 16px;
+                        font-weight: 600;
+                        color: Theme.on-surface;
+                        vertical-alignment: center;
+                    }
+                    Rectangle {
+                        width: 44px;
+                        height: 44px;
+                        border-radius: 22px;
+                        background: s-close.pressed ? Theme.surface-container-highest : transparent;
+                        Icon {
+                            name: "close";
+                            icon-size: 18px;
+                            icon-color: Theme.on-surface-variant;
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
                         }
+                        s-close := TouchArea { clicked => { root.is-session-picker-visible = false; } }
+                    }
+                }
+
+                ScrollView {
+                    vertical-stretch: 1;
+                    content-width: self.width;
+                    VerticalLayout {
+                        spacing: 8px;
 
                         for sess[idx] in root.sessions: Rectangle {
                             height: 52px;
-                            border-radius: 12px;
-                            background: s-touch.pressed ? #352e46 : (root.selected-session-index == idx ? #2d263c : #221d2e);
+                            border-radius: 14px;
+                            background: s-touch.pressed ? Theme.surface-bright : (root.selected-session-index == idx ? Theme.primary-container : Theme.surface-container);
                             border-width: 1px;
-                            border-color: root.selected-session-index == idx ? Theme.primary : transparent;
+                            border-color: root.selected-session-index == idx ? Theme.primary : Theme.specular-rim;
 
                             HorizontalLayout {
                                 padding-left: 14px;
@@ -926,7 +1057,7 @@ export component GreeterWindow inherits Window {
                                 Icon {
                                     name: "check";
                                     icon-size: 18px;
-                                    icon-color: root.selected-session-index == idx ? Theme.primary : #645e72;
+                                    icon-color: root.selected-session-index == idx ? Theme.on-primary-container : Theme.outline;
                                     y: (parent.height - self.height) / 2;
                                 }
 
@@ -937,12 +1068,12 @@ export component GreeterWindow inherits Window {
                                         text: sess.name;
                                         font-size: 14px;
                                         font-weight: 600;
-                                        color: #ffffff;
+                                        color: root.selected-session-index == idx ? Theme.on-primary-container : Theme.on-surface;
                                     }
                                     if sess.comment != "": Text {
                                         text: sess.comment;
                                         font-size: 11px;
-                                        color: #878096;
+                                        color: root.selected-session-index == idx ? Theme.on-primary-container.with-alpha(0.8) : Theme.on-surface-variant;
                                     }
                                 }
                             }
@@ -979,15 +1110,15 @@ export component GreeterWindow inherits Window {
         }
     }
 
-    // Floating Pill: Volume HUD Overlay
+    // Volume HUD Overlay
     if root.is-volume-hud-visible: Rectangle {
-        y: 70px;
-        width: 190px;
-        height: 38px;
-        border-radius: 19px;
-        background: #181423f0;
+        y: 52px;
+        width: 196px;
+        height: 40px;
+        border-radius: 20px;
+        background: Theme.surface-container;
         border-width: 1px;
-        border-color: #4a4163;
+        border-color: Theme.specular-rim-active;
         x: (parent.width - self.width) / 2;
 
         HorizontalLayout {
@@ -1006,7 +1137,7 @@ export component GreeterWindow inherits Window {
             Rectangle {
                 height: 6px;
                 border-radius: 3px;
-                background: #332d42;
+                background: Theme.surface-container-highest;
                 horizontal-stretch: 1;
                 y: (parent.height - self.height) / 2;
 
@@ -1024,7 +1155,7 @@ export component GreeterWindow inherits Window {
                 text: "\{root.volume-level}%";
                 font-size: 12px;
                 font-weight: 600;
-                color: #ffffff;
+                color: Theme.on-surface;
                 vertical-alignment: center;
             }
         }

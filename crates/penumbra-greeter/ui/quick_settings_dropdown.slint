@@ -1,0 +1,680 @@
+import { ScrollView, Switch, LineEdit, Button } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Icon } from "icon.slint";
+
+export struct WifiNetworkItem {
+    ssid: string,
+    signal: int,
+    secured: bool,
+    connected: bool,
+}
+
+export struct BtDeviceItem {
+    address: string,
+    name: string,
+    connected: bool,
+    paired: bool,
+}
+
+component GreeterSliderPill inherits Rectangle {
+    in property <string> icon-name: "brightness";
+    in-out property <float> value: 0.5;
+    in property <string> label-text: "50%";
+    callback value-changed(float);
+
+    height: 50px;
+    border-radius: 25px;
+    background: Theme.surface-container-high;
+    border-width: 1px;
+    border-color: Theme.specular-rim;
+    clip: true;
+
+    Rectangle {
+        x: 0px;
+        y: 0px;
+        width: Math.max(50px, parent.width * Math.clamp(root.value, 0.0, 1.0));
+        height: parent.height;
+        border-radius: 25px;
+        background: Theme.primary;
+    }
+
+    Icon {
+        x: 15px;
+        y: (parent.height - self.height) / 2;
+        name: root.icon-name;
+        icon-size: 20px;
+        icon-color: Theme.on-primary;
+    }
+
+    Text {
+        x: parent.width - self.width - 18px;
+        y: (parent.height - self.height) / 2;
+        text: root.label-text;
+        font-size: 13px;
+        font-weight: 600;
+        color: root.value > 0.82 ? Theme.on-primary : Theme.on-surface;
+    }
+
+    slider-ta := TouchArea {
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down || (event.kind == PointerEventKind.move && slider-ta.pressed)) {
+                let ratio = Math.clamp((slider-ta.mouse-x / root.width), 0.0, 1.0);
+                root.value = ratio;
+                root.value-changed(ratio);
+            }
+        }
+    }
+}
+
+component GreeterQsTile inherits Rectangle {
+    in property <string> icon-name;
+    in property <string> title;
+    in property <string> subtitle: "";
+    in property <bool> active: false;
+    callback clicked();
+
+    property <bool> is-pressed: tile-ta.pressed;
+
+    height: 64px;
+    border-radius: self.is-pressed ? 20px : Theme.radius-tile;
+    background: root.active ? Theme.primary-container : (self.is-pressed ? Theme.surface-bright : Theme.surface-container-high);
+    border-width: 1px;
+    border-color: root.active ? Theme.primary.with-alpha(0.45) : Theme.specular-rim;
+
+    animate border-radius { duration: 100ms; easing: ease-out; }
+    animate background { duration: 120ms; easing: ease-out; }
+
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 12px;
+        spacing: 10px;
+        alignment: start;
+
+        Icon {
+            y: (parent.height - self.height) / 2;
+            name: root.icon-name;
+            icon-size: 20px;
+            icon-color: root.active ? Theme.on-primary-container : Theme.on-surface;
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 2px;
+
+            Text {
+                text: root.title;
+                font-size: 13px;
+                font-weight: 600;
+                color: root.active ? Theme.on-primary-container : Theme.on-surface;
+                overflow: elide;
+            }
+
+            if root.subtitle != "": Text {
+                text: root.subtitle;
+                font-size: 11px;
+                color: root.active ? Theme.on-primary-container.with-alpha(0.8) : Theme.on-surface-variant;
+                overflow: elide;
+            }
+        }
+    }
+
+    tile-ta := TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+export component QuickSettingsDropdown inherits Rectangle {
+    in property <bool> is-wide: false;
+    in property <string> time-text: "";
+    in property <string> date-text: "";
+    in property <string> battery-text: "";
+    in property <bool> has-battery: false;
+    in property <bool> has-wifi: false;
+    in property <bool> wifi-enabled: true;
+    in property <string> wifi-ssid: "";
+    in property <[WifiNetworkItem]> wifi-networks: [];
+    in property <bool> bt-enabled: false;
+    in property <[BtDeviceItem]> bt-devices: [];
+    in-out property <string> net-status-msg: "";
+
+    in-out property <float> brightness-level: 0.5;
+    in-out property <int> volume-level: 50;
+    in property <bool> is-keyboard-visible: false;
+
+    in-out property <string> qs-page: "main";
+    in-out property <string> pending-wifi-ssid: "";
+    in-out property <string> pending-wifi-pass: "";
+
+    callback close-requested();
+    callback brightness-changed(float);
+    callback volume-changed(int);
+    callback toggle-keyboard-requested();
+    callback screen-off-requested();
+    callback power-dialog-requested();
+    callback wifi-toggled(bool);
+    callback wifi-refresh-requested();
+    callback wifi-connect-requested(string, string);
+    callback bt-toggled(bool);
+    callback bt-refresh-requested();
+    callback bt-device-toggled(string, bool);
+
+    background: #00000088;
+
+    TouchArea {
+        clicked => {
+            root.qs-page = "main";
+            root.pending-wifi-ssid = "";
+            root.close-requested();
+        }
+    }
+
+    sheet := Rectangle {
+        x: root.is-wide ? (root.width - self.width - 16px) : 0px;
+        y: root.is-wide ? 48px : 0px;
+        width: root.is-wide ? 380px : root.width;
+        height: root.qs-page == "main" ? Math.min(368px, root.height - 48px) : Math.min(480px, root.height - 64px);
+        background: Theme.surface-container-low;
+        border-top-left-radius: root.is-wide ? Theme.radius-card : 0px;
+        border-top-right-radius: root.is-wide ? Theme.radius-card : 0px;
+        border-bottom-left-radius: Theme.radius-card;
+        border-bottom-right-radius: Theme.radius-card;
+        border-width: 1px;
+        border-color: Theme.specular-rim-active;
+
+        sheet-ta := TouchArea {
+            property <length> press-y: 0px;
+            pointer-event(event) => {
+                if (event.kind == PointerEventKind.down) {
+                    self.press-y = sheet-ta.mouse-y;
+                } else if (event.kind == PointerEventKind.up) {
+                    if (sheet-ta.mouse-y - self.press-y < -40px) {
+                        root.qs-page = "main";
+                        root.close-requested();
+                    }
+                }
+            }
+        }
+
+        if root.qs-page == "main": main-col := VerticalLayout {
+            x: 0px;
+            y: 0px;
+            width: 100%;
+            padding: 16px;
+            spacing: 12px;
+
+            // Header row
+            HorizontalLayout {
+                alignment: space-between;
+                height: 44px;
+
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 1px;
+                    Text {
+                        text: root.time-text;
+                        font-size: 19px;
+                        font-weight: 700;
+                        color: Theme.on-surface;
+                    }
+                    Text {
+                        text: root.date-text + (root.has-battery ? " · " + root.battery-text : "");
+                        font-size: 12px;
+                        color: Theme.on-surface-variant;
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 6px;
+                    alignment: end;
+
+                    Rectangle {
+                        width: 44px;
+                        height: 44px;
+                        border-radius: 22px;
+                        background: qs-pwr.pressed ? Theme.surface-bright : Theme.surface-container-high;
+                        Icon {
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                            name: "power";
+                            icon-size: 20px;
+                            icon-color: Theme.on-surface;
+                        }
+                        qs-pwr := TouchArea {
+                            clicked => {
+                                root.close-requested();
+                                root.power-dialog-requested();
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        width: 44px;
+                        height: 44px;
+                        border-radius: 22px;
+                        background: qs-close.pressed ? Theme.surface-bright : Theme.surface-container-high;
+                        Icon {
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                            name: "chevron-up";
+                            icon-size: 20px;
+                            icon-color: Theme.on-surface;
+                        }
+                        qs-close := TouchArea {
+                            clicked => { root.close-requested(); }
+                        }
+                    }
+                }
+            }
+
+            GreeterSliderPill {
+                icon-name: "brightness";
+                value <=> root.brightness-level;
+                label-text: Math.round(root.brightness-level * 100.0) + "%";
+                value-changed(v) => { root.brightness-changed(v); }
+            }
+
+            GreeterSliderPill {
+                icon-name: root.volume-level == 0 ? "volume-mute" : "volume-up";
+                value: root.volume-level / 100.0;
+                label-text: root.volume-level + "%";
+                value-changed(v) => {
+                    root.volume-level = Math.round(v * 100.0);
+                    root.volume-changed(root.volume-level);
+                }
+            }
+
+            // 2x2 Essential Quick Tiles
+            VerticalLayout {
+                spacing: 10px;
+
+                HorizontalLayout {
+                    spacing: 10px;
+                    GreeterQsTile {
+                        horizontal-stretch: 1;
+                        icon-name: "wifi";
+                        title: @tr("Wi-Fi");
+                        subtitle: root.wifi-enabled ? (root.wifi-ssid != "" ? root.wifi-ssid : @tr("On")) : @tr("Off");
+                        active: root.wifi-enabled;
+                        clicked => {
+                            root.net-status-msg = "";
+                            root.pending-wifi-ssid = "";
+                            root.qs-page = "wifi";
+                            root.wifi-refresh-requested();
+                        }
+                    }
+                    GreeterQsTile {
+                        horizontal-stretch: 1;
+                        icon-name: "bluetooth";
+                        title: @tr("Bluetooth");
+                        subtitle: root.bt-enabled ? @tr("On") : @tr("Off");
+                        active: root.bt-enabled;
+                        clicked => {
+                            root.net-status-msg = "";
+                            root.qs-page = "bluetooth";
+                            root.bt-refresh-requested();
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 10px;
+                    GreeterQsTile {
+                        horizontal-stretch: 1;
+                        icon-name: "keyboard";
+                        title: @tr("Keyboard");
+                        subtitle: root.is-keyboard-visible ? @tr("Shown") : @tr("Hidden");
+                        active: root.is-keyboard-visible;
+                        clicked => {
+                            root.toggle-keyboard-requested();
+                            root.close-requested();
+                        }
+                    }
+                    GreeterQsTile {
+                        horizontal-stretch: 1;
+                        icon-name: "eye-off";
+                        title: @tr("Screen Off");
+                        subtitle: @tr("Sleep display");
+                        clicked => {
+                            root.close-requested();
+                            root.screen-off-requested();
+                        }
+                    }
+                }
+            }
+
+            Rectangle {
+                x: (parent.width - self.width) / 2;
+                width: 44px;
+                height: 4px;
+                border-radius: 2px;
+                background: Theme.outline;
+            }
+        }
+
+        // Sub-view: Wi-Fi Network Picker
+        if root.qs-page == "wifi": VerticalLayout {
+            x: 0px;
+            y: 0px;
+            width: 100%;
+            height: 100%;
+            padding: 16px;
+            spacing: 12px;
+
+            HorizontalLayout {
+                height: 44px;
+                spacing: 8px;
+
+                Rectangle {
+                    width: 44px;
+                    height: 44px;
+                    border-radius: 22px;
+                    background: w-back.pressed ? Theme.surface-bright : Theme.surface-container-high;
+                    Icon {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        name: "chevron-left";
+                        icon-size: 20px;
+                        icon-color: Theme.on-surface;
+                    }
+                    w-back := TouchArea {
+                        clicked => {
+                            root.pending-wifi-ssid = "";
+                            root.qs-page = "main";
+                        }
+                    }
+                }
+
+                Text {
+                    horizontal-stretch: 1;
+                    text: @tr("Wi-Fi");
+                    font-size: 18px;
+                    font-weight: 700;
+                    color: Theme.on-surface;
+                    vertical-alignment: center;
+                }
+
+                VerticalLayout {
+                    alignment: center;
+                    Switch {
+                        checked: root.wifi-enabled;
+                        toggled => {
+                            root.wifi-toggled(self.checked);
+                        }
+                    }
+                }
+
+                Rectangle {
+                    width: 44px;
+                    height: 44px;
+                    border-radius: 22px;
+                    background: w-ref.pressed ? Theme.surface-bright : Theme.surface-container-high;
+                    Icon {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        name: "refresh";
+                        icon-size: 18px;
+                        icon-color: Theme.on-surface;
+                    }
+                    w-ref := TouchArea { clicked => { root.wifi-refresh-requested(); } }
+                }
+            }
+
+            if root.net-status-msg != "": Text {
+                text: root.net-status-msg;
+                font-size: 12px;
+                color: Theme.primary;
+                wrap: word-wrap;
+            }
+
+            if root.pending-wifi-ssid != "": Rectangle {
+                border-radius: 18px;
+                background: Theme.surface-container;
+                border-width: 1px;
+                border-color: Theme.primary;
+
+                VerticalLayout {
+                    padding: 12px;
+                    spacing: 8px;
+                    Text {
+                        text: root.pending-wifi-ssid;
+                        font-size: 14px;
+                        font-weight: 600;
+                        color: Theme.on-surface;
+                    }
+                    LineEdit {
+                        text <=> root.pending-wifi-pass;
+                        placeholder-text: @tr("Wi-Fi password");
+                        input-type: password;
+                        height: 40px;
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Button {
+                            text: @tr("Cancel");
+                            horizontal-stretch: 1;
+                            clicked => {
+                                root.pending-wifi-ssid = "";
+                                root.pending-wifi-pass = "";
+                            }
+                        }
+                        Button {
+                            text: @tr("Connect");
+                            primary: true;
+                            horizontal-stretch: 1;
+                            clicked => {
+                                root.wifi-connect-requested(root.pending-wifi-ssid, root.pending-wifi-pass);
+                                root.pending-wifi-ssid = "";
+                                root.pending-wifi-pass = "";
+                            }
+                        }
+                    }
+                }
+            }
+
+            ScrollView {
+                vertical-stretch: 1;
+                content-width: self.width;
+                VerticalLayout {
+                    spacing: 8px;
+
+                    if root.wifi-networks.length == 0: Text {
+                        text: root.wifi-enabled ? @tr("No Wi-Fi networks found") : @tr("Wi-Fi is turned off");
+                        font-size: 13px;
+                        color: Theme.on-surface-variant;
+                        horizontal-alignment: center;
+                    }
+
+                    for net in root.wifi-networks: Rectangle {
+                        height: 52px;
+                        border-radius: 16px;
+                        background: net-ta.pressed ? Theme.surface-bright : (net.connected ? Theme.primary-container : Theme.surface-container);
+                        border-width: 1px;
+                        border-color: net.connected ? Theme.primary : Theme.specular-rim;
+
+                        HorizontalLayout {
+                            padding-left: 14px;
+                            padding-right: 14px;
+                            spacing: 10px;
+
+                            Icon {
+                                y: (parent.height - self.height) / 2;
+                                name: "wifi";
+                                icon-size: 18px;
+                                icon-color: net.connected ? Theme.on-primary-container : Theme.on-surface;
+                            }
+
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                alignment: center;
+                                Text {
+                                    text: net.ssid;
+                                    font-size: 14px;
+                                    font-weight: 600;
+                                    color: net.connected ? Theme.on-primary-container : Theme.on-surface;
+                                    overflow: elide;
+                                }
+                                Text {
+                                    text: (net.connected ? @tr("Connected") + " · " : "") + net.signal + "%";
+                                    font-size: 11px;
+                                    color: net.connected ? Theme.on-primary-container.with-alpha(0.8) : Theme.on-surface-variant;
+                                }
+                            }
+
+                            if net.secured: Icon {
+                                y: (parent.height - self.height) / 2;
+                                name: "lock";
+                                icon-size: 15px;
+                                icon-color: net.connected ? Theme.on-primary-container : Theme.on-surface-variant;
+                            }
+                        }
+
+                        net-ta := TouchArea {
+                            clicked => {
+                                if (!net.connected) {
+                                    if (net.secured) {
+                                        root.pending-wifi-ssid = net.ssid;
+                                        root.pending-wifi-pass = "";
+                                    } else {
+                                        root.wifi-connect-requested(net.ssid, "");
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Sub-view: Bluetooth Device Picker
+        if root.qs-page == "bluetooth": VerticalLayout {
+            x: 0px;
+            y: 0px;
+            width: 100%;
+            height: 100%;
+            padding: 16px;
+            spacing: 12px;
+
+            HorizontalLayout {
+                height: 44px;
+                spacing: 8px;
+
+                Rectangle {
+                    width: 44px;
+                    height: 44px;
+                    border-radius: 22px;
+                    background: b-back.pressed ? Theme.surface-bright : Theme.surface-container-high;
+                    Icon {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        name: "chevron-left";
+                        icon-size: 20px;
+                        icon-color: Theme.on-surface;
+                    }
+                    b-back := TouchArea { clicked => { root.qs-page = "main"; } }
+                }
+
+                Text {
+                    horizontal-stretch: 1;
+                    text: @tr("Bluetooth");
+                    font-size: 18px;
+                    font-weight: 700;
+                    color: Theme.on-surface;
+                    vertical-alignment: center;
+                }
+
+                VerticalLayout {
+                    alignment: center;
+                    Switch {
+                        checked: root.bt-enabled;
+                        toggled => {
+                            root.bt-toggled(self.checked);
+                        }
+                    }
+                }
+
+                Rectangle {
+                    width: 44px;
+                    height: 44px;
+                    border-radius: 22px;
+                    background: b-ref.pressed ? Theme.surface-bright : Theme.surface-container-high;
+                    Icon {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        name: "refresh";
+                        icon-size: 18px;
+                        icon-color: Theme.on-surface;
+                    }
+                    b-ref := TouchArea { clicked => { root.bt-refresh-requested(); } }
+                }
+            }
+
+            if root.net-status-msg != "": Text {
+                text: root.net-status-msg;
+                font-size: 12px;
+                color: Theme.primary;
+                wrap: word-wrap;
+            }
+
+            ScrollView {
+                vertical-stretch: 1;
+                content-width: self.width;
+                VerticalLayout {
+                    spacing: 8px;
+
+                    if root.bt-devices.length == 0: Text {
+                        text: root.bt-enabled ? @tr("No paired Bluetooth devices") : @tr("Bluetooth is turned off");
+                        font-size: 13px;
+                        color: Theme.on-surface-variant;
+                        horizontal-alignment: center;
+                    }
+
+                    for dev in root.bt-devices: Rectangle {
+                        height: 52px;
+                        border-radius: 16px;
+                        background: dev-ta.pressed ? Theme.surface-bright : (dev.connected ? Theme.primary-container : Theme.surface-container);
+                        border-width: 1px;
+                        border-color: dev.connected ? Theme.primary : Theme.specular-rim;
+
+                        HorizontalLayout {
+                            padding-left: 14px;
+                            padding-right: 14px;
+                            spacing: 10px;
+
+                            Icon {
+                                y: (parent.height - self.height) / 2;
+                                name: "bluetooth";
+                                icon-size: 18px;
+                                icon-color: dev.connected ? Theme.on-primary-container : Theme.on-surface;
+                            }
+
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                alignment: center;
+                                Text {
+                                    text: dev.name;
+                                    font-size: 14px;
+                                    font-weight: 600;
+                                    color: dev.connected ? Theme.on-primary-container : Theme.on-surface;
+                                    overflow: elide;
+                                }
+                                Text {
+                                    text: dev.connected ? @tr("Connected · Tap to disconnect") : (dev.paired ? @tr("Paired · Tap to connect") : dev.address);
+                                    font-size: 11px;
+                                    color: dev.connected ? Theme.on-primary-container.with-alpha(0.8) : Theme.on-surface-variant;
+                                    overflow: elide;
+                                }
+                            }
+                        }
+
+                        dev-ta := TouchArea {
+                            clicked => {
+                                root.bt-device-toggled(dev.address, !dev.connected);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

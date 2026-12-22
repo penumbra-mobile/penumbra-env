@@ -1,4 +1,5 @@
 mod buttons;
+mod connectivity;
 mod greetd;
 mod power;
 mod sessions;
@@ -233,6 +234,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ui.set_has_battery(false);
     }
     ui.set_has_wifi(is_wifi_connected());
+    let (wifi_en, wifi_ssid) = connectivity::get_wifi_status();
+    ui.set_wifi_enabled(wifi_en);
+    ui.set_wifi_ssid(wifi_ssid.into());
+    ui.set_bt_enabled(connectivity::is_bluetooth_powered());
+    ui.set_has_hardware_keyboard(buttons::has_hardware_keyboard());
 
     // Setup periodic timer for Clock and Telemetry (every 1 second)
     let ui_weak = ui.as_weak();
@@ -253,13 +259,178 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     ui.set_has_battery(false);
                 }
                 ui.set_has_wifi(is_wifi_connected());
+                ui.set_bt_enabled(connectivity::is_bluetooth_powered());
+                let has_hw_kb = buttons::has_hardware_keyboard();
+                if has_hw_kb && !ui.get_has_hardware_keyboard() {
+                    ui.set_is_keyboard_visible(false);
+                }
+                ui.set_has_hardware_keyboard(has_hw_kb);
             }
         },
     );
 
     // Hardware physical buttons listener (Power, Vol Up, Vol Down)
     ui.set_volume_level(buttons::get_initial_volume());
+    ui.set_brightness_level(buttons::get_brightness_ratio());
     buttons::start_button_listener(ui.as_weak());
+
+    ui.on_brightness_changed(|ratio| {
+        buttons::set_brightness_ratio(ratio);
+    });
+    ui.on_volume_changed(|pct| {
+        buttons::set_volume_pct(pct);
+    });
+    ui.on_blank_screen_requested(|| {
+        buttons::blank_screen();
+    });
+
+    // Connectivity: Wi-Fi & Bluetooth in Quick Settings
+    let refresh_wifi = {
+        let ui_weak = ui.as_weak();
+        move || {
+            let ui_weak = ui_weak.clone();
+            thread::spawn(move || {
+                let (en, ssid) = connectivity::get_wifi_status();
+                let nets = if en { connectivity::scan_wifi_networks() } else { Vec::new() };
+                let _ = slint::invoke_from_event_loop(move || {
+                    if let Some(ui) = ui_weak.upgrade() {
+                        ui.set_wifi_enabled(en);
+                        ui.set_wifi_ssid(ssid.into());
+                        let items: Vec<WifiNetworkItem> = nets
+                            .into_iter()
+                            .map(|n| WifiNetworkItem {
+                                ssid: n.ssid.into(),
+                                signal: n.signal,
+                                secured: n.secured,
+                                connected: n.connected,
+                            })
+                            .collect();
+                        ui.set_wifi_networks(slint::ModelRc::new(slint::VecModel::from(items)));
+                    }
+                });
+            });
+        }
+    };
+
+    let refresh_bt = {
+        let ui_weak = ui.as_weak();
+        move || {
+            let ui_weak = ui_weak.clone();
+            thread::spawn(move || {
+                let en = connectivity::is_bluetooth_powered();
+                let devs = if en { connectivity::list_bluetooth_devices() } else { Vec::new() };
+                let _ = slint::invoke_from_event_loop(move || {
+                    if let Some(ui) = ui_weak.upgrade() {
+                        ui.set_bt_enabled(en);
+                        let items: Vec<BtDeviceItem> = devs
+                            .into_iter()
+                            .map(|d| BtDeviceItem {
+                                address: d.address.into(),
+                                name: d.name.into(),
+                                connected: d.connected,
+                                paired: d.paired,
+                            })
+                            .collect();
+                        ui.set_bt_devices(slint::ModelRc::new(slint::VecModel::from(items)));
+                    }
+                });
+            });
+        }
+    };
+
+    {
+        let refresh = refresh_wifi.clone();
+        ui.on_wifi_refresh_requested(move || refresh());
+    }
+    {
+        let refresh = refresh_wifi.clone();
+        let ui_weak = ui.as_weak();
+        ui.on_wifi_toggled(move |en| {
+            let refresh = refresh.clone();
+            let ui_weak = ui_weak.clone();
+            thread::spawn(move || {
+                connectivity::set_wifi_enabled(en);
+                thread::sleep(Duration::from_millis(300));
+                let _ = slint::invoke_from_event_loop(move || {
+                    if let Some(ui) = ui_weak.upgrade() {
+                        ui.set_wifi_enabled(en);
+                    }
+                    refresh();
+                });
+            });
+        });
+    }
+    {
+        let refresh = refresh_wifi.clone();
+        let ui_weak = ui.as_weak();
+        ui.on_wifi_connect_requested(move |ssid, pass| {
+            let ssid = ssid.to_string();
+            let pass = pass.to_string();
+            let refresh = refresh.clone();
+            let ui_weak = ui_weak.clone();
+            if let Some(ui) = ui_weak.upgrade() {
+                ui.set_net_status_msg(format!("Connecting to {}...", ssid).into());
+            }
+            thread::spawn(move || {
+                let res = connectivity::connect_wifi(&ssid, Some(&pass));
+                let _ = slint::invoke_from_event_loop(move || {
+                    if let Some(ui) = ui_weak.upgrade() {
+                        match res {
+                            Ok(()) => ui.set_net_status_msg(format!("Connected to {}", ssid).into()),
+                            Err(e) => ui.set_net_status_msg(e.into()),
+                        }
+                    }
+                    refresh();
+                });
+            });
+        });
+    }
+    {
+        let refresh = refresh_bt.clone();
+        ui.on_bt_refresh_requested(move || refresh());
+    }
+    {
+        let refresh = refresh_bt.clone();
+        let ui_weak = ui.as_weak();
+        ui.on_bt_toggled(move |en| {
+            let refresh = refresh.clone();
+            let ui_weak = ui_weak.clone();
+            thread::spawn(move || {
+                connectivity::set_bluetooth_powered(en);
+                thread::sleep(Duration::from_millis(300));
+                let _ = slint::invoke_from_event_loop(move || {
+                    if let Some(ui) = ui_weak.upgrade() {
+                        ui.set_bt_enabled(en);
+                    }
+                    refresh();
+                });
+            });
+        });
+    }
+    {
+        let refresh = refresh_bt.clone();
+        let ui_weak = ui.as_weak();
+        ui.on_bt_device_toggled(move |addr, connect| {
+            let addr = addr.to_string();
+            let refresh = refresh.clone();
+            let ui_weak = ui_weak.clone();
+            if let Some(ui) = ui_weak.upgrade() {
+                ui.set_net_status_msg(if connect { "Connecting..." } else { "Disconnecting..." }.into());
+            }
+            thread::spawn(move || {
+                let res = connectivity::toggle_bluetooth_device(&addr, connect);
+                let _ = slint::invoke_from_event_loop(move || {
+                    if let Some(ui) = ui_weak.upgrade() {
+                        match res {
+                            Ok(()) => ui.set_net_status_msg("".into()),
+                            Err(e) => ui.set_net_status_msg(e.into()),
+                        }
+                    }
+                    refresh();
+                });
+            });
+        });
+    }
 
     // Callbacks
     // 1. Backspace from virtual keyboard

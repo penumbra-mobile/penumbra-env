@@ -52,6 +52,66 @@ fn write_brightness(val: u32) {
     }
 }
 
+pub fn has_hardware_keyboard() -> bool {
+    let Ok(entries) = fs::read_dir("/sys/class/input") else {
+        return false;
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let name_str = name.to_string_lossy();
+        if !name_str.starts_with("input") {
+            continue;
+        }
+        let dev_path = entry.path();
+        let key_caps = match fs::read_to_string(dev_path.join("capabilities/key")) {
+            Ok(s) => s,
+            Err(_) => continue,
+        };
+        // Ignore virtual keyboards created by uinput / wayland
+        let dev_name = fs::read_to_string(dev_path.join("name"))
+            .unwrap_or_default()
+            .to_lowercase();
+        if dev_name.contains("penumbra") || dev_name.contains("virtual") || dev_name.contains("squeekboard") {
+            continue;
+        }
+        // In Linux input bitmasks, the last hex word covers keys 0..63 (KEY_Q=16..KEY_P=25 -> bits 16..25 = 0x03ff0000).
+        if let Some(low_word_hex) = key_caps.split_whitespace().last() {
+            if let Ok(low_word) = u64::from_str_radix(low_word_hex.trim(), 16) {
+                if (low_word & 0x03ff_0000) == 0x03ff_0000 {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
+pub fn get_brightness_ratio() -> f32 {
+    let max_b = read_max_brightness() as f32;
+    let cur = read_current_brightness() as f32;
+    (cur / max_b).clamp(0.0, 1.0)
+}
+
+pub fn set_brightness_ratio(ratio: f32) {
+    let max_b = read_max_brightness();
+    let val = ((ratio.clamp(0.02, 1.0)) * (max_b as f32)).round() as u32;
+    write_brightness(val.clamp(1, max_b));
+}
+
+pub fn blank_screen() {
+    write_brightness(0);
+}
+
+pub fn set_volume_pct(pct: i32) {
+    let clamped = pct.clamp(0, 100);
+    let _ = Command::new("amixer")
+        .args(["set", "Master", &format!("{}%", clamped)])
+        .output();
+    let _ = Command::new("wpctl")
+        .args(["set-volume", "@DEFAULT_AUDIO_SINK@", &format!("{:.2}", clamped as f32 / 100.0)])
+        .output();
+}
+
 pub fn get_initial_volume() -> i32 {
     if let Ok(output) = Command::new("amixer").args(["get", "Master"]).output() {
         let stdout = String::from_utf8_lossy(&output.stdout);
