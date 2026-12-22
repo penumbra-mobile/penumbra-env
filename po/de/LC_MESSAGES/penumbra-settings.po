@@ -36,69 +36,69 @@ msgstr "Systemsprache"
 msgid ""
 "Applies to Penumbra Shell, Settings, and Linux apps (falls back to English "
 "when untranslated)."
-phDesign-folgend um LautlosZentrierteteeineedrnnuzu life
-"Gilt für Penumbra Shels,laufzeit temEinstellungen und Linux-Apps (fällt auf Englisch "
+msgstr ""
+"Gilt für Penumbra Shell, Einstellungen und Linux-Apps (fällt auf Englisch "
 "zurück, wenn unübersetzt)."
-Links
+
 msgid "English (Default)"
 msgstr "English (Standard)"
-Rechts
+
 msgid "Română (Romanian)"
 msgstr "Română (Rumänisch)"
-Au"Ausgabeg...
+
 msgid "Deutsch (German)"
 msgstr "Deutsch"
 
-Keine  Ausgabeggid e"Français (French)"
+msgid "Français (French)"
 msgstr "Français (Französisch)"
 
 msgid "Español (Spanish)"
-Standardmäßige msgstr isch)"
+msgstr "Español (Spanisch)"
 
 msgid "Italiano (Italian)"
 msgstr "Italiano (Italienisch)"
-Konfiguration
+
 msgid "Dynamic Monet"
 msgstr "Dynamisches Monet"
 
-Standardprofilmsgid "Custom palette"
+msgid "Custom palette"
 msgstr "Benutzerdefinierte Palette"
 
-Ausgabelautstärkemsgid "Wi-Fi"
+msgid "Wi-Fi"
 msgstr "WLAN"
 
-beEingangmsgid "Colors"
+msgid "Colors"
 msgstr "Farben"
 
 msgid "Extract Material 3 Expressive tones from wallpaper"
-Keine Eingabegeräteingangsgstr "Material 3 Expressive-Farbtöne aus Hintergrundbild extrahieren"
+msgstr "Material 3 Expressive-Farbtöne aus Hintergrundbild extrahieren"
 
 msgid "Theme & icons"
-Standardeingabemsgstr "Design & Symbole"
+msgstr "Design & Symbole"
 
 msgid "Dark theme"
 msgstr "Dunkles Design"
-Eingabelautstärke
+
 msgid "OLED pitch-black surfaces and tinted containers"
 msgstr "Tiefschwarze OLED-Flächen und getönte Container"
 
-Tönemsgid "Themed icons"
+msgid "Themed icons"
 msgstr "Design-folgende Symbole"
 
 msgid "Apply Monet accent colors to supported app icons"
-stufenmsgstr "Monet-Akzentfarben auf unterstützte App-Symbole anwenden"
+msgstr "Monet-Akzentfarben auf unterstützte App-Symbole anwenden"
 
 msgid "Icon shape (Material 3 Expressive)"
-App-spezifische LautstärkesteuerungAlarm-Tonmsgstr "Symbolform (Material 3 Expressive)"
+msgstr "Symbolform (Material 3 Expressive)"
 
 msgid "Squircle"
-Saitemsgstr "Superellipse"
+msgstr "Superellipse"
 
 msgid "Circle"
-Schwingenmsgstr "Kreis"
+msgstr "Kreis"
 
 msgid "Rounded"
-SummeKlickennmsgstr "Abgerundet"
+msgstr "Abgerundet"
 
 msgid "Pill"
 msgstr "Pille"
@@ -115,53 +115,53 @@ msgstr "Bogen"
 msgid "Diamond"
 msgstr "Raute"
 
-mPlaybacker"
-Keine Wiedergabemsgstr "Hintergrundbild"
+msgid "Wallpaper"
+msgstr "Hintergrundbild"
 
 msgid "Rescan"
-Aktive App-Audio-Ströme eAusgaben.msgstr "Erneut scannen"
+msgstr "Erneut scannen"
 
 msgid "Clear"
-Eingaben testeVorne linkvorne rechtssnmsgstr "Löschen"
+msgstr "Löschen"
 
 msgid "Search folders ({})"
-mBeide testensgstr "Suchordner ({})"
+msgstr "Suchordner ({})"
 
 msgid "+ Add folder"
 msgstr "+ Ordner hinzufügen"
 
-gid "
-dschirmeAktives Ausgabegerätound in configured folders.\n"
+msgid ""
+"No wallpapers found in configured folders.\n"
 "Add /usr/share/backgrounds or ~/Pictures."
 msgstr ""
-ine Hintergrundbilder in konfigurierten Ordnern gefunden.\n"
+"Keine Hintergrundbilder in konfigurierten Ordnern gefunden.\n"
 "Fügen Sie /usr/share/backgrounds oder ~/Pictures hinzu."
 
-id "Add wallpaper folder"
+msgid "Add wallpaper folder"
 msgstr "Hintergrundordner hinzufügen"
 
-id "GNOME system"
+msgid "GNOME system"
 msgstr "GNOME System"
 
-id "GNOME User"
+msgid "GNOME User"
 msgstr "GNOME Benutzer"
 
-id "Pictures"
+msgid "Pictures"
 msgstr "Bilder"
 
-id "Cancel"
+msgid "Cancel"
 msgstr "Abbrechen"
 
-id "Add folder"
+msgid "Add folder"
 msgstr "Ordner hinzufügen"
 
-id "Charging"
+msgid "Charging"
 msgstr "Wird geladen"
 
-id "Power profile"
+msgid "Power profile"
 msgstr "Energieprofil"
 
-id "Power Saver"
+msgid "Power Saver"
 msgstr "Energiesparmodus"
 
 msgid "Extend battery life"
@@ -477,7 +477,7 @@ msgid "+ Add APN"
 msgstr "+ APN hinzufügen"
 
 msgid "No GSM APN profiles configured. Tap + Add APN to create one."
-msgstr "Keine GSM-APN-Profile konfiguriert. Tippen Sie + APN um eine hinzuzufügen."
+msgstr "Keine GSM-APN-Profile konfiguriert. Tippe + APN um eine hinzuzufügen."
 
 msgid "No APN set"
 msgstr "Kein APN festgelegt"
