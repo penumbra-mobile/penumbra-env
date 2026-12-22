@@ -17,19 +17,34 @@ msgstr ""
 msgid "Folder"
 msgstr ""
 
-msgid "Show keyboard"
+msgid "Done"
 msgstr ""
 
-msgid "Unlock"
+msgid "Enter password"
 msgstr ""
 
-msgid "Touch fingerprint sensor"
+msgid "Enter PIN"
 msgstr ""
 
 msgid "Emergency"
 msgstr ""
 
 msgid "Cancel"
+msgstr ""
+
+msgid "Password"
+msgstr ""
+
+msgid "Unlock"
+msgstr ""
+
+msgid "Show keyboard"
+msgstr ""
+
+msgid "Touch fingerprint sensor"
+msgstr ""
+
+msgid "Click, press Enter, or swipe up to unlock"
 msgstr ""
 
 msgid "Swipe up to unlock"
@@ -45,6 +60,42 @@ msgid "Notifications"
 msgstr ""
 
 msgid "Clear all"
+msgstr ""
+
+msgid "Alarm Ringing"
+msgstr ""
+
+msgid "Upcoming Alarm"
+msgstr ""
+
+msgid "Snooze 10m"
+msgstr ""
+
+msgid "Dismiss"
+msgstr ""
+
+msgid "Open Clock"
+msgstr ""
+
+msgid "Turn Off"
+msgstr ""
+
+msgid "Timer Done"
+msgstr ""
+
+msgid "Timer Running"
+msgstr ""
+
+msgid "Timer Paused"
+msgstr ""
+
+msgid "Stop"
+msgstr ""
+
+msgid "Pause"
+msgstr ""
+
+msgid "Resume"
 msgstr ""
 
 msgid "Device options"
@@ -86,13 +137,16 @@ msgstr ""
 msgid "Auto-Rotate"
 msgstr ""
 
+msgid "Rotate Screen"
+msgstr ""
+
+msgid "Cycle 0° / 90° / 180° / 270°"
+msgstr ""
+
 msgid "Penumbra Core • Wayland Ready"
 msgstr ""
 
 msgid "Wayland convergence active: DSI phone shell ready"
-msgstr ""
-
-msgid "Until 02:00"
 msgstr ""
 
 msgid "Edit tiles"
@@ -104,19 +158,13 @@ msgstr ""
 msgid "Reset"
 msgstr ""
 
-msgid "Done"
-msgstr ""
-
 msgid "Active tiles"
 msgstr ""
 
 msgid "{} active"
 msgstr ""
 
-msgid "Tiles visible in quick settings. Tap - to remove."
-msgstr ""
-
-msgid "Hold and drag tiles to reorder"
+msgid "Hold and drag to reorder. Tap - to remove."
 msgstr ""
 
 msgid "Available tiles"

@@ -42,6 +42,7 @@ for _loc_file in "${XDG_CONFIG_HOME:-$HOME/.config}/penumbra/locale.conf" "${XDG
     fi
 done
 export GDK_BACKEND=wayland,x11
+export GTK_USE_PORTAL=1
 export QT_QPA_PLATFORM="wayland;xcb"
 export SDL_VIDEODRIVER=wayland
 export MOZ_ENABLE_WAYLAND=1

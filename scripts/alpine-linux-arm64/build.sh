@@ -86,6 +86,7 @@ else
     penumbra-messaging
     penumbra-contacts
     penumbra-clock
+    penumbra-files
     )
 fi
 

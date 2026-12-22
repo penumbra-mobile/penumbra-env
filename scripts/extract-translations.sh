@@ -61,4 +61,5 @@ extract_domain "penumbra-settings" "$ROOT_DIR/crates/penumbra-settings/ui"
 extract_domain "penumbra-calls" "$ROOT_DIR/crates/penumbra-calls/ui"
 extract_domain "penumbra-messaging" "$ROOT_DIR/crates/penumbra-messaging/ui"
 extract_domain "penumbra-contacts" "$ROOT_DIR/crates/penumbra-contacts/ui"
+extract_domain "penumbra-files" "$ROOT_DIR/crates/penumbra-files/ui"
 

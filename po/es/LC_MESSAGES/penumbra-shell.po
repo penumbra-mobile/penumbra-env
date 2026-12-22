@@ -18,20 +18,35 @@ msgstr "Añadir"
 msgid "Folder"
 msgstr "Carpeta"
 
-msgid "Show keyboard"
-msgstr "Mostrar teclado"
+msgid "Done"
+msgstr "Listo"
 
-msgid "Unlock"
-msgstr "Desbloquear"
+msgid "Enter password"
+msgstr ""
 
-msgid "Touch fingerprint sensor"
-msgstr "Toca el sensor de huellas"
+msgid "Enter PIN"
+msgstr ""
 
 msgid "Emergency"
 msgstr "Emergencia"
 
 msgid "Cancel"
 msgstr "Cancelar"
+
+msgid "Password"
+msgstr ""
+
+msgid "Unlock"
+msgstr "Desbloquear"
+
+msgid "Show keyboard"
+msgstr "Mostrar teclado"
+
+msgid "Touch fingerprint sensor"
+msgstr "Toca el sensor de huellas"
+
+msgid "Click, press Enter, or swipe up to unlock"
+msgstr ""
 
 msgid "Swipe up to unlock"
 msgstr "Desliza hacia arriba para desbloquear"
@@ -47,6 +62,43 @@ msgstr "Notificaciones"
 
 msgid "Clear all"
 msgstr "Borrar todo"
+
+msgid "Alarm Ringing"
+msgstr ""
+
+msgid "Upcoming Alarm"
+msgstr ""
+
+msgid "Snooze 10m"
+msgstr ""
+
+msgid "Dismiss"
+msgstr ""
+
+#, fuzzy
+msgid "Open Clock"
+msgstr "Desbloquear"
+
+msgid "Turn Off"
+msgstr ""
+
+msgid "Timer Done"
+msgstr ""
+
+msgid "Timer Running"
+msgstr ""
+
+msgid "Timer Paused"
+msgstr ""
+
+msgid "Stop"
+msgstr ""
+
+msgid "Pause"
+msgstr ""
+
+msgid "Resume"
+msgstr ""
 
 msgid "Device options"
 msgstr "Opciones del dispositivo"
@@ -87,14 +139,17 @@ msgstr "No molestar"
 msgid "Auto-Rotate"
 msgstr "Giro automático"
 
+msgid "Rotate Screen"
+msgstr ""
+
+msgid "Cycle 0° / 90° / 180° / 270°"
+msgstr ""
+
 msgid "Penumbra Core • Wayland Ready"
 msgstr "Penumbra Core • Wayland listo"
 
 msgid "Wayland convergence active: DSI phone shell ready"
 msgstr "Convergencia Wayland activa: interfaz móvil DSI lista"
-
-msgid "Until 02:00"
-msgstr "Hasta las 02:00"
 
 msgid "Edit tiles"
 msgstr "Editar iconos"
@@ -105,19 +160,14 @@ msgstr "Mantén y arrastra para reordenar"
 msgid "Reset"
 msgstr "Restablecer"
 
-msgid "Done"
-msgstr "Listo"
-
 msgid "Active tiles"
 msgstr "Iconos activos"
 
 msgid "{} active"
 msgstr "{} activos"
 
-msgid "Tiles visible in quick settings. Tap - to remove."
-msgstr "Iconos visibles en ajustes rápidos. Toca - para quitar."
-
-msgid "Hold and drag tiles to reorder"
+#, fuzzy
+msgid "Hold and drag to reorder. Tap - to remove."
 msgstr "Mantén y arrastra los iconos para reordenarlos"
 
 msgid "Available tiles"
@@ -181,9 +231,14 @@ msgid ""
 "Penumbra automatically scans these directories (and subfolders) for "
 "wallpaper images."
 msgstr ""
-"Penumbra analiza automáticamente estos directorios (y subcarpetas) en "
-"busca de imágenes de fondo."
+"Penumbra analiza automáticamente estos directorios (y subcarpetas) en busca "
+"de imágenes de fondo."
 
 msgid "📂 Browse File System to Add Folder"
 msgstr "📂 Explorar archivos para añadir carpeta"
 
+#~ msgid "Until 02:00"
+#~ msgstr "Hasta las 02:00"
+
+#~ msgid "Tiles visible in quick settings. Tap - to remove."
+#~ msgstr "Iconos visibles en ajustes rápidos. Toca - para quitar."

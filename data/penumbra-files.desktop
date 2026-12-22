@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Files
+GenericName=File Manager
+Comment=Browse files, manage folders, and handle downloads
+Exec=penumbra-files %U
+Icon=penumbra-files
+Terminal=false
+Categories=System;FileManager;Utility;
+MimeType=inode/directory;
+Keywords=files;folders;directory;browser;explorer;
+StartupNotify=true
+SingleMainWindow=true

@@ -257,6 +257,7 @@ required_bins=(
     penumbra-messaging
     penumbra-contacts
     penumbra-clock
+    penumbra-files
 )
 
 log_info "Validating release binaries in ${release_dir}..."
@@ -284,18 +285,25 @@ log_info "Transferring session scripts, desktop definitions, and icons..."
     "$repo_root/scripts/penumbra-session" \
     "$repo_root/scripts/penumbra-nested-session" \
     "$repo_root/scripts/penumbra-native-session" \
+    "$repo_root/scripts/penumbra-software-session" \
     "$repo_root/data/penumbra.desktop" \
+    "$repo_root/data/penumbra-software.desktop" \
     "$repo_root/data/penumbra-settings.desktop" \
     "$repo_root/data/penumbra-keyboard.desktop" \
     "$repo_root/data/penumbra-calls.desktop" \
     "$repo_root/data/penumbra-messaging.desktop" \
     "$repo_root/data/penumbra-contacts.desktop" \
     "$repo_root/data/penumbra-clock.desktop" \
+    "$repo_root/data/penumbra-files.desktop" \
     "$repo_root/data/penumbra-settings.svg" \
     "$repo_root/data/penumbra-calls.svg" \
     "$repo_root/data/penumbra-messaging.svg" \
     "$repo_root/data/penumbra-contacts.svg" \
     "$repo_root/data/penumbra-clock.svg" \
+    "$repo_root/data/penumbra-files.svg" \
+    "$repo_root/data/penumbra.portal" \
+    "$repo_root/data/penumbra-portals.conf" \
+    "$repo_root/data/org.freedesktop.impl.portal.desktop.penumbra.service" \
     "$remote:$staging_dir/"
 
 # Copy assets
@@ -314,21 +322,26 @@ sudo_script='
 set -eu
 
 # 1. Install binaries to /usr/local/bin
-install -d /usr/local/bin /usr/share/wayland-sessions /usr/share/penumbra/assets /usr/share/applications
+install -d /usr/local/bin /usr/share/wayland-sessions /usr/share/penumbra/assets /usr/share/applications /usr/share/xdg-desktop-portal/portals /usr/share/dbus-1/services
 install -m 0755 "$STAGING_DIR"/bin/* /usr/local/bin/
 
 # 2. Install session wrappers
 install -m 0755 "$STAGING_DIR"/penumbra-session /usr/local/bin/penumbra-session
 install -m 0755 "$STAGING_DIR"/penumbra-nested-session /usr/local/bin/penumbra-nested-session
 install -m 0755 "$STAGING_DIR"/penumbra-native-session /usr/local/bin/penumbra-native-session
+install -m 0755 "$STAGING_DIR"/penumbra-software-session /usr/local/bin/penumbra-software-session
 
-# 3. Install desktop entries and icons
+# 3. Install desktop entries, icons, and portals
 install -m 0644 "$STAGING_DIR"/penumbra.desktop /usr/share/wayland-sessions/penumbra.desktop
+install -m 0644 "$STAGING_DIR"/penumbra-software.desktop /usr/share/wayland-sessions/penumbra-software.desktop
 sed -i "s|^Exec=.*|Exec=/usr/local/bin/penumbra-${SESSION_MODE}-session|" /usr/share/wayland-sessions/penumbra.desktop
 sed -i "s|^TryExec=.*|TryExec=/usr/local/bin/penumbra-${SESSION_MODE}-session|" /usr/share/wayland-sessions/penumbra.desktop
-install -m 0644 "$STAGING_DIR"/penumbra-settings.desktop "$STAGING_DIR"/penumbra-keyboard.desktop "$STAGING_DIR"/penumbra-calls.desktop "$STAGING_DIR"/penumbra-messaging.desktop "$STAGING_DIR"/penumbra-contacts.desktop "$STAGING_DIR"/penumbra-clock.desktop /usr/share/applications/
+install -m 0644 "$STAGING_DIR"/penumbra-settings.desktop "$STAGING_DIR"/penumbra-keyboard.desktop "$STAGING_DIR"/penumbra-calls.desktop "$STAGING_DIR"/penumbra-messaging.desktop "$STAGING_DIR"/penumbra-contacts.desktop "$STAGING_DIR"/penumbra-clock.desktop "$STAGING_DIR"/penumbra-files.desktop /usr/share/applications/
 install -d /usr/share/icons/hicolor/scalable/apps
-install -m 0644 "$STAGING_DIR"/penumbra-settings.svg "$STAGING_DIR"/penumbra-calls.svg "$STAGING_DIR"/penumbra-messaging.svg "$STAGING_DIR"/penumbra-contacts.svg "$STAGING_DIR"/penumbra-clock.svg /usr/share/icons/hicolor/scalable/apps/
+install -m 0644 "$STAGING_DIR"/penumbra-settings.svg "$STAGING_DIR"/penumbra-calls.svg "$STAGING_DIR"/penumbra-messaging.svg "$STAGING_DIR"/penumbra-contacts.svg "$STAGING_DIR"/penumbra-clock.svg "$STAGING_DIR"/penumbra-files.svg /usr/share/icons/hicolor/scalable/apps/
+install -m 0644 "$STAGING_DIR"/penumbra.portal /usr/share/xdg-desktop-portal/portals/penumbra.portal
+install -m 0644 "$STAGING_DIR"/penumbra-portals.conf /usr/share/xdg-desktop-portal/penumbra-portals.conf
+install -m 0644 "$STAGING_DIR"/org.freedesktop.impl.portal.desktop.penumbra.service /usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.penumbra.service
 gtk-update-icon-cache -f -t /usr/share/icons/hicolor 2>/dev/null || true
 pkill -x gnome-calls 2>/dev/null || true
 

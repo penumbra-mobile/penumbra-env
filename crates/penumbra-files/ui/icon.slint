@@ -1,0 +1,50 @@
+import { Theme } from "theme.slint";
+
+export component Icon inherits Rectangle {
+    in property <string> name;
+    in property <color> icon-color: Theme.on-surface;
+    in property <length> icon-size: 20px;
+
+    property <image> icon-src:
+        root.name == "home" ? @image-url("../../../assets/icons/home.svg")
+        : root.name == "download" ? @image-url("../../../assets/icons/download.svg")
+        : root.name == "description" ? @image-url("../../../assets/icons/description.svg")
+        : root.name == "image" ? @image-url("../../../assets/icons/image.svg")
+        : root.name == "video" ? @image-url("../../../assets/icons/movie.svg")
+        : root.name == "audio" ? @image-url("../../../assets/icons/audio_file.svg")
+        : root.name == "archive" ? @image-url("../../../assets/icons/folder_zip.svg")
+        : root.name == "folder" ? @image-url("../../../assets/icons/folder.svg")
+        : root.name == "folder-open" ? @image-url("../../../assets/icons/folder_open.svg")
+        : root.name == "new-folder" ? @image-url("../../../assets/icons/create_new_folder.svg")
+        : root.name == "trash" ? @image-url("../../../assets/icons/delete.svg")
+        : root.name == "delete-forever" ? @image-url("../../../assets/icons/delete_forever.svg")
+        : root.name == "restore" ? @image-url("../../../assets/icons/restore_from_trash.svg")
+        : root.name == "drive" ? @image-url("../../../assets/icons/hard_drive.svg")
+        : root.name == "grid" ? @image-url("../../../assets/icons/grid_view.svg")
+        : root.name == "list" ? @image-url("../../../assets/icons/view_list.svg")
+        : root.name == "copy" ? @image-url("../../../assets/icons/content_copy.svg")
+        : root.name == "cut" ? @image-url("../../../assets/icons/content_cut.svg")
+        : root.name == "paste" ? @image-url("../../../assets/icons/content_paste.svg")
+        : root.name == "rename" ? @image-url("../../../assets/icons/edit_note.svg")
+        : root.name == "search" ? @image-url("../../../assets/icons/search.svg")
+        : root.name == "close" ? @image-url("../../../assets/icons/close.svg")
+        : root.name == "back" ? @image-url("../../../assets/icons/chevron_left.svg")
+        : root.name == "up" ? @image-url("../../../assets/icons/arrow_upward.svg")
+        : root.name == "sort" ? @image-url("../../../assets/icons/sort.svg")
+        : root.name == "check" ? @image-url("../../../assets/icons/check.svg")
+        : root.name == "visibility" ? @image-url("../../../assets/icons/visibility.svg")
+        : root.name == "visibility-off" ? @image-url("../../../assets/icons/visibility_off.svg")
+        : @image-url("../../../assets/icons/description.svg");
+
+    width: root.icon-size;
+    height: root.icon-size;
+    background: transparent;
+
+    Image {
+        width: root.width;
+        height: root.height;
+        source: root.icon-src;
+        image-fit: contain;
+        colorize: root.icon-color;
+    }
+}

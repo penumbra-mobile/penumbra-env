@@ -47,3 +47,6 @@ msgstr ""
 msgid "Multimedia"
 msgstr ""
 
+msgid "No matching applications"
+msgstr ""
+

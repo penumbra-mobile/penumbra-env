@@ -46,7 +46,7 @@ release_dir="$repo_root/target/cross/aarch64-unknown-linux-musl/release"
 if [[ -n "$single_pkg" ]]; then
     required_bins=("$single_pkg")
 else
-    required_bins=(penumbra-comp penumbra-top-bar penumbra-homescreen penumbra-nav-bar penumbra-settings penumbra-keyboard penumbra-greeter penumbra-shell penumbra-desktop-shell penumbra-calls penumbra-messaging penumbra-contacts penumbra-clock)
+    required_bins=(penumbra-comp penumbra-top-bar penumbra-homescreen penumbra-nav-bar penumbra-settings penumbra-keyboard penumbra-greeter penumbra-shell penumbra-desktop-shell penumbra-calls penumbra-messaging penumbra-contacts penumbra-clock penumbra-files)
 fi
 for bin in "${required_bins[@]}"; do
     [[ -f "$release_dir/$bin" ]] || { echo "Missing binary: $release_dir/$bin (run build.sh first)" >&2; exit 1; }

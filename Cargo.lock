@@ -4435,6 +4435,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "penumbra-files"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "clap",
+ "i-slint-common",
+ "penumbra-services",
+ "slint",
+ "slint-build",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+ "zbus",
+]
+
+[[package]]
 name = "penumbra-gestures"
 version = "0.1.0"
 

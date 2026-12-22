@@ -29,30 +29,6 @@ msgstr ""
 msgid "System uptime"
 msgstr ""
 
-msgid "System language"
-msgstr ""
-
-msgid "Applies to Penumbra Shell, Settings, and Linux apps (falls back to English when untranslated)."
-msgstr ""
-
-msgid "English (Default)"
-msgstr ""
-
-msgid "Română (Romanian)"
-msgstr ""
-
-msgid "Deutsch (German)"
-msgstr ""
-
-msgid "Français (French)"
-msgstr ""
-
-msgid "Español (Spanish)"
-msgstr ""
-
-msgid "Italiano (Italian)"
-msgstr ""
-
 msgid "Dynamic Monet"
 msgstr ""
 
@@ -83,6 +59,12 @@ msgstr ""
 msgid "Apply Monet accent colors to supported app icons"
 msgstr ""
 
+msgid "Dock background"
+msgstr ""
+
+msgid "Show pill container behind homescreen dock"
+msgstr ""
+
 msgid "Icon shape (Material 3 Expressive)"
 msgstr ""
 
@@ -108,6 +90,9 @@ msgid "Arch"
 msgstr ""
 
 msgid "Diamond"
+msgstr ""
+
+msgid "None"
 msgstr ""
 
 msgid "Wallpaper"
@@ -144,6 +129,30 @@ msgid "Cancel"
 msgstr ""
 
 msgid "Add folder"
+msgstr ""
+
+msgid "Default apps"
+msgstr ""
+
+msgid "Web browser"
+msgstr ""
+
+msgid "File manager"
+msgstr ""
+
+msgid "Terminal"
+msgstr ""
+
+msgid "Mail client"
+msgstr ""
+
+msgid "Installed applications ({})"
+msgstr ""
+
+msgid "No desktop applications found"
+msgstr ""
+
+msgid "Open"
 msgstr ""
 
 msgid "Charging"
@@ -242,6 +251,48 @@ msgstr ""
 msgid "Bluetooth address"
 msgstr ""
 
+msgid "Date & time"
+msgstr ""
+
+msgid "Set time automatically"
+msgstr ""
+
+msgid "Synced via NTP"
+msgstr ""
+
+msgid "Manual time"
+msgstr ""
+
+msgid "Use 24-hour format"
+msgstr ""
+
+msgid "Region & language"
+msgstr ""
+
+msgid "System language"
+msgstr ""
+
+msgid "Applies to Penumbra Shell, Settings, and Linux apps (falls back to English when untranslated)."
+msgstr ""
+
+msgid "English (Default)"
+msgstr ""
+
+msgid "Română (Romanian)"
+msgstr ""
+
+msgid "Deutsch (German)"
+msgstr ""
+
+msgid "Français (French)"
+msgstr ""
+
+msgid "Español (Spanish)"
+msgstr ""
+
+msgid "Italiano (Italian)"
+msgstr ""
+
 msgid "Brightness level"
 msgstr ""
 
@@ -293,7 +344,46 @@ msgstr ""
 msgid "Resolution & Refresh Rate"
 msgstr ""
 
-msgid "Scale"
+msgid "Mobile shell scale"
+msgstr ""
+
+msgid "Desktop display scale"
+msgstr ""
+
+msgid "Default ({}%)"
+msgstr ""
+
+msgid "Mobile panel notch"
+msgstr ""
+
+msgid "Camera notch"
+msgstr ""
+
+msgid "Active ({}×{} at {}, {})"
+msgstr ""
+
+msgid "Off"
+msgstr ""
+
+msgid "Left"
+msgstr ""
+
+msgid "Center"
+msgstr ""
+
+msgid "Right"
+msgstr ""
+
+msgid "X coordinate"
+msgstr ""
+
+msgid "Y coordinate"
+msgstr ""
+
+msgid "Width"
+msgstr ""
+
+msgid "Height"
 msgstr ""
 
 msgid "Backlight brightness"
@@ -306,9 +396,6 @@ msgid "Night light"
 msgstr ""
 
 msgid "Warm amber tint active (sunset to sunrise)"
-msgstr ""
-
-msgid "Off"
 msgstr ""
 
 msgid "Pitch black OLED enabled"
@@ -327,6 +414,18 @@ msgid "Screen timeout"
 msgstr ""
 
 msgid "Turn off screen after {} of inactivity"
+msgstr ""
+
+msgid "Wireless Displays"
+msgstr ""
+
+msgid "Chromecast & Miracast convergence sinks"
+msgstr ""
+
+msgid "Auto-rotate screen"
+msgstr ""
+
+msgid "Follow device orientation sensor"
 msgstr ""
 
 msgid "On-screen keyboard"
@@ -368,13 +467,25 @@ msgstr ""
 msgid "Connected devices"
 msgstr ""
 
+msgid "Wireless displays"
+msgstr ""
+
+msgid "Cast & Miracast sinks"
+msgstr ""
+
+msgid "Car Projection"
+msgstr ""
+
+msgid "Android Auto & Apple CarPlay"
+msgstr ""
+
 msgid "Apps"
 msgstr ""
 
 msgid "Notifications"
 msgstr ""
 
-msgid "Notification history, conversations"
+msgid "Notification history, lock screen privacy"
 msgstr ""
 
 msgid "Sound & vibration"
@@ -386,7 +497,7 @@ msgstr ""
 msgid "Modes"
 msgstr ""
 
-msgid "Do Not Disturb, Bedtime, Driving"
+msgid "Do Not Disturb, quiet hours"
 msgstr ""
 
 msgid "Display"
@@ -417,6 +528,12 @@ msgid "Keyboard"
 msgstr ""
 
 msgid "On-screen keyboard, physical keyboard"
+msgstr ""
+
+msgid "Date, time & language"
+msgstr ""
+
+msgid "Clock, timezone, system locale"
 msgstr ""
 
 msgid "About phone"
@@ -515,6 +632,36 @@ msgstr ""
 msgid "Add"
 msgstr ""
 
+msgid "Modes & privacy"
+msgstr ""
+
+msgid "Do Not Disturb"
+msgstr ""
+
+msgid "Silencing notification sounds and banners"
+msgstr ""
+
+msgid "Allowing all notifications"
+msgstr ""
+
+msgid "Sensitive notifications"
+msgstr ""
+
+msgid "Hidden on lock screen"
+msgstr ""
+
+msgid "Show content on lock screen"
+msgstr ""
+
+msgid "Recent notifications"
+msgstr ""
+
+msgid "Clear all"
+msgstr ""
+
+msgid "No recent notifications"
+msgstr ""
+
 msgid "Set Screen PIN"
 msgstr ""
 
@@ -542,9 +689,6 @@ msgstr ""
 msgid "Alphanumeric password with on-screen keyboard"
 msgstr ""
 
-msgid "None"
-msgstr ""
-
 msgid "No lock screen, wakes directly to home"
 msgstr ""
 
@@ -564,9 +708,6 @@ msgid "Fingerprint sensor unavailable"
 msgstr ""
 
 msgid "PRIVACY & NOTIFICATIONS"
-msgstr ""
-
-msgid "Sensitive notifications"
 msgstr ""
 
 msgid "Hide contents on lock screen"
@@ -594,15 +735,6 @@ msgid "Muted"
 msgstr ""
 
 msgid "Balance"
-msgstr ""
-
-msgid "Center"
-msgstr ""
-
-msgid "Left"
-msgstr ""
-
-msgid "Right"
 msgstr ""
 
 msgid "Output"
@@ -653,6 +785,12 @@ msgstr ""
 msgid "Per-application volume controls"
 msgstr ""
 
+msgid "Phone Ringtone"
+msgstr ""
+
+msgid "Notification Sound"
+msgstr ""
+
 msgid "Alert Sound"
 msgstr ""
 
@@ -666,9 +804,6 @@ msgid "Hum"
 msgstr ""
 
 msgid "Click"
-msgstr ""
-
-msgid "Do Not Disturb"
 msgstr ""
 
 msgid "On"
@@ -705,6 +840,15 @@ msgid "Front Right"
 msgstr ""
 
 msgid "Test Both"
+msgstr ""
+
+msgid "Mounted filesystems"
+msgstr ""
+
+msgid "No mounted storage volumes detected"
+msgstr ""
+
+msgid "free"
 msgstr ""
 
 msgid "Use Wi-Fi"
@@ -797,6 +941,21 @@ msgstr ""
 msgid "Hardware MAC"
 msgstr ""
 
+msgid "Detach"
+msgstr ""
+
+msgid "Attach"
+msgstr ""
+
+msgid "Scanning for displays..."
+msgstr ""
+
+msgid "Scan for Wireless Displays"
+msgstr ""
+
+msgid "No Chromecast or Miracast displays found."
+msgstr ""
+
 msgid "Network & Wi-Fi"
 msgstr ""
 
@@ -804,6 +963,9 @@ msgid "Mobile & eSIM"
 msgstr ""
 
 msgid "Bluetooth Devices"
+msgstr ""
+
+msgid "Notifications & Modes"
 msgstr ""
 
 msgid "Displays & Convergence"
@@ -819,6 +981,9 @@ msgid "Keyboard & Input"
 msgstr ""
 
 msgid "Security & Lock"
+msgstr ""
+
+msgid "Date, Time & Language"
 msgstr ""
 
 msgid "About Device"

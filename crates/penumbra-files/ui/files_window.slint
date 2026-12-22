@@ -1,0 +1,847 @@
+import { ScrollView, LineEdit, Button } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+export { Theme }
+import { Icon } from "icon.slint";
+
+export struct FileItemData {
+    name: string,
+    path: string,
+    is-dir: bool,
+    size-text: string,
+    modified-text: string,
+    icon-kind: string,
+    trash-original-path: string,
+    selected: bool,
+}
+
+export struct PlaceItemData {
+    id: string,
+    label: string,
+    path: string,
+    icon: string,
+}
+
+component ToolbarIconBtn inherits Rectangle {
+    in property <string> icon-name;
+    in property <bool> active: false;
+    in property <bool> enabled: true;
+    callback clicked();
+
+    width: 44px;
+    height: 44px;
+    border-radius: 22px;
+    background: !root.enabled ? transparent
+        : (ta.pressed ? Theme.surface-highest
+        : (root.active ? Theme.primary-container : Theme.surface-high));
+
+    Icon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        name: root.icon-name;
+        icon-size: 20px;
+        icon-color: !root.enabled ? Theme.outline
+            : (root.active ? Theme.on-primary-container : Theme.on-surface);
+    }
+
+    ta := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component FilesWindow inherits Window {
+    title: root.chooser-title != "" ? root.chooser-title : @tr("Files");
+    preferred-width: 412px;
+    preferred-height: 841px;
+    background: Theme.surface-lowest;
+    default-font-family: "Droid Sans";
+
+    property <bool> is-compact: root.width < 600px;
+    property <bool> is-wide: root.width >= 600px;
+    property <length> sidebar-width: root.width >= 840px ? 220px : 184px;
+
+    in-out property <string> current-path: "";
+    in-out property <string> current-title: "Home";
+    in-out property <bool> is-trash: false;
+    in-out property <bool> can-go-back: false;
+    in-out property <bool> can-go-up: true;
+    in-out property <bool> grid-mode: false;
+    in-out property <bool> show-hidden: false;
+    in-out property <string> sort-label: "Name";
+    in-out property <string> search-query: "";
+    in-out property <bool> show-search: false;
+
+    in property <[PlaceItemData]> places: [];
+    in property <[FileItemData]> entries: [];
+    in-out property <int> selected-index: -1;
+    in-out property <int> selection-count: 0;
+    in-out property <bool> selection-mode: false;
+    in-out property <string> clipboard-label: "";
+    in-out property <string> status-message: "";
+
+    // Long-press state for Android-style multi-selection
+    property <int> press-idx: -1;
+    property <bool> long-press-handled: false;
+
+    // Modal state
+    in-out property <string> active-modal: ""; // "", "new-folder", "rename"
+    in-out property <string> modal-input: "";
+
+    // xdg-desktop-portal FileChooser mode
+    in-out property <string> chooser-mode: ""; // "", "open", "save", "folder"
+    in-out property <string> chooser-title: "";
+    in-out property <string> chooser-filename: "";
+
+    callback navigate-to(string);
+    callback go-back();
+    callback go-up();
+    callback open-entry(int);
+    callback select-entry(int);
+    callback toggle-select-entry(int);
+    callback select-all();
+    callback clear-selection();
+    callback toggle-grid();
+    callback toggle-hidden();
+    callback cycle-sort();
+    callback search-changed(string);
+
+    callback create-folder(string);
+    callback rename-selected(string);
+    callback copy-selected();
+    callback cut-selected();
+    callback paste-here();
+    callback trash-selected();
+    callback restore-selected();
+    callback empty-trash();
+
+    callback chooser-confirm();
+    callback chooser-cancel();
+
+    long-press-timer := Timer {
+        interval: 420ms;
+        running: root.press-idx >= 0;
+        triggered => {
+            if (root.press-idx >= 0 && root.chooser-mode == "") {
+                root.long-press-handled = true;
+                root.toggle-select-entry(root.press-idx);
+            }
+            root.press-idx = -1;
+        }
+    }
+
+    FocusScope {
+        width: 100%;
+        height: 100%;
+        key-pressed(ev) => {
+            if (ev.text == Key.Escape) {
+                if (root.active-modal != "") {
+                    root.active-modal = "";
+                    return accept;
+                }
+                if (root.show-search) {
+                    root.show-search = false;
+                    root.search-query = "";
+                    root.search-changed("");
+                    return accept;
+                }
+                if (root.selection-mode) {
+                    root.clear-selection();
+                    return accept;
+                }
+            }
+            reject
+        }
+
+        VerticalLayout {
+        x: 0px;
+        y: 0px;
+        width: 100%;
+        height: 100%;
+        spacing: 0px;
+
+        // Top Navigation Bar (morphs into Android-style Contextual Selection Bar when selecting)
+        Rectangle {
+            height: 60px;
+            background: root.selection-mode ? Theme.surface-container : Theme.surface;
+
+            Rectangle {
+                y: parent.height - 1px;
+                width: 100%;
+                height: 1px;
+                background: Theme.specular-rim;
+            }
+
+            if !root.selection-mode: HorizontalLayout {
+                padding-left: 10px;
+                padding-right: 10px;
+                spacing: 6px;
+
+                if !root.is-compact || root.can-go-back || !root.can-go-up: ToolbarIconBtn {
+                    y: (parent.height - self.height) / 2;
+                    icon-name: "back";
+                    enabled: root.can-go-back;
+                    clicked => { root.go-back(); }
+                }
+
+                if !root.is-compact || (!root.can-go-back && root.can-go-up): ToolbarIconBtn {
+                    y: (parent.height - self.height) / 2;
+                    icon-name: "up";
+                    enabled: root.can-go-up;
+                    clicked => { root.go-up(); }
+                }
+
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    padding-left: 4px;
+                    Text {
+                        text: root.current-title;
+                        font-size: root.is-compact ? 16px : 18px;
+                        font-weight: 700;
+                        color: Theme.on-surface;
+                        overflow: elide;
+                    }
+                    if !root.is-compact: Text {
+                        text: root.current-path;
+                        font-size: 11px;
+                        color: Theme.on-surface-variant;
+                        overflow: elide;
+                    }
+                }
+
+                ToolbarIconBtn {
+                    y: (parent.height - self.height) / 2;
+                    icon-name: "search";
+                    active: root.show-search;
+                    clicked => {
+                        root.show-search = !root.show-search;
+                        if (!root.show-search) {
+                            root.search-query = "";
+                            root.search-changed("");
+                        }
+                    }
+                }
+
+                ToolbarIconBtn {
+                    y: (parent.height - self.height) / 2;
+                    icon-name: root.grid-mode ? "list" : "grid";
+                    clicked => { root.toggle-grid(); }
+                }
+
+                ToolbarIconBtn {
+                    y: (parent.height - self.height) / 2;
+                    icon-name: "sort";
+                    clicked => { root.cycle-sort(); }
+                }
+
+                if !root.is-trash: ToolbarIconBtn {
+                    y: (parent.height - self.height) / 2;
+                    icon-name: "new-folder";
+                    clicked => {
+                        root.modal-input = "";
+                        root.active-modal = "new-folder";
+                    }
+                }
+            }
+
+            if root.selection-mode: HorizontalLayout {
+                padding-left: 10px;
+                padding-right: 12px;
+                spacing: 8px;
+
+                ToolbarIconBtn {
+                    y: (parent.height - self.height) / 2;
+                    icon-name: "close";
+                    clicked => { root.clear-selection(); }
+                }
+
+                Text {
+                    horizontal-stretch: 1;
+                    text: @tr("{} selected", root.selection-count);
+                    font-size: 16px;
+                    font-weight: 700;
+                    color: Theme.on-surface;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+
+                Button {
+                    height: 38px;
+                    y: (parent.height - self.height) / 2;
+                    text: root.selection-count == root.entries.length ? @tr("Deselect All") : @tr("Select All");
+                    clicked => { root.select-all(); }
+                }
+            }
+        }
+
+        // Optional Search Bar
+        if root.show-search: Rectangle {
+            height: 52px;
+            background: Theme.surface-low;
+            HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 12px;
+                spacing: 8px;
+                LineEdit {
+                    y: (parent.height - self.height) / 2;
+                    horizontal-stretch: 1;
+                    height: 38px;
+                    text <=> root.search-query;
+                    placeholder-text: @tr("Search in folder...");
+                    edited(t) => { root.search-changed(t); }
+                }
+                ToolbarIconBtn {
+                    y: (parent.height - self.height) / 2;
+                    icon-name: root.show-hidden ? "visibility" : "visibility-off";
+                    active: root.show-hidden;
+                    clicked => { root.toggle-hidden(); }
+                }
+            }
+        }
+
+        // Mobile Places Strip (shown only when !is-wide)
+        if !root.is-wide: Rectangle {
+            height: 56px;
+            background: Theme.surface-low;
+
+            Rectangle {
+                y: parent.height - 1px;
+                width: 100%;
+                height: 1px;
+                background: Theme.specular-rim;
+            }
+
+            ScrollView {
+                width: 100%;
+                height: 100%;
+                content-height: 54px;
+                HorizontalLayout {
+                    padding-left: 10px;
+                    padding-right: 10px;
+                    spacing: 6px;
+                    for p in root.places: Rectangle {
+                        y: (parent.height - self.height) / 2;
+                        height: 44px;
+                        background: transparent;
+
+                        Rectangle {
+                            y: (parent.height - self.height) / 2;
+                            width: 100%;
+                            height: 36px;
+                            border-radius: 18px;
+                            background: p.path == root.current-path ? Theme.primary-container : Theme.surface-high;
+                            border-width: 1px;
+                            border-color: p.path == root.current-path ? Theme.primary : Theme.specular-rim;
+                        }
+
+                        HorizontalLayout {
+                            padding-left: 12px;
+                            padding-right: 12px;
+                            spacing: 6px;
+                            Icon {
+                                y: (parent.height - self.height) / 2;
+                                name: p.icon;
+                                icon-size: 16px;
+                                icon-color: p.path == root.current-path ? Theme.on-primary-container : Theme.on-surface-variant;
+                            }
+                            Text {
+                                text: p.label;
+                                font-size: 12px;
+                                font-weight: 600;
+                                color: p.path == root.current-path ? Theme.on-primary-container : Theme.on-surface;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        TouchArea { clicked => { root.navigate-to(p.path); } }
+                    }
+                }
+            }
+        }
+
+        // Main Split Area (Desktop sidebar + File list/grid)
+        HorizontalLayout {
+            vertical-stretch: 1;
+            spacing: 0px;
+
+            // Desktop Places Sidebar (shown when is-wide)
+            if root.is-wide: Rectangle {
+                width: root.sidebar-width;
+                background: Theme.surface-low;
+
+                Rectangle {
+                    x: parent.width - 1px;
+                    width: 1px;
+                    height: 100%;
+                    background: Theme.specular-rim;
+                }
+
+                ScrollView {
+                    width: 100%;
+                    height: 100%;
+                    content-width: self.width;
+                    VerticalLayout {
+                        padding: 10px;
+                        spacing: 4px;
+                        for p in root.places: Rectangle {
+                            height: 44px;
+                            border-radius: 22px;
+                            background: p.path == root.current-path ? Theme.primary-container : (sb-ta.pressed ? Theme.surface-high : transparent);
+
+                            HorizontalLayout {
+                                padding-left: 14px;
+                                padding-right: 14px;
+                                spacing: 12px;
+                                Icon {
+                                    y: (parent.height - self.height) / 2;
+                                    name: p.icon;
+                                    icon-size: 20px;
+                                    icon-color: p.path == root.current-path ? Theme.on-primary-container : Theme.on-surface-variant;
+                                }
+                                Text {
+                                    horizontal-stretch: 1;
+                                    text: p.label;
+                                    font-size: 14px;
+                                    font-weight: p.path == root.current-path ? 700 : 500;
+                                    color: p.path == root.current-path ? Theme.on-primary-container : Theme.on-surface;
+                                    vertical-alignment: center;
+                                    overflow: elide;
+                                }
+                            }
+
+                            sb-ta := TouchArea { clicked => { root.navigate-to(p.path); } }
+                        }
+
+                        Rectangle { height: 8px; }
+
+                        Rectangle {
+                            height: 40px;
+                            border-radius: 20px;
+                            background: hid-ta.pressed ? Theme.surface-high : Theme.surface-container;
+                            HorizontalLayout {
+                                padding-left: 14px;
+                                padding-right: 14px;
+                                spacing: 10px;
+                                Icon {
+                                    y: (parent.height - self.height) / 2;
+                                    name: root.show-hidden ? "visibility" : "visibility-off";
+                                    icon-size: 18px;
+                                    icon-color: Theme.on-surface-variant;
+                                }
+                                Text {
+                                    text: root.show-hidden ? @tr("Hide Hidden") : @tr("Show Hidden");
+                                    font-size: 13px;
+                                    color: Theme.on-surface-variant;
+                                    vertical-alignment: center;
+                                }
+                            }
+                            hid-ta := TouchArea { clicked => { root.toggle-hidden(); } }
+                        }
+                    }
+                }
+            }
+
+            // Directory Contents Pane
+            Rectangle {
+                horizontal-stretch: 1;
+                background: Theme.surface-lowest;
+
+                if root.entries.length == 0: VerticalLayout {
+                    alignment: center;
+                    spacing: 10px;
+                    Icon {
+                        x: (parent.width - self.width) / 2;
+                        name: root.is-trash ? "trash" : "folder-open";
+                        icon-size: 40px;
+                        icon-color: Theme.outline;
+                    }
+                    Text {
+                        text: root.is-trash ? @tr("Trash is empty") : @tr("Folder is empty");
+                        font-size: 15px;
+                        color: Theme.on-surface-variant;
+                        horizontal-alignment: center;
+                    }
+                }
+
+                if root.entries.length > 0 && !root.grid-mode: ScrollView {
+                    width: 100%;
+                    height: 100%;
+                    content-width: self.width;
+                    VerticalLayout {
+                        padding: 0px;
+                        spacing: 0px;
+
+                        for item[idx] in root.entries: Rectangle {
+                            height: 60px;
+                            background: item.selected ? Theme.primary-container.with-alpha(0.38)
+                                : (row-ta.pressed ? Theme.surface-high : transparent);
+
+                            // Hairline M3 inset divider between rows
+                            Rectangle {
+                                y: parent.height - 1px;
+                                x: 64px;
+                                width: parent.width - 64px;
+                                height: 1px;
+                                background: Theme.specular-rim;
+                            }
+
+                            HorizontalLayout {
+                                padding-left: 14px;
+                                padding-right: 12px;
+                                spacing: 14px;
+
+                                Rectangle {
+                                    y: (parent.height - self.height) / 2;
+                                    width: 36px;
+                                    height: 36px;
+                                    Icon {
+                                        x: (parent.width - self.width) / 2;
+                                        y: (parent.height - self.height) / 2;
+                                        name: item.icon-kind;
+                                        icon-size: 28px;
+                                        icon-color: item.is-dir ? Theme.primary : Theme.on-surface-variant;
+                                    }
+                                }
+
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    alignment: center;
+                                    spacing: 2px;
+                                    Text {
+                                        text: item.name;
+                                        font-size: 14px;
+                                        font-weight: 500;
+                                        color: Theme.on-surface;
+                                        overflow: elide;
+                                    }
+                                    Text {
+                                        text: item.size-text + (item.modified-text != "" ? " · " + item.modified-text : "");
+                                        font-size: 11px;
+                                        color: Theme.on-surface-variant;
+                                        overflow: elide;
+                                    }
+                                }
+
+                                Rectangle {
+                                    y: (parent.height - self.height) / 2;
+                                    width: 44px;
+                                    height: 44px;
+                                    border-radius: 22px;
+                                    background: sel-ta.pressed ? Theme.surface-highest : transparent;
+
+                                    Rectangle {
+                                        x: (parent.width - self.width) / 2;
+                                        y: (parent.height - self.height) / 2;
+                                        width: 22px;
+                                        height: 22px;
+                                        border-radius: 11px;
+                                        background: item.selected ? Theme.primary : transparent;
+                                        border-width: item.selected ? 0px : (root.selection-mode ? 1.5px : 1px);
+                                        border-color: root.selection-mode ? Theme.outline : Theme.outline.with-alpha(0.45);
+
+                                        if item.selected: Icon {
+                                            x: (parent.width - self.width) / 2;
+                                            y: (parent.height - self.height) / 2;
+                                            name: "check";
+                                            icon-size: 15px;
+                                            icon-color: Theme.on-primary;
+                                        }
+                                    }
+
+                                    sel-ta := TouchArea {
+                                        clicked => {
+                                            root.toggle-select-entry(idx);
+                                        }
+                                    }
+                                }
+                            }
+
+                            row-ta := TouchArea {
+                                width: parent.width - 56px;
+                                pointer-event(ev) => {
+                                    if (ev.kind == PointerEventKind.down) {
+                                        root.long-press-handled = false;
+                                        root.press-idx = idx;
+                                    } else if (ev.kind == PointerEventKind.up || ev.kind == PointerEventKind.cancel) {
+                                        root.press-idx = -1;
+                                    }
+                                }
+                                clicked => {
+                                    if (root.long-press-handled) {
+                                        root.long-press-handled = false;
+                                    } else if (root.selection-mode) {
+                                        root.toggle-select-entry(idx);
+                                    } else if (root.chooser-mode != "" && !item.is-dir) {
+                                        root.selected-index = idx;
+                                        root.select-entry(idx);
+                                    } else {
+                                        root.open-entry(idx);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if root.entries.length > 0 && root.grid-mode: grid-scroll := ScrollView {
+                    width: 100%;
+                    height: 100%;
+                    content-width: self.width;
+                    property <int> cols: Math.max(3, Math.floor((self.width - 20px) / 96px));
+                    property <int> rows: Math.ceil(root.entries.length / self.cols);
+
+                    VerticalLayout {
+                        padding: 12px;
+                        spacing: 10px;
+                        for r in grid-scroll.rows: HorizontalLayout {
+                            spacing: 8px;
+                            for c in grid-scroll.cols: cell := Rectangle {
+                                property <int> idx: r * grid-scroll.cols + c;
+                                property <bool> is-pressed: false;
+                                horizontal-stretch: 1;
+                                height: 104px;
+                                border-radius: 14px;
+                                background: cell.idx < root.entries.length && root.entries[cell.idx].selected
+                                    ? Theme.primary-container.with-alpha(0.38)
+                                    : (cell.is-pressed ? Theme.surface-high.with-alpha(0.6) : transparent);
+
+                                if cell.idx < root.entries.length: VerticalLayout {
+                                    padding-top: 8px;
+                                    padding-bottom: 6px;
+                                    padding-left: 6px;
+                                    padding-right: 6px;
+                                    spacing: 6px;
+                                    alignment: start;
+
+                                    Rectangle {
+                                        x: (parent.width - self.width) / 2;
+                                        width: 52px;
+                                        height: 52px;
+
+                                        Icon {
+                                            x: (parent.width - self.width) / 2;
+                                            y: (parent.height - self.height) / 2;
+                                            name: root.entries[cell.idx].icon-kind;
+                                            icon-size: 44px;
+                                            icon-color: root.entries[cell.idx].is-dir ? Theme.primary : Theme.on-surface-variant;
+                                        }
+
+                                        if root.selection-mode || root.entries[cell.idx].selected: Rectangle {
+                                            x: parent.width - 20px;
+                                            y: 0px;
+                                            width: 20px;
+                                            height: 20px;
+                                            border-radius: 10px;
+                                            background: root.entries[cell.idx].selected ? Theme.primary : Theme.surface;
+                                            border-width: root.entries[cell.idx].selected ? 0px : 1.5px;
+                                            border-color: Theme.outline;
+
+                                            if root.entries[cell.idx].selected: Icon {
+                                                x: (parent.width - self.width) / 2;
+                                                y: (parent.height - self.height) / 2;
+                                                name: "check";
+                                                icon-size: 13px;
+                                                icon-color: Theme.on-primary;
+                                            }
+                                        }
+                                    }
+
+                                    Text {
+                                        text: root.entries[cell.idx].name;
+                                        font-size: 12px;
+                                        font-weight: 500;
+                                        color: Theme.on-surface;
+                                        horizontal-alignment: center;
+                                        wrap: word-wrap;
+                                        overflow: elide;
+                                    }
+                                }
+
+                                if cell.idx < root.entries.length: grid-ta := TouchArea {
+                                    pointer-event(ev) => {
+                                        if (ev.kind == PointerEventKind.down) {
+                                            cell.is-pressed = true;
+                                            root.long-press-handled = false;
+                                            root.press-idx = cell.idx;
+                                        } else if (ev.kind == PointerEventKind.up || ev.kind == PointerEventKind.cancel) {
+                                            cell.is-pressed = false;
+                                            root.press-idx = -1;
+                                        }
+                                    }
+                                    clicked => {
+                                        if (root.long-press-handled) {
+                                            root.long-press-handled = false;
+                                        } else if (root.selection-mode) {
+                                            root.toggle-select-entry(cell.idx);
+                                        } else if (root.chooser-mode != "" && !root.entries[cell.idx].is-dir) {
+                                            root.selected-index = cell.idx;
+                                            root.select-entry(cell.idx);
+                                        } else {
+                                            root.open-entry(cell.idx);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Bottom Action & Status Bar
+        if root.chooser-mode == "" && (root.selection-mode || root.clipboard-label != "" || root.is-trash || root.status-message != ""): Rectangle {
+            height: 60px;
+            background: Theme.surface;
+
+            Rectangle {
+                y: 0px;
+                width: 100%;
+                height: 1px;
+                background: Theme.specular-rim;
+            }
+
+            HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 12px;
+                spacing: 8px;
+
+                if root.selection-count > 0 && !root.is-trash: HorizontalLayout {
+                    spacing: 8px;
+                    ToolbarIconBtn { y: (parent.height - self.height) / 2; icon-name: "copy"; clicked => { root.copy-selected(); } }
+                    ToolbarIconBtn { y: (parent.height - self.height) / 2; icon-name: "cut"; clicked => { root.cut-selected(); } }
+                    if root.selection-count == 1 && root.selected-index >= 0: ToolbarIconBtn {
+                        y: (parent.height - self.height) / 2;
+                        icon-name: "rename";
+                        clicked => {
+                            root.modal-input = root.entries[root.selected-index].name;
+                            root.active-modal = "rename";
+                        }
+                    }
+                    ToolbarIconBtn { y: (parent.height - self.height) / 2; icon-name: "trash"; clicked => { root.trash-selected(); } }
+                }
+
+                if root.selection-count > 0 && root.is-trash: HorizontalLayout {
+                    spacing: 8px;
+                    ToolbarIconBtn { y: (parent.height - self.height) / 2; icon-name: "restore"; clicked => { root.restore-selected(); } }
+                }
+
+                if !root.selection-mode && root.clipboard-label != "" && !root.is-trash: Button {
+                    height: 36px;
+                    y: (parent.height - self.height) / 2;
+                    text: @tr("Paste");
+                    clicked => { root.paste-here(); }
+                }
+
+                if !root.selection-mode && root.is-trash && root.entries.length > 0: Button {
+                    height: 36px;
+                    y: (parent.height - self.height) / 2;
+                    text: @tr("Empty Trash");
+                    clicked => { root.empty-trash(); }
+                }
+
+                Text {
+                    horizontal-stretch: 1;
+                    text: root.selection-mode ? "" : (root.status-message != "" ? root.status-message : (root.clipboard-label != "" ? root.clipboard-label : (root.sort-label + " · " + @tr("{} items", root.entries.length))));
+                    font-size: 12px;
+                    color: Theme.on-surface-variant;
+                    vertical-alignment: center;
+                    horizontal-alignment: right;
+                    overflow: elide;
+                }
+            }
+        }
+
+        // FileChooser Portal Bar (for browser Save As / Upload dialogs)
+        if root.chooser-mode != "": Rectangle {
+            height: root.chooser-mode == "save" ? 110px : 62px;
+            background: Theme.surface;
+
+            Rectangle {
+                y: 0px;
+                width: 100%;
+                height: 1px;
+                background: Theme.specular-rim;
+            }
+
+            VerticalLayout {
+                padding: 10px;
+                spacing: 8px;
+
+                if root.chooser-mode == "save": LineEdit {
+                    text <=> root.chooser-filename;
+                    placeholder-text: @tr("File name...");
+                    height: 38px;
+                }
+
+                HorizontalLayout {
+                    spacing: 10px;
+                    alignment: end;
+                    Button {
+                        text: @tr("Cancel");
+                        clicked => { root.chooser-cancel(); }
+                    }
+                    Button {
+                        text: root.chooser-mode == "save" ? @tr("Save") : (root.chooser-mode == "folder" ? @tr("Select Folder") : @tr("Open"));
+                        primary: true;
+                        clicked => { root.chooser-confirm(); }
+                    }
+                }
+            }
+        }
+    }
+    }
+
+    // Modal: New Folder / Rename
+    if root.active-modal != "": Rectangle {
+        background: #00000099;
+        TouchArea { clicked => { root.active-modal = ""; } }
+
+        Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: Math.min(340px, root.width - 32px);
+            height: 176px;
+            border-radius: Theme.radius-card;
+            background: Theme.surface-low;
+            border-width: 1px;
+            border-color: Theme.specular-rim-active;
+
+            VerticalLayout {
+                padding: 20px;
+                spacing: 14px;
+                Text {
+                    text: root.active-modal == "new-folder" ? @tr("New Folder") : @tr("Rename");
+                    font-size: 18px;
+                    font-weight: 700;
+                    color: Theme.on-surface;
+                }
+                LineEdit {
+                    text <=> root.modal-input;
+                    placeholder-text: root.active-modal == "new-folder" ? @tr("Folder name") : @tr("New name");
+                    height: 40px;
+                    init => { self.focus(); }
+                }
+                HorizontalLayout {
+                    spacing: 10px;
+                    alignment: end;
+                    Button {
+                        text: @tr("Cancel");
+                        clicked => { root.active-modal = ""; }
+                    }
+                    Button {
+                        text: @tr("Confirm");
+                        primary: true;
+                        clicked => {
+                            if (root.active-modal == "new-folder") {
+                                root.create-folder(root.modal-input);
+                            } else {
+                                root.rename-selected(root.modal-input);
+                            }
+                            root.active-modal = "";
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

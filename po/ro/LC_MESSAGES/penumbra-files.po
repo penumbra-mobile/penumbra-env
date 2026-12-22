@@ -1,0 +1,73 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: penumbra-files 0.1.0\n"
+"Language: ro\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Files"
+msgstr "Fișiere"
+
+msgid "{} selected"
+msgstr "{} selectate"
+
+msgid "Deselect All"
+msgstr "Deselectează tot"
+
+msgid "Select All"
+msgstr "Selectează tot"
+
+msgid "Search in folder..."
+msgstr "Caută în dosar..."
+
+msgid "Hide Hidden"
+msgstr "Ascunde ascunse"
+
+msgid "Show Hidden"
+msgstr "Arată ascunse"
+
+msgid "Trash is empty"
+msgstr "Coșul de gunoi este gol"
+
+msgid "Folder is empty"
+msgstr "Dosarul este gol"
+
+msgid "Paste"
+msgstr "Lipește"
+
+msgid "Empty Trash"
+msgstr "Golește coșul"
+
+msgid "{} items"
+msgstr "{} elemente"
+
+msgid "File name..."
+msgstr "Nume fișier..."
+
+msgid "Cancel"
+msgstr "Anulează"
+
+msgid "Save"
+msgstr "Salvează"
+
+msgid "Select Folder"
+msgstr "Selectează dosarul"
+
+msgid "Open"
+msgstr "Deschide"
+
+msgid "New Folder"
+msgstr "Dosar nou"
+
+msgid "Rename"
+msgstr "Redenumește"
+
+msgid "Folder name"
+msgstr "Nume dosar"
+
+msgid "New name"
+msgstr "Nume nou"
+
+msgid "Confirm"
+msgstr "Confirmă"

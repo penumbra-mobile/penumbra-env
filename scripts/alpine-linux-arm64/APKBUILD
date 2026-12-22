@@ -29,14 +29,20 @@ package() {
 		"$pkgdir"/usr/share/applications \
 		"$pkgdir"/usr/share/penumbra/assets \
 		"$pkgdir"/usr/share/icons/hicolor/scalable/apps \
+		"$pkgdir"/usr/share/xdg-desktop-portal/portals \
+		"$pkgdir"/usr/share/dbus-1/services \
 		"$pkgdir"/etc/udev/rules.d
 
 	install -m0755 /workspace/target/cross/aarch64-unknown-linux-musl/release/penumbra-* "$pkgdir"/usr/local/bin/
-	install -m0755 /workspace/scripts/penumbra-session /workspace/scripts/penumbra-nested-session /workspace/scripts/penumbra-native-session "$pkgdir"/usr/local/bin/
+	install -m0755 /workspace/scripts/penumbra-session /workspace/scripts/penumbra-nested-session /workspace/scripts/penumbra-native-session /workspace/scripts/penumbra-software-session "$pkgdir"/usr/local/bin/
 
 	install -m0644 /workspace/data/penumbra.desktop "$pkgdir"/usr/share/wayland-sessions/penumbra.desktop
-	install -m0644 /workspace/data/penumbra-settings.desktop /workspace/data/penumbra-keyboard.desktop /workspace/data/penumbra-calls.desktop /workspace/data/penumbra-messaging.desktop /workspace/data/penumbra-contacts.desktop /workspace/data/penumbra-clock.desktop "$pkgdir"/usr/share/applications/
-	install -m0644 /workspace/data/penumbra-settings.svg /workspace/data/penumbra-calls.svg /workspace/data/penumbra-messaging.svg /workspace/data/penumbra-contacts.svg /workspace/data/penumbra-clock.svg "$pkgdir"/usr/share/icons/hicolor/scalable/apps/
+	install -m0644 /workspace/data/penumbra-software.desktop "$pkgdir"/usr/share/wayland-sessions/penumbra-software.desktop
+	install -m0644 /workspace/data/penumbra-settings.desktop /workspace/data/penumbra-keyboard.desktop /workspace/data/penumbra-calls.desktop /workspace/data/penumbra-messaging.desktop /workspace/data/penumbra-contacts.desktop /workspace/data/penumbra-clock.desktop /workspace/data/penumbra-files.desktop "$pkgdir"/usr/share/applications/
+	install -m0644 /workspace/data/penumbra-settings.svg /workspace/data/penumbra-calls.svg /workspace/data/penumbra-messaging.svg /workspace/data/penumbra-contacts.svg /workspace/data/penumbra-clock.svg /workspace/data/penumbra-files.svg "$pkgdir"/usr/share/icons/hicolor/scalable/apps/
+	install -m0644 /workspace/data/penumbra.portal "$pkgdir"/usr/share/xdg-desktop-portal/portals/penumbra.portal
+	install -m0644 /workspace/data/penumbra-portals.conf "$pkgdir"/usr/share/xdg-desktop-portal/penumbra-portals.conf
+	install -m0644 /workspace/data/org.freedesktop.impl.portal.desktop.penumbra.service "$pkgdir"/usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.penumbra.service
 	cp -a /workspace/assets/. "$pkgdir"/usr/share/penumbra/assets/
 
 	cat > "$pkgdir"/etc/udev/rules.d/90-backlight.rules <<'EOF'

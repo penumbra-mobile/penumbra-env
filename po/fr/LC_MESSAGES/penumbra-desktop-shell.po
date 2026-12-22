@@ -48,3 +48,6 @@ msgstr "Bureautique"
 msgid "Multimedia"
 msgstr "Multimédia"
 
+#, fuzzy
+msgid "No matching applications"
+msgstr "Applications"

@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="4 6 88 84">
+  <defs>
+    <linearGradient id="folderBack" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#8B72D4"/>
+      <stop offset="100%" stop-color="#5D44A8"/>
+    </linearGradient>
+    <linearGradient id="folderSheet" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F6F0FF"/>
+      <stop offset="100%" stop-color="#DDD2FA"/>
+    </linearGradient>
+    <linearGradient id="folderFront" x1="15%" y1="0%" x2="85%" y2="100%">
+      <stop offset="0%" stop-color="#D7C3FF"/>
+      <stop offset="52%" stop-color="#B090F5"/>
+      <stop offset="100%" stop-color="#7B5CD1"/>
+    </linearGradient>
+    <linearGradient id="folderExtrude" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#6B4DC0"/>
+      <stop offset="100%" stop-color="#3F2982"/>
+    </linearGradient>
+    <linearGradient id="specularRim" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.58"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.06"/>
+    </linearGradient>
+    <filter id="drop" x="-15%" y="-15%" width="130%" height="140%">
+      <feDropShadow dx="0" dy="4" stdDeviation="3.2" flood-color="#140D2A" flood-opacity="0.42"/>
+    </filter>
+  </defs>
+
+  <g filter="url(#drop)">
+    <!-- Back tab & body -->
+    <path d="M10 19 C10 12.8 14.8 8 21 8 H37.5 C40.6 8 43.4 9.5 45.2 12 L48.5 16.5 C49.7 18.1 51.6 19 53.6 19 H76 C82.2 19 87 23.8 87 30 V72 C87 78.2 82.2 83 76 83 H21 C14.8 83 10 78.2 10 72 Z" fill="url(#folderBack)"/>
+
+    <!-- Inner document peeking out -->
+    <rect x="17" y="23" width="62" height="28" rx="7" fill="url(#folderSheet)"/>
+    <rect x="24" y="29" width="26" height="3.2" rx="1.6" fill="#9A82DC" opacity="0.45"/>
+
+    <!-- 3D extruded lower edge -->
+    <path d="M9 36 C9 30.5 13.5 26 19 26 H78 C83.5 26 88 30.5 88 36 V74 C88 80.6 82.6 86 76 86 H21 C14.4 86 9 80.6 9 74 Z" fill="url(#folderExtrude)"/>
+
+    <!-- Main front face -->
+    <path d="M9 34 C9 28.5 13.5 24 19 24 H78 C83.5 24 88 28.5 88 34 V69 C88 75.6 82.6 81 76 81 H21 C14.4 81 9 75.6 9 69 Z" fill="url(#folderFront)"/>
+
+    <!-- Specular glass rim -->
+    <path d="M19 24.8 H78 C83.1 24.8 87.2 28.9 87.2 34 V69 C87.2 75.2 82.2 80.2 76 80.2 H21 C14.8 80.2 9.8 75.2 9.8 69 V34 C9.8 28.9 13.9 24.8 19 24.8 Z" fill="none" stroke="url(#specularRim)" stroke-width="1.4"/>
+
+    <!-- Subtle handle / pocket pill -->
+    <rect x="37" y="49" width="22" height="4.5" rx="2.25" fill="#462F8A" opacity="0.34"/>
+    <rect x="37" y="48.2" width="22" height="4.5" rx="2.25" fill="#F2EAFF" opacity="0.55"/>
+  </g>
+</svg>

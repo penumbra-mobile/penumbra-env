@@ -18,20 +18,35 @@ msgstr "Hinzufügen"
 msgid "Folder"
 msgstr "Ordner"
 
-msgid "Show keyboard"
-msgstr "Tastatur anzeigen"
+msgid "Done"
+msgstr "Fertig"
 
-msgid "Unlock"
-msgstr "Entsperren"
+msgid "Enter password"
+msgstr ""
 
-msgid "Touch fingerprint sensor"
-msgstr "Fingerabdrucksensor berühren"
+msgid "Enter PIN"
+msgstr ""
 
 msgid "Emergency"
 msgstr "Notruf"
 
 msgid "Cancel"
 msgstr "Abbrechen"
+
+msgid "Password"
+msgstr ""
+
+msgid "Unlock"
+msgstr "Entsperren"
+
+msgid "Show keyboard"
+msgstr "Tastatur anzeigen"
+
+msgid "Touch fingerprint sensor"
+msgstr "Fingerabdrucksensor berühren"
+
+msgid "Click, press Enter, or swipe up to unlock"
+msgstr ""
 
 msgid "Swipe up to unlock"
 msgstr "Zum Entsperren nach oben wischen"
@@ -47,6 +62,43 @@ msgstr "Benachrichtigungen"
 
 msgid "Clear all"
 msgstr "Alle löschen"
+
+msgid "Alarm Ringing"
+msgstr ""
+
+msgid "Upcoming Alarm"
+msgstr ""
+
+msgid "Snooze 10m"
+msgstr ""
+
+msgid "Dismiss"
+msgstr ""
+
+#, fuzzy
+msgid "Open Clock"
+msgstr "Entsperren"
+
+msgid "Turn Off"
+msgstr ""
+
+msgid "Timer Done"
+msgstr ""
+
+msgid "Timer Running"
+msgstr ""
+
+msgid "Timer Paused"
+msgstr ""
+
+msgid "Stop"
+msgstr ""
+
+msgid "Pause"
+msgstr ""
+
+msgid "Resume"
+msgstr ""
 
 msgid "Device options"
 msgstr "Geräteoptionen"
@@ -87,14 +139,17 @@ msgstr "Bitte nicht stören"
 msgid "Auto-Rotate"
 msgstr "Automatisch drehen"
 
+msgid "Rotate Screen"
+msgstr ""
+
+msgid "Cycle 0° / 90° / 180° / 270°"
+msgstr ""
+
 msgid "Penumbra Core • Wayland Ready"
 msgstr "Penumbra Core • Wayland betriebsbereit"
 
 msgid "Wayland convergence active: DSI phone shell ready"
 msgstr "Wayland-Konvergenz aktiv: DSI-Telefonoberfläche bereit"
-
-msgid "Until 02:00"
-msgstr "Bis 02:00"
 
 msgid "Edit tiles"
 msgstr "Kacheln bearbeiten"
@@ -105,19 +160,14 @@ msgstr "Gedrückt halten & ziehen zum Sortieren"
 msgid "Reset"
 msgstr "Zurücksetzen"
 
-msgid "Done"
-msgstr "Fertig"
-
 msgid "Active tiles"
 msgstr "Aktive Kacheln"
 
 msgid "{} active"
 msgstr "{} aktiv"
 
-msgid "Tiles visible in quick settings. Tap - to remove."
-msgstr "In Schnelleinstellungen sichtbare Kacheln. Zum Entfernen - tippen."
-
-msgid "Hold and drag tiles to reorder"
+#, fuzzy
+msgid "Hold and drag to reorder. Tap - to remove."
 msgstr "Kacheln gedrückt halten und zum Sortieren ziehen"
 
 msgid "Available tiles"
@@ -186,3 +236,9 @@ msgstr ""
 
 msgid "📂 Browse File System to Add Folder"
 msgstr "📂 Dateisystem durchsuchen, um Ordner hinzuzufügen"
+
+#~ msgid "Until 02:00"
+#~ msgstr "Bis 02:00"
+
+#~ msgid "Tiles visible in quick settings. Tap - to remove."
+#~ msgstr "In Schnelleinstellungen sichtbare Kacheln. Zum Entfernen - tippen."

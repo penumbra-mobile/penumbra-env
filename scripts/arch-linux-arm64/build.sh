@@ -24,6 +24,7 @@ required_bins=(
     penumbra-messaging
     penumbra-contacts
     penumbra-clock
+    penumbra-files
 )
 
 BLUE='\033[0;34m'

@@ -47,3 +47,7 @@ msgstr "Büro"
 
 msgid "Multimedia"
 msgstr "Multimedia"
+
+#, fuzzy
+msgid "No matching applications"
+msgstr "Anwendungen"

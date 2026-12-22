@@ -17,6 +17,7 @@ members = [
     "crates/penumbra-clock",
     "crates/penumbra-auto-shell",
     "crates/penumbra-cast",
+    "crates/penumbra-files",
 ]
 
 [workspace.package]

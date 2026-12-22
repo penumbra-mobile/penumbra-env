@@ -1,0 +1,73 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: penumbra-files 0.1.0\n"
+"Language: de\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Files"
+msgstr "Dateien"
+
+msgid "{} selected"
+msgstr "{} ausgewählt"
+
+msgid "Deselect All"
+msgstr "Alle abwählen"
+
+msgid "Select All"
+msgstr "Alle auswählen"
+
+msgid "Search in folder..."
+msgstr "Im Ordner suchen..."
+
+msgid "Hide Hidden"
+msgstr "Versteckte ausblenden"
+
+msgid "Show Hidden"
+msgstr "Versteckte anzeigen"
+
+msgid "Trash is empty"
+msgstr "Papierkorb ist leer"
+
+msgid "Folder is empty"
+msgstr "Ordner ist leer"
+
+msgid "Paste"
+msgstr "Einfügen"
+
+msgid "Empty Trash"
+msgstr "Papierkorb leeren"
+
+msgid "{} items"
+msgstr "{} Elemente"
+
+msgid "File name..."
+msgstr "Dateiname..."
+
+msgid "Cancel"
+msgstr "Abbrechen"
+
+msgid "Save"
+msgstr "Speichern"
+
+msgid "Select Folder"
+msgstr "Ordner auswählen"
+
+msgid "Open"
+msgstr "Öffnen"
+
+msgid "New Folder"
+msgstr "Neuer Ordner"
+
+msgid "Rename"
+msgstr "Umbenennen"
+
+msgid "Folder name"
+msgstr "Ordnername"
+
+msgid "New name"
+msgstr "Neuer Name"
+
+msgid "Confirm"
+msgstr "Bestätigen"

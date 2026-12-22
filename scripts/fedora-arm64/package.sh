@@ -36,7 +36,7 @@ if [[ -n "$single_pkg" ]]; then
     pkgname="$single_pkg"
     pkgdesc="Penumbra ${single_pkg#penumbra-} application"
 else
-    required_bins=(penumbra-comp penumbra-top-bar penumbra-homescreen penumbra-nav-bar penumbra-settings penumbra-keyboard penumbra-greeter penumbra-shell penumbra-desktop-shell penumbra-calls penumbra-messaging penumbra-contacts penumbra-clock)
+    required_bins=(penumbra-comp penumbra-top-bar penumbra-homescreen penumbra-nav-bar penumbra-settings penumbra-keyboard penumbra-greeter penumbra-shell penumbra-desktop-shell penumbra-calls penumbra-messaging penumbra-contacts penumbra-clock penumbra-files)
     pkgname=penumbra
     pkgdesc="Penumbra native mobile Wayland desktop environment"
 fi
@@ -66,17 +66,20 @@ else
     for bin in "${required_bins[@]}"; do
         install -m0755 "$release_dir/$bin" "$work/BUILDROOT/$pkgname/usr/local/bin/$bin"
     done
-    for file in penumbra-session penumbra-nested-session penumbra-native-session; do
+    for file in penumbra-session penumbra-nested-session penumbra-native-session penumbra-software-session; do
         install -m0755 "$repo_root/scripts/$file" "$work/BUILDROOT/$pkgname/usr/local/bin/$file"
     done
-    mkdir -p "$work/BUILDROOT/$pkgname/usr/share/"{wayland-sessions,applications,penumbra/assets,icons/hicolor/scalable/apps} "$work/BUILDROOT/$pkgname/etc/udev/rules.d"
-    install -m0644 "$repo_root/data/penumbra.desktop" "$work/BUILDROOT/$pkgname/usr/share/wayland-sessions/"
-    for file in penumbra-settings.desktop penumbra-keyboard.desktop penumbra-calls.desktop penumbra-messaging.desktop penumbra-contacts.desktop penumbra-clock.desktop; do
+    mkdir -p "$work/BUILDROOT/$pkgname/usr/share/"{wayland-sessions,applications,penumbra/assets,icons/hicolor/scalable/apps,xdg-desktop-portal/portals,dbus-1/services} "$work/BUILDROOT/$pkgname/etc/udev/rules.d"
+    install -m0644 "$repo_root/data/penumbra.desktop" "$repo_root/data/penumbra-software.desktop" "$work/BUILDROOT/$pkgname/usr/share/wayland-sessions/"
+    for file in penumbra-settings.desktop penumbra-keyboard.desktop penumbra-calls.desktop penumbra-messaging.desktop penumbra-contacts.desktop penumbra-clock.desktop penumbra-files.desktop; do
         install -m0644 "$repo_root/data/$file" "$work/BUILDROOT/$pkgname/usr/share/applications/"
     done
-    for file in penumbra-settings.svg penumbra-calls.svg penumbra-messaging.svg penumbra-contacts.svg penumbra-clock.svg; do
+    for file in penumbra-settings.svg penumbra-calls.svg penumbra-messaging.svg penumbra-contacts.svg penumbra-clock.svg penumbra-files.svg; do
         install -m0644 "$repo_root/data/$file" "$work/BUILDROOT/$pkgname/usr/share/icons/hicolor/scalable/apps/"
     done
+    install -m0644 "$repo_root/data/penumbra.portal" "$work/BUILDROOT/$pkgname/usr/share/xdg-desktop-portal/portals/penumbra.portal"
+    install -m0644 "$repo_root/data/penumbra-portals.conf" "$work/BUILDROOT/$pkgname/usr/share/xdg-desktop-portal/penumbra-portals.conf"
+    install -m0644 "$repo_root/data/org.freedesktop.impl.portal.desktop.penumbra.service" "$work/BUILDROOT/$pkgname/usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.penumbra.service"
     cp -a "$repo_root/assets/." "$work/BUILDROOT/$pkgname/usr/share/penumbra/assets/"
     cat > "$work/BUILDROOT/$pkgname/etc/udev/rules.d/90-backlight.rules" <<'EOF'
 ACTION=="add", SUBSYSTEM=="backlight", RUN+="/bin/chgrp video /sys/class/backlight/%k/brightness", RUN+="/bin/chmod 0664 /sys/class/backlight/%k/brightness"

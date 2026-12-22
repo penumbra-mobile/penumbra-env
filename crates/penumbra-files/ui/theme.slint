@@ -1,0 +1,30 @@
+export global Theme {
+    in-out property <bool> dark-mode: true;
+
+    in-out property <color> surface: #141218;
+    in-out property <color> surface-lowest: #0b0a0e;
+    in-out property <color> surface-low: #17151d;
+    in-out property <color> surface-container: #1e1b24;
+    in-out property <color> surface-high: #27232e;
+    in-out property <color> surface-highest: #36343b;
+
+    in-out property <color> primary: #ADC6FF;
+    in-out property <color> on-primary: #002E69;
+    in-out property <color> primary-container: #254070;
+    in-out property <color> on-primary-container: #D8E2FF;
+
+    in-out property <color> secondary-container: #3E4758;
+    in-out property <color> on-secondary-container: #DBE2F9;
+
+    in-out property <color> error-container: #93000A;
+    in-out property <color> on-error-container: #FFDAD6;
+
+    in-out property <color> on-surface: #E3E2E6;
+    in-out property <color> on-surface-variant: #C4C6D0;
+    in-out property <color> outline: #8E9099;
+    out property <color> specular-rim: dark-mode ? #ffffff14 : #00000014;
+    out property <color> specular-rim-active: dark-mode ? #ffffff30 : #00000028;
+
+    out property <length> radius-card: 28px;
+    out property <length> radius-item: 16px;
+}

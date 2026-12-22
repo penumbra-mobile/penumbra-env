@@ -34,6 +34,7 @@ required_bins=(
     penumbra-messaging
     penumbra-contacts
     penumbra-clock
+    penumbra-files
 )
 
 BOLD='\033[1m'
@@ -218,18 +219,25 @@ done
 cp "$repo_root/scripts/penumbra-session" \
     "$repo_root/scripts/penumbra-nested-session" \
     "$repo_root/scripts/penumbra-native-session" \
+    "$repo_root/scripts/penumbra-software-session" \
     "$repo_root/data/penumbra.desktop" \
+    "$repo_root/data/penumbra-software.desktop" \
     "$repo_root/data/penumbra-settings.desktop" \
     "$repo_root/data/penumbra-keyboard.desktop" \
     "$repo_root/data/penumbra-calls.desktop" \
     "$repo_root/data/penumbra-messaging.desktop" \
     "$repo_root/data/penumbra-contacts.desktop" \
     "$repo_root/data/penumbra-clock.desktop" \
+    "$repo_root/data/penumbra-files.desktop" \
     "$repo_root/data/penumbra-settings.svg" \
     "$repo_root/data/penumbra-calls.svg" \
     "$repo_root/data/penumbra-messaging.svg" \
     "$repo_root/data/penumbra-contacts.svg" \
     "$repo_root/data/penumbra-clock.svg" \
+    "$repo_root/data/penumbra-files.svg" \
+    "$repo_root/data/penumbra.portal" \
+    "$repo_root/data/penumbra-portals.conf" \
+    "$repo_root/data/org.freedesktop.impl.portal.desktop.penumbra.service" \
     "$stage_dir/"
 cp -a "$repo_root/assets/." "$stage_dir/assets/"
 
@@ -241,13 +249,17 @@ stage=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 login_user=${PENUMBRA_LOGIN_USER:?PENUMBRA_LOGIN_USER is required}
 restart_session=${RESTART_SESSION:-true}
 
-install -d /usr/local/bin /usr/share/wayland-sessions /usr/share/applications /usr/share/penumbra/assets
+install -d /usr/local/bin /usr/share/wayland-sessions /usr/share/applications /usr/share/penumbra/assets /usr/share/xdg-desktop-portal/portals /usr/share/dbus-1/services
 install -m 0755 "$stage"/bin/* /usr/local/bin/
-install -m 0755 "$stage"/penumbra-session "$stage"/penumbra-nested-session "$stage"/penumbra-native-session /usr/local/bin/
+install -m 0755 "$stage"/penumbra-session "$stage"/penumbra-nested-session "$stage"/penumbra-native-session "$stage"/penumbra-software-session /usr/local/bin/
 install -m 0644 "$stage"/penumbra.desktop /usr/share/wayland-sessions/penumbra.desktop
-install -m 0644 "$stage"/penumbra-settings.desktop "$stage"/penumbra-keyboard.desktop "$stage"/penumbra-calls.desktop "$stage"/penumbra-messaging.desktop "$stage"/penumbra-contacts.desktop "$stage"/penumbra-clock.desktop /usr/share/applications/
+install -m 0644 "$stage"/penumbra-software.desktop /usr/share/wayland-sessions/penumbra-software.desktop
+install -m 0644 "$stage"/penumbra-settings.desktop "$stage"/penumbra-keyboard.desktop "$stage"/penumbra-calls.desktop "$stage"/penumbra-messaging.desktop "$stage"/penumbra-contacts.desktop "$stage"/penumbra-clock.desktop "$stage"/penumbra-files.desktop /usr/share/applications/
 install -d /usr/share/icons/hicolor/scalable/apps
-install -m 0644 "$stage"/penumbra-settings.svg "$stage"/penumbra-calls.svg "$stage"/penumbra-messaging.svg "$stage"/penumbra-contacts.svg "$stage"/penumbra-clock.svg /usr/share/icons/hicolor/scalable/apps/
+install -m 0644 "$stage"/penumbra-settings.svg "$stage"/penumbra-calls.svg "$stage"/penumbra-messaging.svg "$stage"/penumbra-contacts.svg "$stage"/penumbra-clock.svg "$stage"/penumbra-files.svg /usr/share/icons/hicolor/scalable/apps/
+install -m 0644 "$stage"/penumbra.portal /usr/share/xdg-desktop-portal/portals/penumbra.portal
+install -m 0644 "$stage"/penumbra-portals.conf /usr/share/xdg-desktop-portal/penumbra-portals.conf
+install -m 0644 "$stage"/org.freedesktop.impl.portal.desktop.penumbra.service /usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.penumbra.service
 gtk-update-icon-cache -f -t /usr/share/icons/hicolor 2>/dev/null || true
 pkill -x gnome-calls 2>/dev/null || true
 cp -a "$stage"/assets/. /usr/share/penumbra/assets/
