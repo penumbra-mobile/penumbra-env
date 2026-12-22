@@ -61,7 +61,7 @@ msgid "Restart"
 msgstr "Neustart"
 
 msgid "Reboot system"
-msgstr "System neu starten"
+msgstr "System neustarten"
 
 msgid "Sign out"
 msgstr "Abmelden"
@@ -88,7 +88,7 @@ msgid "Auto-Rotate"
 msgstr "Automatisch drehen"
 
 msgid "Penumbra Core • Wayland Ready"
-msgstr "Penumbra Core • Wayland bereit"
+msgstr "Penumbra Core • Wayland betriebsbereit"
 
 msgid "Wayland convergence active: DSI phone shell ready"
 msgstr "Wayland-Konvergenz aktiv: DSI-Telefonoberfläche bereit"
@@ -127,7 +127,7 @@ msgid "{} available"
 msgstr "{} verfügbar"
 
 msgid "Tap + to add tile to your active shade."
-msgstr "Tippen Sie +, um eine Kachel hinzuzufügen."
+msgstr "Tippe auf +, um eine Kachel zu deinem aktiven Schatten hinzuzufügen."
 
 msgid "No recent applications"
 msgstr "Keine kürzlich verwendeten Apps"
@@ -136,10 +136,10 @@ msgid "Tap anywhere to return home"
 msgstr "Tippen Sie irgendwohin, um zum Startbildschirm zurückzukehren"
 
 msgid "Wallpaper & style"
-msgstr "Hintergrund & Stil"
+msgstr "Hintergrundbild & Stil"
 
 msgid "Choose or scan wallpapers"
-msgstr "Hintergründe auswählen oder suchen"
+msgstr "Hintergrundbilder auswählen oder suchen"
 
 msgid "Edit homescreen"
 msgstr "Startbildschirm bearbeiten"
@@ -148,7 +148,7 @@ msgid "Rearrange apps & shortcuts"
 msgstr "Apps & Verknüpfungen neu anordnen"
 
 msgid "Wallpaper & Style"
-msgstr "Hintergrund & Stil"
+msgstr "Hintergrundbild & Stil"
 
 msgid "🖼️ Gallery"
 msgstr "🖼️ Galerie"
@@ -160,13 +160,13 @@ msgid "📁 Folders"
 msgstr "📁 Ordner"
 
 msgid "Available Wallpapers ({})"
-msgstr "Verfügbare Hintergründe ({})"
+msgstr "Verfügbare Hintergrundbilder ({})"
 
 msgid "🔄 Refresh"
 msgstr "🔄 Aktualisieren"
 
 msgid "No wallpapers found in scanned folders"
-msgstr "Keine Hintergründe in gescannten Ordnern gefunden"
+msgstr "Keine Hintergrundbilder in gescannten Ordnern gefunden"
 
 msgid "Use Browse tab or add folders in the Folders tab"
 msgstr "Verwenden Sie Durchsuchen oder fügen Sie unter Ordner neue hinzu"
@@ -175,7 +175,7 @@ msgid "➕ Add this folder to Wallpaper Scan Library"
 msgstr "➕ Diesen Ordner zur Hintergrund-Bibliothek hinzufügen"
 
 msgid "Wallpaper Scan Directories"
-msgstr "Hintergrund-Scan-Verzeichnisse"
+msgstr "Hintergrundbild-Scan-Verzeichnisse"
 
 msgid ""
 "Penumbra automatically scans these directories (and subfolders) for "

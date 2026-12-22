@@ -83,7 +83,7 @@ msgid "OLED pitch-black surfaces and tinted containers"
 msgstr "Tiefschwarze OLED-Flächen und getönte Container"
 
 msgid "Themed icons"
-msgstr "Thematische Symbole"
+msgstr "Design-folgende Symbole"
 
 msgid "Apply Monet accent colors to supported app icons"
 msgstr "Monet-Akzentfarben auf unterstützte App-Symbole anwenden"
@@ -140,7 +140,7 @@ msgstr ""
 msgid "Add wallpaper folder"
 msgstr "Hintergrundordner hinzufügen"
 
-msgid "GNOME Sys"
+msgid "GNOME system"
 msgstr "GNOME System"
 
 msgid "GNOME User"
@@ -164,8 +164,8 @@ msgstr "Energieprofil"
 msgid "Power Saver"
 msgstr "Energiesparmodus"
 
-msgid "Extend battery"
-msgstr "Akku verlängern"
+msgid "Extend battery life"
+msgstr "Akkulaufzeit verlängern"
 
 msgid "Balanced"
 msgstr "Ausgeglichen"
@@ -207,7 +207,7 @@ msgid "Use Bluetooth"
 msgstr "Bluetooth verwenden"
 
 msgid "Scanning for devices... (Tap to stop)"
-msgstr "Suche nach Geräten... (Tippen zum Stoppen)"
+msgstr "Suche nach Geräten... (Tippe um zu Stoppen)"
 
 msgid "Scan for nearby devices"
 msgstr "Nach Geräten in der Nähe suchen"
@@ -222,7 +222,7 @@ msgid "Connect"
 msgstr "Verbinden"
 
 msgid "Forget"
-msgstr "Entfernen"
+msgstr "Vergessen"
 
 msgid "Available Nearby"
 msgstr "In der Nähe verfügbar"
@@ -327,7 +327,7 @@ msgid "Adaptive brightness"
 msgstr "Adaptive Helligkeit"
 
 msgid "Optimize brightness for ambient light sensor"
-msgstr "Helligkeit an Umgebungslichtsensor anpassen"
+msgstr "Helligkeit über Umgebungslichtsensor anpassen"
 
 msgid "Accent color"
 msgstr "Akzentfarbe"
@@ -345,7 +345,7 @@ msgid "Hide on physical keyboard"
 msgstr "Bei physischer Tastatur ausblenden"
 
 msgid "Retracts on-screen keyboard when a hardware keyboard is connected"
-msgstr "Blendet Bildschirmtastatur aus, wenn Hardware-Tastatur verbunden ist"
+msgstr "Blendet Bildschirmtastatur aus, wenn physische Tastatur verbunden ist"
 
 msgid "Physical keyboards"
 msgstr "Physische Tastaturen"
@@ -411,10 +411,10 @@ msgid "Dark theme, font size, touch controls"
 msgstr "Dunkles Design, Schriftgröße, Touch-Steuerung"
 
 msgid "Wallpaper & style"
-msgstr "Hintergrund & Stil"
+msgstr "Hintergrundbild & Stil"
 
 msgid "Colors, themed icons, app grid"
-msgstr "Farben, thematische Symbole, App-Raster"
+msgstr "Farben, Design-folgende Symbole, App-Raster"
 
 msgid "Security & privacy"
 msgstr "Sicherheit & Datenschutz"
@@ -477,7 +477,7 @@ msgid "+ Add APN"
 msgstr "+ APN hinzufügen"
 
 msgid "No GSM APN profiles configured. Tap + Add APN to create one."
-msgstr "Keine GSM-APN-Profile konfiguriert. Tippen Sie + APN hinzufügen."
+msgstr "Keine GSM-APN-Profile konfiguriert. Tippe + APN um eine hinzuzufügen."
 
 msgid "No APN set"
 msgstr "Kein APN festgelegt"
@@ -521,7 +521,7 @@ msgstr "Deaktivieren"
 msgid "Enable"
 msgstr "Aktivieren"
 
-msgid "Del"
+msgid "Delete"
 msgstr "Löschen"
 
 msgid "Download eSIM Profile (Activation Code)"
@@ -613,93 +613,93 @@ msgid "Save Password"
 msgstr "Passwort speichern"
 
 msgid "Muted"
-msgstr ""
+msgstr "Stumm"
 
 #, fuzzy
 msgid "Balance"
 msgstr "Ausgeglichen"
 
 msgid "Center"
-msgstr ""
+msgstr "Zentriert"
 
 msgid "Left"
-msgstr ""
+msgstr "Links"
 
 msgid "Right"
-msgstr ""
+msgstr "Rechts"
 
 msgid "Output"
-msgstr ""
+msgstr "Ausgabe"
 
 msgid "Test..."
-msgstr ""
+msgstr "Testen..."
 
 #, fuzzy
 msgid "Output Device"
-msgstr "Über das Gerät"
+msgstr "Ausgabegerät"
 
 #, fuzzy
 msgid "No Output Devices"
-msgstr "Über das Gerät"
+msgstr "Keine Ausgabegeräte"
 
 #, fuzzy
 msgid "Default output"
-msgstr "Ausgabe stummschalten"
+msgstr "Standardmäßige Ausgabe"
 
 #, fuzzy
 msgid "Configuration"
-msgstr "Benachrichtigungen"
+msgstr "Konfiguration"
 
 #, fuzzy
 msgid "Default profile"
-msgstr "Energieprofil"
+msgstr "Standardprofil"
 
 msgid "Output Volume"
-msgstr ""
+msgstr "Ausgabelautstärke"
 
 msgid "Input"
-msgstr ""
+msgstr "Eingabe"
 
 #, fuzzy
 msgid "Input Device"
-msgstr "Über das Gerät"
+msgstr "Eingabegerät"
 
 #, fuzzy
 msgid "No Input Devices"
-msgstr "Über das Gerät"
+msgstr "Keine Eingabegeräte"
 
 msgid "Default input"
-msgstr ""
+msgstr "Standardeingabe"
 
 #, fuzzy
 msgid "Input Volume"
-msgstr "Ton & Lautstärke"
+msgstr "Eingabelautstärke"
 
 #, fuzzy
 msgid "Sounds"
-msgstr "Abgerundet"
+msgstr "Töne"
 
 #, fuzzy
 msgid "Volume Levels"
-msgstr "Lautstärkekanäle"
+msgstr "Lautstärkestufen"
 
 msgid "Per-application volume controls"
-msgstr ""
+msgstr "App-spezifische Lautstärkesteuerung"
 
 msgid "Alert Sound"
-msgstr ""
+msgstr "Alarm-Ton"
 
 msgid "String"
-msgstr ""
+msgstr "Saite"
 
 msgid "Swing"
-msgstr ""
+msgstr "Schwingen"
 
 msgid "Hum"
-msgstr ""
+msgstr "Summen"
 
 msgid "Click"
-msgstr ""
+msgstr "Klicken"
 
 msgid "Do Not Disturb"
 msgstr "Bitte nicht stören"
@@ -716,37 +716,37 @@ msgstr "Immer vibrieren"
 msgid "Never vibrate"
 msgstr "Nie vibrieren"
 
-msgid "No Sound Playing"
-msgstr ""
+msgid "No Playback"
+msgstr "Keine Wiedergabe"
 
 msgid "Active application audio streams appear here"
-msgstr ""
+msgstr "Aktive App-Audio-Ströme erscheinen hier."
 
 #, fuzzy
 msgid "Outputs"
-msgstr "Über das Gerät"
+msgstr "Ausgaben"
 
 msgid "Inputs"
-msgstr ""
+msgstr "Eingaben"
 
 #, fuzzy
 msgid "Test Speakers"
-msgstr "Lautsprecher"
+msgstr "Lautsprecher testen"
 
 msgid "Front Left"
-msgstr ""
+msgstr "Vorne links"
 
 msgid "Front Right"
-msgstr ""
+msgstr "vorne rechts"
 
 msgid "Test Both"
-msgstr ""
+msgstr "Beide testen"
 
 msgid "Use Wi-Fi"
 msgstr "WLAN verwenden"
 
 msgid "Authenticating"
-msgstr "Authentifizierung"
+msgstr "Authentifizieren"
 
 msgid "Status update"
 msgstr "Statusaktualisierung"
@@ -758,7 +758,7 @@ msgid "Scan & Retry"
 msgstr "Scannen & erneut versuchen"
 
 msgid "Dismiss"
-msgstr "Schließen"
+msgstr "Verwerfen"
 
 msgid "Connected network"
 msgstr "Verbundenes Netzwerk"
@@ -782,10 +782,10 @@ msgid "Saved networks"
 msgstr "Gespeicherte Netzwerke"
 
 msgid "Connected • Tap for details"
-msgstr "Verbunden • Tippen für Details"
+msgstr "Verbunden • Tippe für Details"
 
 msgid "Saved • Tap for details or forget"
-msgstr "Gespeichert • Tippen für Details oder Entfernen"
+msgstr "Gespeichert • Tippe für Details oder Vergiss"
 
 msgid "Hotspot & Tethering"
 msgstr "Hotspot & Tethering"
@@ -842,7 +842,7 @@ msgid "Bluetooth Devices"
 msgstr "Bluetooth-Geräte"
 
 msgid "Displays & Convergence"
-msgstr "Anzeigen & Konvergenz"
+msgstr "Bildschirme & Konvergenz"
 
 msgid "Sound & Volume"
 msgstr "Ton & Lautstärke"
@@ -863,35 +863,35 @@ msgid "Display Arrangement (Drag / Select to configure)"
 msgstr "Anzeigeanordnung (Ziehen / Auswählen zum Konfigurieren)"
 
 #, fuzzy
-#~ msgid "Active output device"
-#~ msgstr "Über das Gerät"
+msgid "Active output device"
+msgstr "Aktives Ausgabegerät"
 
-#~ msgid "Sound output & routing"
-#~ msgstr "Audioausgabe & Routing"
+msgid "Sound output & routing"
+msgstr "Audioausgabe & Routing"
 
-#~ msgid "Headset"
-#~ msgstr "Kopfhörer"
+msgid "Headset"
+msgstr "Kopfhörer"
 
-#~ msgid "HDMI / TV"
-#~ msgstr "HDMI / TV"
+msgid "HDMI / TV"
+msgstr "HDMI / TV"
 
-#~ msgid "Audio muted"
-#~ msgstr "Audio stummgeschaltet"
+msgid "Audio muted"
+msgstr "Audio stummgeschaltet"
 
-#~ msgid "Playing audio normally"
-#~ msgstr "Normale Audiowiedergabe"
+msgid "Playing audio normally"
+msgstr "Normale Audiowiedergabe"
 
-#~ msgid "Media volume"
-#~ msgstr "Medienlautstärke"
+msgid "Media volume"
+msgstr "Medienlautstärke"
 
-#~ msgid "Call volume"
-#~ msgstr "Anruflautstärke"
+msgid "Call volume"
+msgstr "Anruflautstärke"
 
-#~ msgid "Ring & notifications"
-#~ msgstr "Klingelton & Benachrichtigungen"
+msgid "Ring & notifications"
+msgstr "Klingelton & Benachrichtigungen"
 
-#~ msgid "Microphone input"
-#~ msgstr "Mikrofoneingang"
+msgid "Microphone input"
+msgstr "Mikrofoneingang"
 
-#~ msgid "Modes & feedback"
-#~ msgstr "Modi & Feedback"
+msgid "Modes & feedback"
+msgstr "Modi & Feedback"
