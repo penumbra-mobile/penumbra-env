@@ -73,56 +73,111 @@ impl ClipboardHistory {
     }
 }
 
-/// Lightweight offline word-prediction and swipe-gesture matcher.
+/// Lightweight offline word-prediction, typo-autocorrect, and swipe-gesture matcher
+/// backed by AOSP LatinIME frequency-ranked wordlists.
 pub struct WordEngine {
-    words: Vec<&'static str>,
+    dicts: [(&'static str, Vec<&'static str>); 8],
 }
 
 impl WordEngine {
     pub fn new() -> Self {
+        let parse = |raw: &'static str| -> Vec<&'static str> {
+            raw.lines().map(str::trim).filter(|l| !l.is_empty()).collect()
+        };
         Self {
-            words: COMMON_WORDS.to_vec(),
+            dicts: [
+                ("en", parse(include_str!("../data/dict_en.txt"))),
+                ("ar", parse(include_str!("../data/dict_ar.txt"))),
+                ("ro", parse(include_str!("../data/dict_ro.txt"))),
+                ("de", parse(include_str!("../data/dict_de.txt"))),
+                ("fr", parse(include_str!("../data/dict_fr.txt"))),
+                ("es", parse(include_str!("../data/dict_es.txt"))),
+                ("it", parse(include_str!("../data/dict_it.txt"))),
+                ("ru", parse(include_str!("../data/dict_ru.txt"))),
+            ],
         }
     }
 
-    /// Returns up to 3 prefix-matched suggestions for the current word.
-    pub fn suggest_prefix(&self, prefix: &str) -> Vec<String> {
+    fn words_for(&self, lang: &str) -> &[&'static str] {
+        self.dicts
+            .iter()
+            .find(|(code, _)| *code == lang)
+            .map(|(_, list)| list.as_slice())
+            .unwrap_or_else(|| self.dicts[0].1.as_slice())
+    }
+
+    /// Returns up to 3 suggestions for `prefix` in `lang`:
+    /// exact match (if in dictionary), top frequency-ranked prefix completions,
+    /// and edit-distance-1 typo autocorrect candidates.
+    pub fn suggest(&self, lang: &str, prefix: &str) -> Vec<String> {
         let p = prefix.trim().to_lowercase();
         if p.is_empty() {
             return vec![];
         }
-        let mut out = Vec::with_capacity(3);
-        for &w in &self.words {
-            if w.starts_with(&p) && w != p {
+        let words = self.words_for(lang);
+        let mut out: Vec<String> = Vec::with_capacity(3);
+
+        // 1. Exact match first if present
+        for &w in words {
+            if w.eq_ignore_ascii_case(&p) || w.to_lowercase() == p {
                 out.push(w.to_string());
+                break;
+            }
+        }
+
+        // 2. Frequency-ranked prefix completions
+        for &w in words {
+            if out.len() >= 3 {
+                break;
+            }
+            let wl = w.to_lowercase();
+            if wl.starts_with(&p) && wl != p && !out.iter().any(|x| x.eq_ignore_ascii_case(w)) {
+                out.push(w.to_string());
+            }
+        }
+
+        // 3. Edit-distance-1 typo autocorrect (for >= 2 chars) if we still need candidates
+        if out.len() < 3 && p.chars().count() >= 2 {
+            let p_chars: Vec<char> = p.chars().collect();
+            for &w in words.iter().take(1500) {
                 if out.len() >= 3 {
                     break;
                 }
+                let wl = w.to_lowercase();
+                if wl == p || out.iter().any(|x| x.eq_ignore_ascii_case(w)) {
+                    continue;
+                }
+                let w_chars: Vec<char> = wl.chars().collect();
+                if (w_chars.len() as isize - p_chars.len() as isize).abs() <= 1
+                    && edit_distance_le1(&p_chars, &w_chars)
+                {
+                    out.push(w.to_string());
+                }
             }
         }
+
         out
     }
 
-    /// Matches a swipe-gesture key sequence (e.g. "qwerttyu" -> "query" / "quiet")
-    /// by matching first/last character and ordered subsequence coverage.
-    pub fn match_swipe(&self, trace: &str) -> Vec<String> {
+    /// Matches a swipe-gesture key sequence in `lang`.
+    pub fn match_swipe(&self, lang: &str, trace: &str) -> Vec<String> {
         let chars: Vec<char> = trace.to_lowercase().chars().collect();
         if chars.len() < 2 {
             return vec![];
         }
         let first = chars[0];
         let last = *chars.last().unwrap_or(&first);
+        let words = self.words_for(lang);
 
         let mut scored: Vec<(i32, &'static str)> = Vec::new();
-        for &w in &self.words {
-            let w_chars: Vec<char> = w.chars().collect();
+        for (rank, &w) in words.iter().enumerate() {
+            let w_chars: Vec<char> = w.to_lowercase().chars().collect();
             if w_chars.len() < 2 {
                 continue;
             }
             if w_chars[0] != first || *w_chars.last().unwrap() != last {
                 continue;
             }
-            // Check if w_chars is a subsequence of trace chars
             let mut ti = 0usize;
             let mut matched = 0usize;
             for &wc in &w_chars {
@@ -137,8 +192,9 @@ impl WordEngine {
                 }
             }
             if matched == w_chars.len() {
+                let freq_bonus = (4000 - rank.min(4000) as i32) / 100;
                 let len_diff = (chars.len() as i32 - w_chars.len() as i32).abs();
-                let score = 100 - len_diff * 2 + (w_chars.len() as i32 * 3);
+                let score = 100 + freq_bonus - len_diff * 2 + (w_chars.len() as i32 * 3);
                 scored.push((score, w));
             }
         }
@@ -147,23 +203,41 @@ impl WordEngine {
     }
 }
 
-const COMMON_WORDS: &[&str] = &[
-    "the", "and", "that", "have", "for", "not", "with", "you", "this", "but", "his", "from",
-    "they", "say", "her", "she", "will", "one", "all", "would", "there", "their", "what", "out",
-    "about", "who", "get", "which", "when", "make", "can", "like", "time", "just", "him", "know",
-    "take", "people", "into", "year", "your", "good", "some", "could", "them", "see", "other",
-    "than", "then", "now", "look", "only", "come", "its", "over", "think", "also", "back", "after",
-    "use", "two", "how", "our", "work", "first", "well", "way", "even", "new", "want", "because",
-    "any", "these", "give", "day", "most", "hello", "thanks", "please", "sorry", "great", "okay",
-    "yes", "sure", "morning", "night", "today", "tomorrow", "where", "here", "why", "need", "help",
-    "open", "close", "save", "send", "call", "message", "settings", "wifi", "bluetooth", "battery",
-    "screen", "keyboard", "penumbra", "linux", "wayland", "terminal", "sudo", "cargo", "git",
-    "status", "commit", "push", "pull", "build", "deploy", "systemctl", "restart", "phone",
-    "email", "password", "search", "update", "install", "check", "test", "world", "home",
-    // Multilingual high-frequency words (Arabic, Romanian, German, French, Spanish)
-    "السلام", "مرحبا", "شكرا", "نعم", "لا", "كيف", "اليوم", "غدا", "إعدادات", "رسالة",
-    "salut", "bine", "mulțumesc", "pentru", "este", "sunt", "acum", "acolo", "unde",
-    "hallo", "danke", "bitte", "nicht", "ich", "und", "das", "ist", "heute",
-    "bonjour", "merci", "oui", "non", "avec", "pour", "dans", "tout", "bien",
-    "hola", "gracias", "bueno", "como", "para", "todo", "bien", "hoy",
-];
+fn edit_distance_le1(a: &[char], b: &[char]) -> bool {
+    let (la, lb) = (a.len(), b.len());
+    if la == lb {
+        let mut diffs = 0;
+        for i in 0..la {
+            if a[i] != b[i] {
+                diffs += 1;
+                if diffs > 1 {
+                    // Check adjacent transposition (e.g. "teh" -> "the")
+                    if i + 1 < la && a[i] == b[i + 1] && a[i + 1] == b[i] && a[i + 2..] == b[i + 2..] {
+                        return true;
+                    }
+                    return false;
+                }
+            }
+        }
+        return diffs == 1;
+    }
+    let (shorter, longer) = if la < lb { (a, b) } else { (b, a) };
+    if longer.len() - shorter.len() != 1 {
+        return false;
+    }
+    let (mut i, mut j) = (0, 0);
+    let mut skipped = false;
+    while i < shorter.len() && j < longer.len() {
+        if shorter[i] != longer[j] {
+            if skipped {
+                return false;
+            }
+            skipped = true;
+            j += 1;
+        } else {
+            i += 1;
+            j += 1;
+        }
+    }
+    true
+}

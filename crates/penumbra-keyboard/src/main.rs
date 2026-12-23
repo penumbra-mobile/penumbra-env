@@ -178,8 +178,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let update_suggestions = {
         let word_engine = Rc::clone(&word_engine);
         move |ui: &KeyboardWindow, word: &str| {
+            let lang: String = ui.get_active_language().into();
             let list: Vec<slint::SharedString> = word_engine
-                .suggest_prefix(word)
+                .suggest(&lang, word)
                 .into_iter()
                 .map(slint::SharedString::from)
                 .collect();

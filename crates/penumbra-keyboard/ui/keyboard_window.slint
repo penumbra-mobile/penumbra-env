@@ -46,6 +46,18 @@ component KeyButton inherits Rectangle {
     callback haptic-tap();
 
     private property <bool> held-long: false;
+    private property <bool> is-touch-pressed: touch.pressed;
+
+    changed is-touch-pressed => {
+        if !self.is-touch-pressed {
+            hold-timer.running = false;
+            root.released-preview();
+            if root.held-long {
+                root.held-long = false;
+                root.commit-more();
+            }
+        }
+    }
 
     border-radius: root.is-console ? 9px : 10px;
     background: touch.pressed
@@ -142,12 +154,6 @@ component KeyButton inherits Rectangle {
                 }
                 if root.more-keys.length > 0 {
                     hold-timer.running = true;
-                }
-            } else if ev.kind == PointerEventKind.up || ev.kind == PointerEventKind.cancel {
-                hold-timer.running = false;
-                root.released-preview();
-                if root.held-long {
-                    root.commit-more();
                 }
             }
         }
@@ -518,8 +524,8 @@ export component KeyboardWindow inherits Window {
     property <bool> effectively-open: root.is-open && !root.physical-keyboard-connected;
     out property <int> content-height-px:
         14
+        + 40
         + 44
-        + (root.suggestions-visible ? 40 : 0)
         + (root.input-purpose == "url" && root.layout-mode <= 2 ? 40 : 0)
         + (root.terminal-bar-visible && root.layout-mode <= 5 ? 50 : 0)
         + (root.number-row-visible && root.layout-mode <= 2 ? 50 : 0)
@@ -572,9 +578,9 @@ export component KeyboardWindow inherits Window {
     function commit-more-selection() {
         if root.more-visible && root.more-items.length > 0 {
             root.key-clicked(root.more-items[Math.clamp(root.more-selected-idx, 0, root.more-items.length - 1)]);
-            root.more-visible = false;
             if root.layout-mode == 1 { root.layout-mode = 0; }
         }
+        root.more-visible = false;
     }
 
     backspace-repeat-delay := Timer {
@@ -621,12 +627,28 @@ export component KeyboardWindow inherits Window {
                 padding-bottom: 8px;
                 spacing: 6px;
 
-                // FUTO Suggestion Strip (offline predictions & swipe candidates)
-                if root.suggestions-visible: HorizontalLayout {
+                // Dedicated Word Suggestion Bar (always reserved so height never jumps)
+                HorizontalLayout {
                     height: 34px;
                     spacing: 6px;
 
-                    for sg in root.suggestions: Rectangle {
+                    if !root.suggestions-visible: Rectangle {
+                        horizontal-stretch: 1;
+                        border-radius: 10px;
+                        background: KTheme.console-bg;
+                        border-width: 1px;
+                        border-color: KTheme.rim-color;
+                        Text {
+                            width: 100%; height: 100%;
+                            text: root.is-password ? "•••" : "—";
+                            font-size: 12px;
+                            color: KTheme.hint-color;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    for sg in (root.suggestions-visible ? root.suggestions : []): Rectangle {
                         horizontal-stretch: 1;
                         border-radius: 10px;
                         background: sg-touch.pressed ? KTheme.accent-bg : KTheme.console-bg;
@@ -1364,52 +1386,38 @@ export component KeyboardWindow inherits Window {
             }
         }
 
-        // FUTO Long-Press More-Keys Popup Strip (supports continuous slide-to-select)
-        if root.more-visible: TouchArea {
-            width: 100%;
-            height: 100%;
-            clicked => { root.more-visible = false; }
+        // FUTO Long-Press More-Keys Popup Strip (pure visual overlay so KeyButton keeps pointer grab)
+        if root.more-visible: Rectangle {
+            x: root.more-x;
+            y: root.more-y;
+            width: root.more-items.length * 38px + 12px;
+            height: 48px;
+            border-radius: 14px;
+            background: KTheme.popup-bg;
+            border-width: 1px;
+            border-color: KTheme.accent-bg;
+            drop-shadow-blur: 14px;
+            drop-shadow-color: #000000aa;
 
-            Rectangle {
-                x: root.more-x;
-                y: root.more-y;
-                width: root.more-items.length * 38px + 12px;
-                height: 48px;
-                border-radius: 14px;
-                background: KTheme.popup-bg;
-                border-width: 1px;
-                border-color: KTheme.accent-bg;
-                drop-shadow-blur: 14px;
-                drop-shadow-color: #000000aa;
+            HorizontalLayout {
+                padding: 6px;
+                spacing: 2px;
 
-                HorizontalLayout {
-                    padding: 6px;
-                    spacing: 2px;
+                for alt[idx] in root.more-items: Rectangle {
+                    width: 36px;
+                    height: 36px;
+                    border-radius: 10px;
+                    background: idx == root.more-selected-idx ? KTheme.accent-bg : transparent;
 
-                    for alt[idx] in root.more-items: Rectangle {
-                        width: 36px;
-                        height: 36px;
-                        border-radius: 10px;
-                        background: (alt-touch.pressed || idx == root.more-selected-idx) ? KTheme.accent-bg : transparent;
-
-                        Text {
-                            width: 100%;
-                            height: 100%;
-                            text: alt;
-                            font-size: 18px;
-                            font-weight: 500;
-                            color: (alt-touch.pressed || idx == root.more-selected-idx) ? KTheme.on-accent : KTheme.on-surface;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
-                        }
-
-                        alt-touch := TouchArea {
-                            clicked => {
-                                root.key-clicked(alt);
-                                root.more-visible = false;
-                                if root.layout-mode == 1 { root.layout-mode = 0; }
-                            }
-                        }
+                    Text {
+                        width: 100%;
+                        height: 100%;
+                        text: alt;
+                        font-size: 18px;
+                        font-weight: 500;
+                        color: idx == root.more-selected-idx ? KTheme.on-accent : KTheme.on-surface;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
                     }
                 }
             }
