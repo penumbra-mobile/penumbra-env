@@ -13,6 +13,8 @@ export component PageDateTime inherits Flickable {
     in-out property <bool> auto-timezone: false;
     in-out property <bool> use-24h: true;
     in-out property <string> current-language: "en";
+    in-out property <string> calendar-system: "gregorian";
+    in-out property <bool> calendar-dual: true;
     in property <[string]> available-timezones: [];
     in-out property <bool> show-tz-picker: false;
     in-out property <string> tz-search: "";
@@ -23,6 +25,8 @@ export component PageDateTime inherits Flickable {
     callback search-timezones(string);
     callback toggle-24h(bool);
     callback language-changed(string);
+    callback calendar-system-changed(string);
+    callback calendar-dual-toggled(bool);
 
     VerticalLayout {
         padding-left: 16px;
@@ -265,6 +269,74 @@ export component PageDateTime inherits Flickable {
                             clicked => {
                                 root.current-language = lang.code;
                                 root.language-changed(lang.code);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        SettingsSectionHeader {
+            title: @tr("Calendar system");
+        }
+
+        SettingsSectionCard {
+            VerticalLayout {
+                padding: 14px;
+                spacing: 10px;
+
+                SettingsTile {
+                    icon-name: "clock";
+                    icon-bg: #ce93d8;
+                    icon-tint: #38006b;
+                    title: @tr("Show alongside Gregorian");
+                    subtitle: root.calendar-dual ? @tr("Display both Gregorian and alternative calendar dates") : @tr("Replace Gregorian date in status/lockscreen");
+                    is-switch: true;
+                    switch-checked <=> root.calendar-dual;
+                    is-first: true;
+                    is-last: true;
+                    toggled(v) => { root.calendar-dual-toggled(v); }
+                }
+
+                VerticalLayout {
+                    spacing: 6px;
+                    for cal in [
+                        { id: "gregorian", label: @tr("Gregorian (Default)") },
+                        { id: "hijri_umm_al_qura", label: @tr("Hijri (Umm al-Qura)") },
+                        { id: "hijri_tabular", label: @tr("Hijri (Tabular)") },
+                        { id: "persian", label: @tr("Persian (Solar Hijri)") },
+                        { id: "hebrew", label: @tr("Hebrew") },
+                        { id: "buddhist", label: @tr("Buddhist") },
+                    ]: Rectangle {
+                        height: 44px;
+                        border-radius: 14px;
+                        background: root.calendar-system == cal.id ? Theme.primary-container : Theme.surface-low;
+                        border-width: root.calendar-system == cal.id ? 1.5px : 1px;
+                        border-color: root.calendar-system == cal.id ? Theme.primary : #ffffff14;
+
+                        HorizontalLayout {
+                            padding-left: 14px;
+                            padding-right: 14px;
+                            alignment: space-between;
+                            Text {
+                                text: cal.label;
+                                font-size: 13px;
+                                font-weight: root.calendar-system == cal.id ? 700 : 500;
+                                color: root.calendar-system == cal.id ? Theme.on-primary-container : Theme.on-surface;
+                                vertical-alignment: center;
+                            }
+                            if root.calendar-system == cal.id: Icon {
+                                name: "check";
+                                icon-size: 16px;
+                                icon-color: Theme.primary;
+                                y: (parent.height - self.height) / 2;
+                            }
+                        }
+
+                        TouchArea {
+                            clicked => {
+                                root.calendar-system = cal.id;
+                                root.calendar-system-changed(cal.id);
                             }
                         }
                     }

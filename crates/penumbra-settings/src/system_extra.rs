@@ -176,12 +176,20 @@ pub fn read_datetime_state() -> DateTimeState {
         .unwrap_or_else(|| "--:--".to_string());
 
     let current_date = Command::new("date")
-        .arg("+%A, %b %-d, %Y")
+        .arg("+%Y-%m-%d-%u")
         .output()
         .ok()
         .filter(|o| o.status.success())
-        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
-        .filter(|s| !s.is_empty())
+        .and_then(|o| {
+            let s = String::from_utf8_lossy(&o.stdout);
+            let mut p = s.trim().split('-');
+            let y: i32 = p.next()?.parse().ok()?;
+            let m: usize = p.next()?.parse().ok()?;
+            let d: u32 = p.next()?.parse().ok()?;
+            let u: usize = p.next()?.parse().ok()?;
+            let lang = penumbra_services::i18n::active_lang_code();
+            Some(penumbra_services::i18n::format_system_date(y, m, d, u.saturating_sub(1), false, &lang))
+        })
         .unwrap_or_else(|| "Today".to_string());
 
     let mut timezone = read_timezone_fallback();

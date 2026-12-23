@@ -1684,6 +1684,9 @@ fn sync_datetime_state(window: &SettingsWindow) {
     window.set_dt_ntp_enabled(dt.ntp_enabled);
     window.set_dt_auto_timezone(dt.auto_timezone);
     window.set_dt_use_24h(dt.use_24h);
+    let cal_cfg = penumbra_services::i18n::CalendarConfig::load();
+    window.set_dt_calendar_system(cal_cfg.system.as_id().into());
+    window.set_dt_calendar_dual(cal_cfg.show_alongside_gregorian);
     let tz_models: Vec<slint::SharedString> = crate::system_extra::list_available_timezones("")
         .into_iter()
         .map(slint::SharedString::from)
@@ -1743,6 +1746,26 @@ fn bind_system_extra_pages(window: &SettingsWindow) {
         let mut prefs = crate::system_extra::load_datetime_prefs();
         prefs.use_24h = use_24h;
         crate::system_extra::save_datetime_prefs(&prefs);
+        if let Some(ui) = weak.upgrade() {
+            sync_datetime_state(&ui);
+        }
+    });
+
+    let weak = window.as_weak();
+    window.on_calendar_system_changed(move |id| {
+        let mut cfg = penumbra_services::i18n::CalendarConfig::load();
+        cfg.system = penumbra_services::i18n::CalendarSystem::from_id(id.as_str());
+        let _ = cfg.save();
+        if let Some(ui) = weak.upgrade() {
+            sync_datetime_state(&ui);
+        }
+    });
+
+    let weak = window.as_weak();
+    window.on_calendar_dual_toggled(move |dual| {
+        let mut cfg = penumbra_services::i18n::CalendarConfig::load();
+        cfg.show_alongside_gregorian = dual;
+        let _ = cfg.save();
         if let Some(ui) = weak.upgrade() {
             sync_datetime_state(&ui);
         }

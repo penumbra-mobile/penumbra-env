@@ -98,10 +98,11 @@ fn sync_state_to_ui(ui: &ClockWindow, state: &ClockState) {
     ui.set_local_time_text(now.format("%H:%M").to_string().into());
     ui.set_local_secs_text(now.format("%S").to_string().into());
     ui.set_local_date_text(
-        penumbra_services::i18n::format_localized_date(
-            chrono::Datelike::weekday(&now).num_days_from_monday() as usize,
+        penumbra_services::i18n::format_system_date(
+            chrono::Datelike::year(&now),
             chrono::Datelike::month(&now) as usize,
             chrono::Datelike::day(&now),
+            chrono::Datelike::weekday(&now).num_days_from_monday() as usize,
             false,
             &lang,
         )
@@ -201,10 +202,11 @@ fn sync_alert_to_ui(ui: &AlertWindow, state: &ClockState) -> bool {
     let lang = penumbra_services::i18n::active_lang_code();
     ui.set_time_text(now.format("%H:%M").to_string().into());
     ui.set_date_text(
-        penumbra_services::i18n::format_localized_date(
-            chrono::Datelike::weekday(&now).num_days_from_monday() as usize,
+        penumbra_services::i18n::format_system_date(
+            chrono::Datelike::year(&now),
             chrono::Datelike::month(&now) as usize,
             chrono::Datelike::day(&now),
+            chrono::Datelike::weekday(&now).num_days_from_monday() as usize,
             false,
             &lang,
         )

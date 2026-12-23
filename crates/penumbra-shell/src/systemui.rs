@@ -1474,10 +1474,11 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             }
             let now = Local::now();
             let time_str = now.format("%H:%M").to_string();
-            let date_str = penumbra_services::i18n::format_localized_date(
-                chrono::Datelike::weekday(&now).num_days_from_monday() as usize,
+            let date_str = penumbra_services::i18n::format_system_date(
+                chrono::Datelike::year(&now),
                 chrono::Datelike::month(&now) as usize,
                 chrono::Datelike::day(&now),
+                chrono::Datelike::weekday(&now).num_days_from_monday() as usize,
                 false,
                 &last_lang,
             );

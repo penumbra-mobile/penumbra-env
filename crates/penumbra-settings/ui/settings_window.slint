@@ -377,12 +377,16 @@ export component SettingsWindow inherits Window {
     in-out property <bool> dt-ntp-enabled: true;
     in-out property <bool> dt-auto-timezone: false;
     in-out property <bool> dt-use-24h: true;
+    in-out property <string> dt-calendar-system: "gregorian";
+    in-out property <bool> dt-calendar-dual: true;
     in property <[string]> dt-available-timezones: [];
     callback toggle-ntp(bool);
     callback toggle-auto-timezone(bool);
     callback timezone-selected(string);
     callback search-timezones(string);
     callback toggle-24h(bool);
+    callback calendar-system-changed(string);
+    callback calendar-dual-toggled(bool);
 
     // Mobile slide animation
     in-out property <float> subpage-slide: root.is-subpage ? 1.0 : 0.0;
@@ -783,6 +787,8 @@ export component SettingsWindow inherits Window {
                     search-timezones(q) => { root.search-timezones(q); }
                     toggle-24h(v) => { root.toggle-24h(v); }
                     language-changed(code) => { root.language-changed(code); }
+                    calendar-system-changed(id) => { root.calendar-system-changed(id); }
+                    calendar-dual-toggled(v) => { root.calendar-dual-toggled(v); }
                 }
 
                 if root.active-page == "keyboard": PageKeyboard {
@@ -1177,6 +1183,8 @@ export component SettingsWindow inherits Window {
                     search-timezones(q) => { root.search-timezones(q); }
                     toggle-24h(v) => { root.toggle-24h(v); }
                     language-changed(code) => { root.language-changed(code); }
+                    calendar-system-changed(id) => { root.calendar-system-changed(id); }
+                    calendar-dual-toggled(v) => { root.calendar-dual-toggled(v); }
                 }
 
                 if root.active-page == "keyboard": PageKeyboard {

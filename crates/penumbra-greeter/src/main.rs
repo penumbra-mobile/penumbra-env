@@ -232,10 +232,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let cur_lang = penumbra_services::i18n::active_lang_code();
     ui.set_time_text(now.format("%H:%M").to_string().into());
     ui.set_date_text(
-        penumbra_services::i18n::format_localized_date(
-            chrono::Datelike::weekday(&now).num_days_from_monday() as usize,
+        penumbra_services::i18n::format_system_date(
+            chrono::Datelike::year(&now),
             chrono::Datelike::month(&now) as usize,
             chrono::Datelike::day(&now),
+            chrono::Datelike::weekday(&now).num_days_from_monday() as usize,
             true,
             &cur_lang,
         )
@@ -268,10 +269,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let cur_lang = penumbra_services::i18n::active_lang_code();
                 ui.set_time_text(now.format("%H:%M").to_string().into());
                 ui.set_date_text(
-                    penumbra_services::i18n::format_localized_date(
-                        chrono::Datelike::weekday(&now).num_days_from_monday() as usize,
+                    penumbra_services::i18n::format_system_date(
+                        chrono::Datelike::year(&now),
                         chrono::Datelike::month(&now) as usize,
                         chrono::Datelike::day(&now),
+                        chrono::Datelike::weekday(&now).num_days_from_monday() as usize,
                         true,
                         &cur_lang,
                     )

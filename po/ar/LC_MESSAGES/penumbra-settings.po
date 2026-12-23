@@ -1112,3 +1112,33 @@ msgstr "متصل • {}"
 
 msgid "Connected • {}%"
 msgstr "متصل • {}%"
+
+msgid "Calendar system"
+msgstr "نظام التقويم"
+
+msgid "Gregorian (Default)"
+msgstr "الميلادي (الافتراضي)"
+
+msgid "Hijri (Umm al-Qura)"
+msgstr "الهجري (أم القرى)"
+
+msgid "Hijri (Tabular)"
+msgstr "الهجري (الحسابي)"
+
+msgid "Persian (Solar Hijri)"
+msgstr "الفارسي (الهجري الشمسي)"
+
+msgid "Hebrew"
+msgstr "العبري"
+
+msgid "Buddhist"
+msgstr "البوذي"
+
+msgid "Show alongside Gregorian"
+msgstr "العرض بجانب الميلادي"
+
+msgid "Display both Gregorian and alternative calendar dates"
+msgstr "عرض التاريخ الميلادي والتقويم البديل معاً"
+
+msgid "Replace Gregorian date in status/lockscreen"
+msgstr "استبدال التاريخ الميلادي في شريط الحالة وشاشة القفل"
