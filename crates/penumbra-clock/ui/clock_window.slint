@@ -1,4 +1,6 @@
 import { LineEdit, ScrollView } from "std-widgets.slint";
+import { AlertWindow } from "alert_window.slint";
+export { AlertWindow }
 
 export struct AlarmItemData {
     id: int,
@@ -6,6 +8,15 @@ export struct AlarmItemData {
     label: string,
     days-text: string,
     enabled: bool,
+    hour: int,
+    minute: int,
+    mon: bool,
+    tue: bool,
+    wed: bool,
+    thu: bool,
+    fri: bool,
+    sat: bool,
+    sun: bool,
 }
 
 export struct WorldCityData {
@@ -43,6 +54,7 @@ component ClockIcon inherits Rectangle {
         : root.name == "pause" ? @image-url("../../../assets/icons/pause.svg")
         : root.name == "reset" ? @image-url("../../../assets/icons/restart_alt.svg")
         : root.name == "flag" ? @image-url("../../../assets/icons/flag.svg")
+        : root.name == "close" ? @image-url("../../../assets/icons/close.svg")
         : @image-url("../../../assets/icons/check.svg");
 
     width: root.icon-size;
@@ -240,6 +252,7 @@ export component ClockWindow inherits Window {
                     content-width: self.width;
 
                     VerticalLayout {
+                        alignment: start;
                         padding-left: 16px;
                         padding-right: 16px;
                         padding-top: 4px;
@@ -328,7 +341,16 @@ export component ClockWindow inherits Window {
                             TouchArea {
                                 clicked => {
                                     root.edit-alarm-id = alarm.id;
+                                    root.edit-hour = alarm.hour;
+                                    root.edit-minute = alarm.minute;
                                     root.edit-label = alarm.label;
+                                    root.edit-mon = alarm.mon;
+                                    root.edit-tue = alarm.tue;
+                                    root.edit-wed = alarm.wed;
+                                    root.edit-thu = alarm.thu;
+                                    root.edit-fri = alarm.fri;
+                                    root.edit-sat = alarm.sat;
+                                    root.edit-sun = alarm.sun;
                                     root.show-alarm-editor = true;
                                 }
                             }
@@ -440,37 +462,44 @@ export component ClockWindow inherits Window {
                     content-width: self.width;
 
                     VerticalLayout {
+                        alignment: start;
                         padding-left: 16px;
                         padding-right: 16px;
                         padding-top: 4px;
                         padding-bottom: 96px;
                         spacing: 12px;
 
-                        // Local time hero card
                         Rectangle {
-                            border-radius: 32px;
+                            vertical-stretch: 0;
+                            border-radius: 28px;
                             background: root.surface-low;
                             border-width: 1px;
                             border-color: #ffffff14;
                             VerticalLayout {
-                                padding: 22px;
-                                spacing: 6px;
+                                alignment: start;
+                                padding: 20px;
+                                spacing: 4px;
                                 HorizontalLayout {
                                     spacing: 4px;
                                     alignment: start;
+                                    vertical-stretch: 0;
                                     Text {
+                                        horizontal-stretch: 0;
+                                        vertical-stretch: 0;
                                         text: root.local-time-text;
-                                        font-size: 52px;
+                                        font-size: 56px;
                                         font-weight: 700;
                                         color: root.on-surface;
                                         vertical-alignment: bottom;
                                     }
                                     VerticalLayout {
+                                        horizontal-stretch: 0;
+                                        vertical-stretch: 0;
                                         alignment: end;
-                                        padding-bottom: 5px;
+                                        padding-bottom: 7px;
                                         Text {
                                             text: ":" + root.local-secs-text;
-                                            font-size: 24px;
+                                            font-size: 22px;
                                             font-weight: 600;
                                             color: root.primary;
                                             vertical-alignment: bottom;
@@ -481,6 +510,30 @@ export component ClockWindow inherits Window {
                                     text: root.local-date-text;
                                     font-size: 14px;
                                     color: root.on-surface-variant;
+                                }
+                            }
+                        }
+
+                        if root.world-cities.length == 0: Rectangle {
+                            height: 112px;
+                            border-radius: 28px;
+                            background: root.surface-low;
+                            border-width: 1px;
+                            border-color: #ffffff14;
+                            VerticalLayout {
+                                alignment: center;
+                                spacing: 6px;
+                                ClockIcon {
+                                    x: (parent.width - self.width) / 2;
+                                    name: "globe";
+                                    icon-size: 26px;
+                                    icon-color: root.on-surface-variant;
+                                }
+                                Text {
+                                    text: @tr("No world clocks added. Tap + to add a city.");
+                                    font-size: 13px;
+                                    color: root.on-surface-variant;
+                                    horizontal-alignment: center;
                                 }
                             }
                         }
@@ -751,7 +804,7 @@ export component ClockWindow inherits Window {
                                     spacing: 8px;
                                     ClockIcon {
                                         y: (parent.height - self.height) / 2;
-                                        name: root.timer-ringing ? "pause" : (root.timer-running ? "pause" : "play");
+                                        name: root.timer-ringing ? "close" : (root.timer-running ? "pause" : "play");
                                         icon-size: 22px;
                                         icon-color: root.on-primary;
                                     }
@@ -797,16 +850,17 @@ export component ClockWindow inherits Window {
                             font-size: 60px;
                             font-weight: 700;
                             color: root.on-surface;
-                            vertical-alignment: center;
+                            vertical-alignment: bottom;
                         }
                         VerticalLayout {
-                            alignment: center;
-                            padding-top: 22px;
+                            alignment: end;
+                            padding-bottom: 7px;
                             Text {
                                 text: root.sw-cs-text;
                                 font-size: 26px;
                                 font-weight: 700;
                                 color: root.primary;
+                                vertical-alignment: bottom;
                             }
                         }
                     }
@@ -877,6 +931,7 @@ export component ClockWindow inherits Window {
                     vertical-stretch: 1;
                     content-width: self.width;
                     VerticalLayout {
+                        alignment: start;
                         spacing: 8px;
                         for lap in root.sw-laps: Rectangle {
                             height: 48px;
@@ -1077,8 +1132,8 @@ export component ClockWindow inherits Window {
                         { idx: 6, ch: "S", active: root.edit-sun },
                     ]: Rectangle {
                         horizontal-stretch: 1;
-                        height: 40px;
-                        border-radius: 20px;
+                        height: 44px;
+                        border-radius: 22px;
                         background: day.active ? root.primary : root.surface-high;
                         Text {
                             text: day.ch;
@@ -1174,6 +1229,7 @@ export component ClockWindow inherits Window {
                     vertical-stretch: 1;
                     content-width: self.width;
                     VerticalLayout {
+                        alignment: start;
                         spacing: 8px;
                         for city in root.preset-cities: Rectangle {
                             height: 48px;

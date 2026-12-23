@@ -333,6 +333,19 @@ impl ClockState {
         }
     }
 
+    pub fn effective_timer_signed_secs(&self) -> i64 {
+        let Some(ref t) = self.timer else {
+            return 0;
+        };
+        if t.ringing {
+            -((now_epoch_secs().saturating_sub(t.end_epoch_secs)) as i64)
+        } else if t.running {
+            (t.end_epoch_secs.saturating_sub(now_epoch_secs())) as i64
+        } else {
+            t.remaining_secs as i64
+        }
+    }
+
     /// Evaluates alarms and timers against current wall clock.
     /// Returns `(should_ring_now, changed)`.
     pub fn tick_background(&mut self) -> (bool, bool) {

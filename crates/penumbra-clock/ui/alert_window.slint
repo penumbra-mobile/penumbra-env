@@ -1,0 +1,359 @@
+export component AlertWindow inherits Window {
+    title: "Penumbra Alarm";
+    preferred-width: 412px;
+    preferred-height: 841px;
+    background: root.bg-color;
+    default-font-family: "Droid Sans";
+
+    in-out property <color> bg-color: #0b0a0e;
+    in-out property <color> surface: #0b0a0e;
+    in-out property <color> surface-low: #17151d;
+    in-out property <color> surface-high: #27232e;
+    in-out property <color> primary: #d0bcff;
+    in-out property <color> on-primary: #381e72;
+    in-out property <color> primary-container: #4f378b;
+    in-out property <color> on-primary-container: #eaddff;
+    in-out property <color> on-surface: #e3e2e6;
+    in-out property <color> on-surface-variant: #c4c7c5;
+    in-out property <color> error-container: #93000a;
+    in-out property <color> on-error-container: #ffdad6;
+
+    // "alarm" or "timer"
+    in-out property <string> mode: "alarm";
+    in-out property <string> time-text: "07:00";
+    in-out property <string> date-text: "Wednesday, Dec 23";
+    in-out property <string> label-text: "Alarm";
+    in-out property <string> timer-overtime-text: "00:00";
+
+    // Draggable handle state for Android-style slide-to-snooze/dismiss pill
+    private property <length> drag-offset-x: 0px;
+    private property <bool> is-dragging: false;
+
+    callback snooze-alarm();
+    callback dismiss-alarm();
+    callback timer-add-minute();
+    callback timer-stop();
+
+    if root.mode == "alarm": VerticalLayout {
+        padding-left: 24px;
+        padding-right: 24px;
+        padding-top: 48px;
+        padding-bottom: 40px;
+        spacing: 24px;
+        alignment: space-between;
+
+        // Top: Date, current time, and alarm label pill
+        VerticalLayout {
+            spacing: 12px;
+            alignment: center;
+
+            Text {
+                text: root.date-text;
+                font-size: 16px;
+                font-weight: 500;
+                color: root.on-surface-variant;
+                horizontal-alignment: center;
+            }
+
+            Text {
+                text: root.time-text;
+                font-size: 76px;
+                font-weight: 700;
+                color: root.on-surface;
+                horizontal-alignment: center;
+            }
+
+            Rectangle {
+                height: 36px;
+                x: (parent.width - self.width) / 2;
+                width: Math.min(parent.width - 32px, label-row.min-width + 28px);
+                border-radius: 18px;
+                background: root.primary-container;
+
+                label-row := HorizontalLayout {
+                    padding-left: 14px;
+                    padding-right: 14px;
+                    spacing: 8px;
+                    alignment: center;
+
+                    Image {
+                        y: (parent.height - self.height) / 2;
+                        width: 18px;
+                        height: 18px;
+                        source: @image-url("../../../assets/icons/alarm.svg");
+                        colorize: root.on-primary-container;
+                    }
+
+                    Text {
+                        text: root.label-text != "" ? root.label-text : @tr("Alarm");
+                        font-size: 14px;
+                        font-weight: 600;
+                        color: root.on-primary-container;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                }
+            }
+        }
+
+        // Bottom: Android Clock-style Snooze (left) <-> Handle (center) <-> Dismiss (right)
+        VerticalLayout {
+            spacing: 16px;
+
+            Rectangle {
+                height: 88px;
+                border-radius: 44px;
+                background: root.surface-high;
+                border-width: 1px;
+                border-color: #ffffff1a;
+
+                // Left Snooze zone (1-tap or slide-left target)
+                Rectangle {
+                    x: 8px;
+                    y: 8px;
+                    width: 96px;
+                    height: 72px;
+                    border-radius: 36px;
+                    background: snooze-btn.pressed || root.drag-offset-x < -64px ? root.primary-container : transparent;
+                    animate background { duration: 120ms; }
+
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: 2px;
+                        Text {
+                            text: "Zz";
+                            font-size: 18px;
+                            font-weight: 700;
+                            color: snooze-btn.pressed || root.drag-offset-x < -64px ? root.on-primary-container : root.on-surface;
+                            horizontal-alignment: center;
+                        }
+                        Text {
+                            text: @tr("Snooze");
+                            font-size: 11px;
+                            font-weight: 600;
+                            color: snooze-btn.pressed || root.drag-offset-x < -64px ? root.on-primary-container : root.on-surface-variant;
+                            horizontal-alignment: center;
+                        }
+                    }
+
+                    snooze-btn := TouchArea {
+                        clicked => { root.snooze-alarm(); }
+                    }
+                }
+
+                // Right Dismiss zone (1-tap or slide-right target)
+                Rectangle {
+                    x: parent.width - self.width - 8px;
+                    y: 8px;
+                    width: 96px;
+                    height: 72px;
+                    border-radius: 36px;
+                    background: dismiss-btn.pressed || root.drag-offset-x > 64px ? root.primary-container : transparent;
+                    animate background { duration: 120ms; }
+
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: 2px;
+                        Image {
+                            x: (parent.width - self.width) / 2;
+                            width: 22px;
+                            height: 22px;
+                            source: @image-url("../../../assets/icons/close.svg");
+                            colorize: dismiss-btn.pressed || root.drag-offset-x > 64px ? root.on-primary-container : root.on-surface;
+                        }
+                        Text {
+                            text: @tr("Dismiss");
+                            font-size: 11px;
+                            font-weight: 600;
+                            color: dismiss-btn.pressed || root.drag-offset-x > 64px ? root.on-primary-container : root.on-surface-variant;
+                            horizontal-alignment: center;
+                        }
+                    }
+
+                    dismiss-btn := TouchArea {
+                        clicked => { root.dismiss-alarm(); }
+                    }
+                }
+
+                // Center Draggable Alarm Handle
+                Rectangle {
+                    property <length> max-travel: Math.max(40px, (parent.width - self.width) / 2 - 12px);
+                    x: (parent.width - self.width) / 2 + Math.clamp(root.drag-offset-x, -self.max-travel, self.max-travel);
+                    y: 8px;
+                    width: 72px;
+                    height: 72px;
+                    border-radius: 36px;
+                    background: root.primary;
+
+                    animate x { duration: root.is-dragging ? 0ms : 220ms; easing: ease-out; }
+
+                    Image {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        width: 30px;
+                        height: 30px;
+                        source: @image-url("../../../assets/icons/alarm.svg");
+                        colorize: root.on-primary;
+                    }
+
+                    handle-ta := TouchArea {
+                        property <length> start-x: 0px;
+                        pointer-event(ev) => {
+                            if (ev.kind == PointerEventKind.down) {
+                                self.start-x = self.mouse-x;
+                                root.is-dragging = true;
+                            } else if (ev.kind == PointerEventKind.move && root.is-dragging) {
+                                root.drag-offset-x = root.drag-offset-x + (self.mouse-x - self.start-x);
+                            } else if (ev.kind == PointerEventKind.up || ev.kind == PointerEventKind.cancel) {
+                                root.is-dragging = false;
+                                if (root.drag-offset-x <= -64px) {
+                                    root.snooze-alarm();
+                                } else if (root.drag-offset-x >= 64px) {
+                                    root.dismiss-alarm();
+                                }
+                                root.drag-offset-x = 0px;
+                            }
+                        }
+                    }
+                }
+            }
+
+            Text {
+                text: @tr("Slide or tap Snooze / Dismiss");
+                font-size: 12px;
+                color: root.on-surface-variant;
+                horizontal-alignment: center;
+            }
+        }
+    }
+
+    if root.mode == "timer": VerticalLayout {
+        padding-left: 24px;
+        padding-right: 24px;
+        padding-top: 48px;
+        padding-bottom: 40px;
+        spacing: 24px;
+        alignment: space-between;
+
+        VerticalLayout {
+            spacing: 12px;
+            alignment: center;
+
+            Rectangle {
+                height: 36px;
+                x: (parent.width - self.width) / 2;
+                width: timer-chip.min-width + 28px;
+                border-radius: 18px;
+                background: root.primary-container;
+
+                timer-chip := HorizontalLayout {
+                    padding-left: 14px;
+                    padding-right: 14px;
+                    spacing: 8px;
+                    alignment: center;
+
+                    Image {
+                        y: (parent.height - self.height) / 2;
+                        width: 18px;
+                        height: 18px;
+                        source: @image-url("../../../assets/icons/timer.svg");
+                        colorize: root.on-primary-container;
+                    }
+
+                    Text {
+                        text: root.label-text != "" ? root.label-text : @tr("Timer");
+                        font-size: 14px;
+                        font-weight: 600;
+                        color: root.on-primary-container;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+        }
+
+        // Center circular timer ring
+        Rectangle {
+            width: 248px;
+            height: 248px;
+            x: (parent.width - self.width) / 2;
+            border-radius: 124px;
+            background: root.surface-low;
+            border-width: 4px;
+            border-color: root.primary;
+
+            VerticalLayout {
+                alignment: center;
+                spacing: 8px;
+
+                Text {
+                    text: root.timer-overtime-text;
+                    font-size: 56px;
+                    font-weight: 700;
+                    color: root.on-surface;
+                    horizontal-alignment: center;
+                }
+
+                Text {
+                    text: @tr("Time's up!");
+                    font-size: 16px;
+                    font-weight: 600;
+                    color: root.primary;
+                    horizontal-alignment: center;
+                }
+            }
+        }
+
+        // Bottom: +1:00 and Stop pills
+        HorizontalLayout {
+            spacing: 14px;
+
+            Rectangle {
+                horizontal-stretch: 1;
+                height: 68px;
+                border-radius: 34px;
+                background: add1-ta.pressed ? root.surface-low : root.surface-high;
+                border-width: 1px;
+                border-color: #ffffff18;
+
+                Text {
+                    text: "+1:00";
+                    font-size: 18px;
+                    font-weight: 700;
+                    color: root.on-surface;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+
+                add1-ta := TouchArea { clicked => { root.timer-add-minute(); } }
+            }
+
+            Rectangle {
+                horizontal-stretch: 1;
+                height: 68px;
+                border-radius: 34px;
+                background: stop-ta.pressed ? root.primary-container : root.primary;
+
+                HorizontalLayout {
+                    alignment: center;
+                    spacing: 8px;
+                    Image {
+                        y: (parent.height - self.height) / 2;
+                        width: 22px;
+                        height: 22px;
+                        source: @image-url("../../../assets/icons/close.svg");
+                        colorize: stop-ta.pressed ? root.on-primary-container : root.on-primary;
+                    }
+                    Text {
+                        text: @tr("Stop");
+                        font-size: 18px;
+                        font-weight: 700;
+                        color: stop-ta.pressed ? root.on-primary-container : root.on-primary;
+                        vertical-alignment: center;
+                    }
+                }
+
+                stop-ta := TouchArea { clicked => { root.timer-stop(); } }
+            }
+        }
+    }
+}
