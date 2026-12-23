@@ -2,6 +2,7 @@
 
 pub mod args;
 pub mod back_indicator;
+pub mod boot_splash;
 pub mod decorations;
 #[cfg(feature = "native-drm")]
 pub mod native;

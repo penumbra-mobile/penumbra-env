@@ -1,19 +1,26 @@
 #!/bin/sh
 set -eu
 
-# The phrog greeter owns the DRM seat until greetd hands off the session.
-# Release its compositor before Penumbra claims the device natively.
+# The phrog/cage greeter owns the DRM seat until greetd hands off the session.
+# Release its compositor first before painting /dev/fb0 or claiming DRM natively.
 if command -v pkill >/dev/null 2>&1; then
     pkill -TERM -x cage 2>/dev/null || true
     pkill -TERM -u "$(id -u)" -x phoc 2>/dev/null || true
 fi
 
-for _ in 1 2 3 4 5 6 7 8 9 10; do
+for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
     if ! pgrep -x cage >/dev/null 2>&1 && ! pgrep -u "$(id -u)" -x phoc >/dev/null 2>&1; then
         break
     fi
-    sleep 0.2
+    sleep 0.05
 done
+
+# Now that cage has exited and fbcon restored tty1, immediately blank tty1 and
+# animate the Penumbra eclipse logo on /dev/fb0 until penumbra-comp takes DRM.
+printf '\033[2J\033[H\033[?25l' >/dev/tty1 2>/dev/null || true
+if command -v penumbra-comp >/dev/null 2>&1; then
+    penumbra-comp --fb-splash-loop >/dev/null 2>&1 &
+fi
 
 export PENUMBRA_BACKEND=native
 if [ -e /dev/dri/renderD128 ] || [ -e /dev/dri/renderD129 ]; then

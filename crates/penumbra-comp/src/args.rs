@@ -34,6 +34,14 @@ pub struct CliArgs {
     /// Use the phone's native DRM/libseat backend instead of Winit.
     #[arg(long, default_value_t = false)]
     pub native: bool,
+
+    /// Paint the Penumbra boot splash directly to /dev/fb0 and exit immediately.
+    #[arg(long, default_value_t = false)]
+    pub fb_splash: bool,
+
+    /// Continuously animate the Penumbra boot splash on /dev/fb0 until compositor takes DRM.
+    #[arg(long, default_value_t = false)]
+    pub fb_splash_loop: bool,
 }
 
 impl CliArgs {

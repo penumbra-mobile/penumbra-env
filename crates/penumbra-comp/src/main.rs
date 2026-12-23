@@ -13,6 +13,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let _ = tracing::subscriber::set_global_default(subscriber);
 
     let args = CliArgs::parse();
+    if args.fb_splash {
+        penumbra_comp::boot_splash::render_fb0_splash();
+        return Ok(());
+    }
+    if args.fb_splash_loop {
+        penumbra_comp::boot_splash::run_fb0_splash_loop();
+        return Ok(());
+    }
     let mut compositor = PenumbraCompositor::new(args);
     compositor.run()?;
 

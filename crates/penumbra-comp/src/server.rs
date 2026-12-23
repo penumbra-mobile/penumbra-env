@@ -220,6 +220,7 @@ pub struct PenumbraServerState {
     pub qs_backdrop_pipeline: crate::render::QuickSettingsBackdropPipeline,
     /// App drawer slide/blur progress (0.0 closed .. 1.0 open), synced from penumbra-homescreen.
     pub app_drawer_progress: f64,
+    pub boot_splash: crate::boot_splash::BootSplash,
     pub primary_dirty: bool,
     pub external_dirty: bool,
 }
@@ -1016,6 +1017,15 @@ impl PenumbraServerState {
         self.last_nav_spring_tick = Some(now);
         self.advance_nav_spring(dt);
         self.advance_overview_scroll(dt);
+        if self.boot_splash.is_active() {
+            let map_a = layer_map_for_output(&self.output_a);
+            let has_bg = map_a.layers_on(Layer::Background).next().is_some();
+            let has_top = map_a.layers_on(Layer::Top).next().is_some();
+            drop(map_a);
+            if self.boot_splash.update(has_bg && has_top) {
+                self.primary_dirty = true;
+            }
+        }
     }
 
     /// Eases the animated overview carousel towards the shell's target index.
@@ -3257,6 +3267,7 @@ impl PenumbraCompositor {
             card_corner_masks: crate::card_rounding::CardCornerMasks::default(),
             qs_backdrop_pipeline: crate::render::QuickSettingsBackdropPipeline::new(),
             app_drawer_progress: 0.0,
+            boot_splash: crate::boot_splash::BootSplash::new(),
             primary_dirty: true,
             external_dirty: true,
         };
@@ -4031,6 +4042,19 @@ impl PenumbraCompositor {
                     None
                 };
 
+                let (splash_bg, splash_logo) = if state.boot_splash.is_active() {
+                    let (lw, lh) = state.phone_logical_size;
+                    state.boot_splash.render_elements(
+                        renderer,
+                        lw,
+                        lh,
+                        (0, 0),
+                        1.0,
+                    )
+                } else {
+                    (None, None)
+                };
+
                 let mut frame =
                     renderer.render(&mut framebuffer, window_size, Transform::Flipped180)?;
 
@@ -4085,6 +4109,13 @@ impl PenumbraCompositor {
 
                 // LAYER 5: Overlay (e.g. popups / lock / overview overlay, QuickSettings tiles)
                 draw_render_elements(&mut frame, 1.0, &overlay_elements, &[damage])?;
+
+                if let Some(el) = splash_bg {
+                    draw_render_elements::<GlesRenderer, _, _>(&mut frame, 1.0, &[el], &[damage])?;
+                }
+                if let Some(el) = splash_logo {
+                    draw_render_elements::<GlesRenderer, _, _>(&mut frame, 1.0, &[el], &[damage])?;
+                }
 
                 let _ = frame.finish()?;
                 drop(framebuffer);

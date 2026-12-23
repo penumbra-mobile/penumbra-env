@@ -1236,6 +1236,18 @@ fn render_frame(state: &mut NativeState, buffer: &mut Dmabuf, age: usize) -> Res
     };
     let mut damage_clips: Option<Vec<Rectangle<i32, Physical>>> = None;
 
+    let (splash_bg, splash_logo) = if server.boot_splash.is_active() {
+        server.boot_splash.render_elements(
+            renderer,
+            logical_w,
+            logical_h,
+            canvas.offset,
+            scale,
+        )
+    } else {
+        (None, None)
+    };
+
     if scene_tex_id.is_some() || use_cached_backdrop {
         let mut frame = renderer.render(&mut framebuffer, size, server.output_a.current_transform())?;
         frame.clear(Color32F::new(0.02, 0.02, 0.03, 1.0), &[damage])?;
@@ -1291,6 +1303,12 @@ fn render_frame(state: &mut NativeState, buffer: &mut Dmabuf, age: usize) -> Res
         if !back_pill.is_empty() {
             draw_render_elements::<GlesRenderer, _, _>(&mut frame, scale, &back_pill, &[damage])?;
         }
+        if let Some(el) = splash_bg {
+            draw_render_elements::<GlesRenderer, _, _>(&mut frame, scale, &[el], &[damage])?;
+        }
+        if let Some(el) = splash_logo {
+            draw_render_elements::<GlesRenderer, _, _>(&mut frame, scale, &[el], &[damage])?;
+        }
         if server.pending_phone_screenshot || std::path::Path::new("/tmp/take_screenshot").exists() {
             server.pending_phone_screenshot = false;
             let was_file = std::path::Path::new("/tmp/take_screenshot").exists();
@@ -1314,6 +1332,12 @@ fn render_frame(state: &mut NativeState, buffer: &mut Dmabuf, age: usize) -> Res
             }
             // OutputDamageTracker and draw_render_elements expect elements ordered front-to-back.
             let mut tracked: Vec<PhoneElement> = Vec::new();
+            if let Some(el) = splash_logo {
+                tracked.push(PhoneElement::from(el));
+            }
+            if let Some(el) = splash_bg {
+                tracked.push(PhoneElement::from(el));
+            }
             tracked.extend(back_pill.into_iter().map(PhoneElement::from));
             tracked.extend(rot_scrim.into_iter().map(PhoneElement::from));
             tracked.extend(overlay.into_iter().map(PhoneElement::from));
@@ -1402,6 +1426,12 @@ fn render_frame(state: &mut NativeState, buffer: &mut Dmabuf, age: usize) -> Res
             }
             if !back_pill.is_empty() {
                 draw_render_elements::<GlesRenderer, _, _>(&mut frame, scale, &back_pill, &[damage])?;
+            }
+            if let Some(el) = splash_bg {
+                draw_render_elements::<GlesRenderer, _, _>(&mut frame, scale, &[el], &[damage])?;
+            }
+            if let Some(el) = splash_logo {
+                draw_render_elements::<GlesRenderer, _, _>(&mut frame, scale, &[el], &[damage])?;
             }
             if screenshot_req {
                 server.pending_phone_screenshot = false;
@@ -2234,6 +2264,7 @@ pub fn run(_compositor: &mut PenumbraCompositor) -> Result<(), Box<dyn Error>> {
         card_corner_masks: crate::card_rounding::CardCornerMasks::default(),
         qs_backdrop_pipeline: crate::render::QuickSettingsBackdropPipeline::new(),
         app_drawer_progress: 0.0,
+        boot_splash: crate::boot_splash::BootSplash::new(),
         primary_dirty: true,
         external_dirty: true,
     };
@@ -2377,6 +2408,7 @@ pub fn run(_compositor: &mut PenumbraCompositor) -> Result<(), Box<dyn Error>> {
                 && state.server.shell_state.drawer_progress < 0.999)
             || (state.server.app_drawer_progress > 0.001
                 && state.server.app_drawer_progress < 0.999)
+            || state.server.boot_splash.is_animating()
             || (!state.server.screen_blanked && state.server.primary_dirty)
             || (!state.server.screen_blanked && state.server.external_dirty);
         let timeout = if is_animating_or_dragging || has_hold_timer {
@@ -2453,6 +2485,7 @@ pub fn run(_compositor: &mut PenumbraCompositor) -> Result<(), Box<dyn Error>> {
             || state.server.is_nav_animating()
             || state.server.shell_state.drawer_dragging
             || state.server.rotation_anim_start.is_some()
+            || state.server.boot_splash.is_animating()
             || state.server.pending_phone_screenshot;
 
         // 1. Primary Phone Output Frame Rendering
@@ -2461,6 +2494,7 @@ pub fn run(_compositor: &mut PenumbraCompositor) -> Result<(), Box<dyn Error>> {
                 if let Err(error) = render_frame(&mut state, &mut buffer, age as usize) {
                     tracing::error!(error = %error, "Native primary frame render failed");
                 } else {
+                    crate::boot_splash::stop_fb0_splash_loop();
                     state.server.primary_dirty = false;
                     state.last_frame = Instant::now();
                     let _ = state.display.flush_clients();

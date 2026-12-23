@@ -546,8 +546,107 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 ui.set_error_message("".into());
                                 info!("Mock session started successfully!");
                             } else {
-                                // greetd will terminate the greeter process once session takes over
-                                std::process::exit(0);
+                                // Clear tty1 before exiting cage so fbcon never flashes console text,
+                                // write the shared splash epoch timestamp, and animate the eclipse
+                                // for ~140ms before handing off to penumbra-native-session.
+                                if let Ok(mut tty) = std::fs::OpenOptions::new().write(true).open("/dev/tty1") {
+                                    use std::io::Write;
+                                    let _ = tty.write_all(b"\x1b[2J\x1b[H\x1b[?25l");
+                                    let _ = tty.flush();
+                                }
+                                let epoch_ms = std::time::SystemTime::now()
+                                    .duration_since(std::time::UNIX_EPOCH)
+                                    .map(|d| d.as_millis())
+                                    .unwrap_or(0);
+                                {
+                                    use std::os::unix::fs::PermissionsExt;
+                                    let _ = std::fs::write("/dev/shm/penumbra-splash-epoch", epoch_ms.to_string());
+                                    let _ = std::fs::set_permissions(
+                                        "/dev/shm/penumbra-splash-epoch",
+                                        std::fs::Permissions::from_mode(0o666),
+                                    );
+                                }
+
+                                let base_rgba: Vec<u8> = match image::load_from_memory(include_bytes!("../assets/boot_logo.png")) {
+                                    Ok(img) => {
+                                        let (w, h) = (img.width(), img.height());
+                                        let side = 200u32.min(w).min(h);
+                                        let cropped = img.crop_imm((w - side) / 2, (h - side) / 2, side, side);
+                                        cropped
+                                            .resize_exact(240, 240, image::imageops::FilterType::Lanczos3)
+                                            .to_rgba8()
+                                            .into_raw()
+                                    }
+                                    Err(_) => Vec::new(),
+                                };
+                                let mut frame_rgba = base_rgba.clone();
+
+                                let update_splash_frame = move |ui_ref: &GreeterWindow, base: &[u8], out: &mut [u8]| {
+                                    if base.is_empty() {
+                                        return;
+                                    }
+                                    out.copy_from_slice(base);
+                                    let now_ms = std::time::SystemTime::now()
+                                        .duration_since(std::time::UNIX_EPOCH)
+                                        .map(|d| d.as_millis())
+                                        .unwrap_or(epoch_ms);
+                                    let t = (now_ms.saturating_sub(epoch_ms)) as f32 / 1000.0;
+                                    let angle_head = t * 2.8;
+                                    let (cx, cy, ring_r) = (124.0f32, 104.0f32, 35.0f32);
+                                    for y in 60..148usize {
+                                        let dy = y as f32 - cy;
+                                        for x in 80..168usize {
+                                            let dx = x as f32 - cx;
+                                            let radial_diff = ((dx * dx + dy * dy).sqrt() - ring_r).abs();
+                                            if radial_diff > 7.5 {
+                                                continue;
+                                            }
+                                            let radial = (-radial_diff * radial_diff / 9.0).exp();
+                                            let mut diff = (dy.atan2(dx) - angle_head).rem_euclid(std::f32::consts::TAU);
+                                            if diff > std::f32::consts::PI {
+                                                diff -= std::f32::consts::TAU;
+                                            }
+                                            let angular = if diff <= 0.0 {
+                                                (-diff * diff / 1.4).exp()
+                                            } else {
+                                                (-diff * diff / 0.25).exp()
+                                            };
+                                            let glow = radial * angular;
+                                            if glow < 0.02 {
+                                                continue;
+                                            }
+                                            let idx = (y * 240 + x) * 4;
+                                            out[idx] = (out[idx] as u16 + (glow * 255.0) as u16).min(255) as u8;
+                                            out[idx + 1] = (out[idx + 1] as u16 + (glow * 198.0) as u16).min(255) as u8;
+                                            out[idx + 2] = (out[idx + 2] as u16 + (glow * 96.0) as u16).min(255) as u8;
+                                            out[idx + 3] = (out[idx + 3] as u16 + (glow * 230.0) as u16).min(255) as u8;
+                                        }
+                                    }
+                                    let buf = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(out, 240, 240);
+                                    ui_ref.set_launch_splash_image(slint::Image::from_rgba8(buf));
+                                };
+
+                                update_splash_frame(&ui, &base_rgba, &mut frame_rgba);
+                                ui.set_is_launching(true);
+
+                                let splash_timer = slint::Timer::default();
+                                let ui_splash = ui_for_thread.clone();
+                                splash_timer.start(
+                                    slint::TimerMode::Repeated,
+                                    std::time::Duration::from_millis(16),
+                                    move || {
+                                        if let Some(u) = ui_splash.upgrade() {
+                                            update_splash_frame(&u, &base_rgba, &mut frame_rgba);
+                                        }
+                                    },
+                                );
+                                slint::Timer::single_shot(
+                                    std::time::Duration::from_millis(160),
+                                    move || {
+                                        drop(splash_timer);
+                                        std::process::exit(0);
+                                    },
+                                );
                             }
                         }
                         greetd::AuthResult::Failed(err) => {

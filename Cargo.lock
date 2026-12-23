@@ -4474,6 +4474,7 @@ dependencies = [
  "greetd_ipc",
  "i-slint-common",
  "i-slint-core",
+ "image",
  "libc",
  "penumbra-services",
  "serde",
