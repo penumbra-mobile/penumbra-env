@@ -985,7 +985,8 @@ export component MessagingWindow inherits Window {
                     if root.new-recipient == "": Text {
                         text: root.new-protocol == "SMS"
                             ? @tr("Phone number or contact name")
-                            : (root.new-protocol == "XMPP" ? @tr("user@example.org") : @tr("@user:matrix.org or !room"));
+                            : (root.new-protocol == "XMPP" ? @tr("user@example.org")
+                                : (root.new-protocol == "Mattermost" ? @tr("@username or channel_id") : @tr("@user:matrix.org or !room")));
                         font-size: 14px;
                         color: root.on-surface-variant.with-alpha(0.55);
                         vertical-alignment: center;

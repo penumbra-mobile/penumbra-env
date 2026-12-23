@@ -438,6 +438,7 @@ pub enum ShellCommand {
     Back,
     PowerDialog,
     ScreenToggle,
+    IncomingCall(bool),
 }
 
 pub fn parse_commands(text: &str) -> Vec<ShellCommand> {
@@ -452,6 +453,8 @@ pub fn parse_commands(text: &str) -> Vec<ShellCommand> {
                 ("back", _) => Some(ShellCommand::Back),
                 ("power-dialog", _) => Some(ShellCommand::PowerDialog),
                 ("screen-toggle", _) => Some(ShellCommand::ScreenToggle),
+                ("incoming-call", Some("on" | "1" | "true")) => Some(ShellCommand::IncomingCall(true)),
+                ("incoming-call", Some("off" | "0" | "false")) => Some(ShellCommand::IncomingCall(false)),
                 _ => None,
             }
         })

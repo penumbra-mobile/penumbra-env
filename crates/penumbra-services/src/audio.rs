@@ -846,6 +846,11 @@ pub fn start_ringtone_loop() {
             let Some(mut child) = spawn_audio_player(&path) else {
                 break;
             };
+            let pid_path = std::env::var_os("XDG_RUNTIME_DIR")
+                .map(std::path::PathBuf::from)
+                .unwrap_or_else(|| std::path::PathBuf::from("/tmp"))
+                .join("penumbra-ringtone.pid");
+            let _ = std::fs::write(&pid_path, child.id().to_string());
             if let Ok(mut guard) = ACTIVE_SOUND_CHILD.lock() {
                 *guard = Some(child);
             } else {
@@ -884,6 +889,17 @@ pub fn start_ringtone_loop() {
 pub fn stop_ringtone_loop() {
     RINGTONE_LOOP_ACTIVE.store(false, std::sync::atomic::Ordering::SeqCst);
     kill_active_sound_child();
+    let pid_path = std::env::var_os("XDG_RUNTIME_DIR")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from("/tmp"))
+        .join("penumbra-ringtone.pid");
+    if let Ok(pid_str) = std::fs::read_to_string(&pid_path) {
+        let _ = std::fs::remove_file(&pid_path);
+        let pid = pid_str.trim();
+        if !pid.is_empty() {
+            let _ = Command::new("kill").args(["-KILL", pid]).status();
+        }
+    }
 }
 
 /// Reads the current default sink volume as a ratio in `0.0..=1.0`.

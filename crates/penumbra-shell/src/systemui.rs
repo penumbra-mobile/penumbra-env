@@ -1587,18 +1587,27 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         }
     });
 
-    // Incoming cellular call monitor: event-driven D-Bus listener launches `penumbra-calls` immediately on RingingIn
+    // Incoming cellular call monitor: event-driven D-Bus listener wakes the screen,
+    // overrides the lockscreen, and launches/focuses `penumbra-calls` immediately on RingingIn.
     std::thread::spawn(|| {
         let mut seen_ringing = std::collections::HashSet::<String>::new();
+        let mut call_overlay_active = false;
         penumbra_services::telephony::watch_call_events(move || {
             if let Ok(calls) = penumbra_services::telephony::list_active_calls() {
                 let mut current_paths = std::collections::HashSet::<String>::new();
+                let mut has_live_call = false;
                 for c in calls {
                     current_paths.insert(c.path.clone());
+                    if c.state != penumbra_services::telephony::CallState::Terminated {
+                        has_live_call = true;
+                    }
                     if c.state == penumbra_services::telephony::CallState::RingingIn
                         && !seen_ringing.contains(&c.path)
                     {
                         seen_ringing.insert(c.path.clone());
+                        call_overlay_active = true;
+                        let _ = penumbra_shell::ipc::send_command("incoming-call on");
+
                         let already_open = std::fs::read_dir("/proc")
                             .ok()
                             .into_iter()
@@ -1612,7 +1621,6 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
                                 if comm.trim() != "penumbra-calls" {
                                     return false;
                                 }
-                                // Ignore zombie (<defunct>) entries so a dead child never blocks launching.
                                 let Ok(stat) = std::fs::read_to_string(p.join("stat")) else {
                                     return false;
                                 };
@@ -1631,8 +1639,11 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
                         } else {
                             info!("Incoming call from {} ({}): raising existing penumbra-calls", c.number, c.path);
                         }
-                        let _ = penumbra_shell::ipc::send_command("focus-app penumbra-calls");
                     }
+                }
+                if !has_live_call && call_overlay_active {
+                    call_overlay_active = false;
+                    let _ = penumbra_shell::ipc::send_command("incoming-call off");
                 }
                 seen_ringing.retain(|p| current_paths.contains(p));
             }
@@ -1710,6 +1721,8 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
                     a.snoozed_until_epoch = 0;
                 }
             }
+            st.dismiss_ringing_alarm();
+            penumbra_services::audio::stop_ringtone_loop();
             let _ = st.save();
             sync(&st);
         });
@@ -1768,8 +1781,12 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             if changed {
                 let _ = st.save();
             }
+            let is_ringing = st.active_alarm_ringing_id.is_some()
+                || st.timer.as_ref().is_some_and(|t| t.ringing);
             if should_ring {
                 penumbra_services::audio::start_ringtone_loop();
+            } else if !is_ringing {
+                penumbra_services::audio::stop_ringtone_loop();
             }
             sync(&st);
         });

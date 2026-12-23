@@ -220,6 +220,7 @@ pub struct PenumbraServerState {
     pub qs_backdrop_pipeline: crate::render::QuickSettingsBackdropPipeline,
     /// App drawer slide/blur progress (0.0 closed .. 1.0 open), synced from penumbra-homescreen.
     pub app_drawer_progress: f64,
+    pub incoming_call_active: bool,
     pub boot_splash: crate::boot_splash::BootSplash,
     pub primary_dirty: bool,
     pub external_dirty: bool,
@@ -267,6 +268,28 @@ impl PhoneTask {
                 })
             })
             .unwrap_or_default()
+    }
+
+    pub fn title(&self) -> String {
+        self.window
+            .toplevel()
+            .map(|t| {
+                with_states(t.wl_surface(), |states| {
+                    states
+                        .data_map
+                        .get::<XdgToplevelSurfaceData>()
+                        .and_then(|d| d.lock().ok())
+                        .and_then(|d| d.title.clone())
+                        .unwrap_or_default()
+                })
+            })
+            .unwrap_or_default()
+    }
+
+    pub fn is_calls_app(&self) -> bool {
+        let aid = self.app_id().to_lowercase();
+        let ttl = self.title().to_lowercase();
+        aid.contains("calls") || ttl.contains("calls") || ttl == "phone"
     }
 }
 
@@ -400,7 +423,8 @@ impl PenumbraServerState {
         let map_a = layer_map_for_output(&self.output_a);
 
         // 0. If device is locked, lockscreen overlay gets exclusive touch input
-        if self.shell_state.is_locked {
+        // unless an incoming/active call is overriding the lockscreen.
+        if self.shell_state.is_locked && !self.call_overrides_lockscreen() {
             if let Some(l) = map_a.layers().find(|l| l.layer() == Layer::Overlay && l.namespace() == "penumbra-lockscreen") {
                 let geo = map_a.layer_geometry(l).unwrap_or_default();
                 return Some((
@@ -1922,6 +1946,15 @@ impl PenumbraServerState {
         }
     }
 
+    pub fn call_overrides_lockscreen(&self) -> bool {
+        self.incoming_call_active
+            && self.shell_state.mode == PhoneMode::App
+            && self
+                .phone_tasks
+                .first()
+                .is_some_and(|t| t.is_calls_app())
+    }
+
     pub fn focus_task_by_id(&mut self, id: u32) {
         if let Some(idx) = self.phone_tasks.iter().position(|t| t.id == id) {
             let task = self.phone_tasks.remove(idx);
@@ -2009,7 +2042,10 @@ impl PenumbraServerState {
                 if let Some(id) = self
                     .phone_tasks
                     .iter()
-                    .find(|t| t.app_id().to_lowercase().contains(&needle))
+                    .find(|t| {
+                        let aid = t.app_id().to_lowercase();
+                        aid.contains(&needle) || (needle == "penumbra-calls" && aid.contains("calls"))
+                    })
                     .map(|t| t.id)
                 {
                     self.focus_task_by_id(id);
@@ -2039,6 +2075,27 @@ impl PenumbraServerState {
             }
             ShellCommand::ScreenToggle => {
                 self.toggle_screen_blanking();
+            }
+            ShellCommand::IncomingCall(active) => {
+                self.incoming_call_active = active;
+                if active {
+                    if self.screen_blanked {
+                        self.toggle_screen_blanking();
+                    }
+                    self.shell_state.drawer_open = false;
+                    self.shell_state.drawer_progress = 0.0;
+                    self.shell_state.power_dialog_open = false;
+                    self.app_drawer_progress = 0.0;
+                    if let Some(id) = self
+                        .phone_tasks
+                        .iter()
+                        .find(|t| t.is_calls_app())
+                        .map(|t| t.id)
+                    {
+                        self.focus_task_by_id(id);
+                    }
+                }
+                self.primary_dirty = true;
             }
         }
     }
@@ -3267,6 +3324,7 @@ impl PenumbraCompositor {
             card_corner_masks: crate::card_rounding::CardCornerMasks::default(),
             qs_backdrop_pipeline: crate::render::QuickSettingsBackdropPipeline::new(),
             app_drawer_progress: 0.0,
+            incoming_call_active: false,
             boot_splash: crate::boot_splash::BootSplash::new(),
             primary_dirty: true,
             external_dirty: true,
@@ -3684,7 +3742,7 @@ impl PenumbraCompositor {
                             .filter(|l| l.namespace() != "penumbra-keyboard" || keyboard_open)
                             .filter(|l| {
                                 if l.namespace() == "penumbra-lockscreen" {
-                                    state.shell_state.is_locked
+                                    state.shell_state.is_locked && !state.call_overrides_lockscreen()
                                 } else if l.namespace() == "penumbra-quick-settings" {
                                     !state.shell_state.is_locked
                                 } else {

@@ -1095,7 +1095,7 @@ fn render_frame(state: &mut NativeState, buffer: &mut Dmabuf, age: usize) -> Res
         || server.shell_state.drawer_progress > 0.001
         || server.shell_state.power_dialog_open
         || server.shell_state.volume_modal_open
-        || server.shell_state.is_locked
+        || (server.shell_state.is_locked && !server.call_overrides_lockscreen())
     {
         layer_elements(renderer, &server.output_a, canvas, Layer::Overlay)
     } else {
@@ -2264,6 +2264,7 @@ pub fn run(_compositor: &mut PenumbraCompositor) -> Result<(), Box<dyn Error>> {
         card_corner_masks: crate::card_rounding::CardCornerMasks::default(),
         qs_backdrop_pipeline: crate::render::QuickSettingsBackdropPipeline::new(),
         app_drawer_progress: 0.0,
+        incoming_call_active: false,
         boot_splash: crate::boot_splash::BootSplash::new(),
         primary_dirty: true,
         external_dirty: true,

@@ -463,16 +463,17 @@ export component ClockWindow inherits Window {
                                         font-size: 52px;
                                         font-weight: 700;
                                         color: root.on-surface;
-                                        vertical-alignment: center;
+                                        vertical-alignment: bottom;
                                     }
                                     VerticalLayout {
                                         alignment: end;
-                                        padding-bottom: 8px;
+                                        padding-bottom: 5px;
                                         Text {
                                             text: ":" + root.local-secs-text;
                                             font-size: 24px;
                                             font-weight: 600;
                                             color: root.primary;
+                                            vertical-alignment: bottom;
                                         }
                                     }
                                 }
