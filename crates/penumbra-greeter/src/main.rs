@@ -169,6 +169,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         available_sessions.len()
     );
 
+    let lang = penumbra_services::i18n::active_lang_code();
+    let _ = slint::select_bundled_translation(if lang == "en" { "" } else { &lang });
+
     // Initialize Slint UI
     let ui = GreeterWindow::new()?;
 
@@ -226,8 +229,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Update initial time and status
     let now = chrono::Local::now();
+    let cur_lang = penumbra_services::i18n::active_lang_code();
     ui.set_time_text(now.format("%H:%M").to_string().into());
-    ui.set_date_text(now.format("%A, %B %-d").to_string().into());
+    ui.set_date_text(
+        penumbra_services::i18n::format_localized_date(
+            chrono::Datelike::weekday(&now).num_days_from_monday() as usize,
+            chrono::Datelike::month(&now) as usize,
+            chrono::Datelike::day(&now),
+            true,
+            &cur_lang,
+        )
+        .into(),
+    );
 
     if let Some(bat) = read_battery_percentage() {
         ui.set_battery_text(format!("{}%", bat).into());
@@ -252,8 +265,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         move || {
             if let Some(ui) = ui_weak.upgrade() {
                 let now = chrono::Local::now();
+                let cur_lang = penumbra_services::i18n::active_lang_code();
                 ui.set_time_text(now.format("%H:%M").to_string().into());
-                ui.set_date_text(now.format("%A, %B %-d").to_string().into());
+                ui.set_date_text(
+                    penumbra_services::i18n::format_localized_date(
+                        chrono::Datelike::weekday(&now).num_days_from_monday() as usize,
+                        chrono::Datelike::month(&now) as usize,
+                        chrono::Datelike::day(&now),
+                        true,
+                        &cur_lang,
+                    )
+                    .into(),
+                );
 
                 if let Some(bat) = read_battery_percentage() {
                     ui.set_battery_text(format!("{}%", bat).into());

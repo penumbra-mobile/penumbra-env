@@ -1,0 +1,76 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: penumbra-contacts 0.1.0\n"
+"MIME-Version: 1.0\n"
+"Language: ar\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Contacts"
+msgstr "جهات الاتصال"
+
+msgid "Add"
+msgstr "إضافة"
+
+msgid "Search contacts or numbers"
+msgstr "ابحث عن جهات اتصال أو أرقام"
+
+msgid "No matching contacts"
+msgstr "لا توجد جهات اتصال مطابقة"
+
+msgid "No contacts yet"
+msgstr "لا توجد جهات اتصال بعد"
+
+msgid "Edit"
+msgstr "تعديل"
+
+msgid "Call"
+msgstr "اتصال"
+
+msgid "Message"
+msgstr "رسالة"
+
+msgid "Phone"
+msgstr "الهاتف"
+
+msgid "Email"
+msgstr "البريد الإلكتروني"
+
+msgid "Notes"
+msgstr "ملاحظات"
+
+msgid "Cancel"
+msgstr "إلغاء"
+
+msgid "New contact"
+msgstr "جهة اتصال جديدة"
+
+msgid "Edit contact"
+msgstr "تعديل جهة الاتصال"
+
+msgid "Save"
+msgstr "حفظ"
+
+msgid "Name"
+msgstr "الاسم"
+
+msgid "Full name"
+msgstr "الاسم الكامل"
+
+msgid "Phone number"
+msgstr "رقم الهاتف"
+
+msgid "Email address"
+msgstr "عنوان البريد الإلكتروني"
+
+msgid "Optional notes"
+msgstr "ملاحظات اختيارية"
+
+msgid "Add contact"
+msgstr "إضافة جهة اتصال"
+
+msgid "Choose a contact from the left or add a new one"
+msgstr "اختر جهة اتصال من القائمة أو أضف واحدة جديدة"
+
+msgid "Select a contact"
+msgstr "اختر جهة اتصال"

@@ -203,15 +203,7 @@ pub fn load_palette() -> Palette {
 }
 
 pub fn active_lang_code() -> String {
-    for var in ["LC_ALL", "LC_MESSAGES", "LANG"] {
-        if let Ok(val) = std::env::var(var) {
-            let code = val.split(['.', '_', '@']).next().unwrap_or("").trim();
-            if !code.is_empty() && code != "C" && code != "POSIX" {
-                return code.to_lowercase();
-            }
-        }
-    }
-    "en".to_string()
+    penumbra_services::i18n::active_lang_code()
 }
 
 pub fn now_epoch_secs() -> u64 {

@@ -126,7 +126,7 @@ export component NotificationCard inherits Rectangle {
                     }
 
                     Text {
-                        text: root.data.time-text != "" ? root.data.time-text : "now";
+                        text: root.data.time-text != "" ? root.data.time-text : @tr("now");
                         font-size: Theme.font-caption;
                         font-weight: 500;
                         color: Theme.on-surface-variant;

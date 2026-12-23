@@ -1,0 +1,601 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: penumbra-messaging 0.1.0\n"
+"MIME-Version: 1.0\n"
+"Language: ar\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Messages"
+msgstr "الرسائل"
+
+msgid "Contacts"
+msgstr "جهات الاتصال"
+
+msgid "New"
+msgstr "جديد"
+
+msgid "No conversations yet"
+msgstr "لا توجد محادثات بعد"
+
+msgid "New conversation"
+msgstr "محادثة جديدة"
+
+msgid "Enter name or phone number"
+msgstr "أدخل الاسم أو رقم الهاتف"
+
+msgid "Start chat with "
+msgstr "بدء محادثة مع "
+
+msgid "No messages yet"
+msgstr "لا توجد رسائل بعد"
+
+msgid "Text message"
+msgstr "رسالة نصية"
+
+msgid " replies in thread"
+msgstr " ردود في السلسلة"
+
+msgid "+ Add"
+msgstr "+ إضافة"
+
+msgid "1 reply in thread"
+msgstr "رد واحد في السلسلة"
+
+msgid "@alice or channel_id"
+msgstr "@alice أو معرّف القناة"
+
+msgid "@alice:matrix.org"
+msgstr "@alice:matrix.org"
+
+msgid "@alice:matrix.org or #room:matrix.org"
+msgstr "@alice:matrix.org أو #room:matrix.org"
+
+msgid "@room mention alerts"
+msgstr "تنبيهات ذكر @room"
+
+msgid "@user:matrix.org or !room"
+msgstr "@user:matrix.org أو !room"
+
+msgid "@username or channel_id"
+msgstr "@username أو معرّف القناة"
+
+msgid "Account Details"
+msgstr "تفاصيل الحساب"
+
+msgid "Account enabled"
+msgstr "الحساب مفعل"
+
+msgid "Accounts"
+msgstr "الحسابات"
+
+msgid "Accounts (SMS, XMPP, Matrix)"
+msgstr "الحسابات (SMS, XMPP, Matrix)"
+
+msgid "Add Account"
+msgstr "إضافة حساب"
+
+msgid "All accounts"
+msgstr "كل الحسابات"
+
+msgid "All rooms"
+msgstr "كل الغرف"
+
+msgid "Attach Photo or File"
+msgstr "إرفاق صورة أو ملف"
+
+msgid "Attach file"
+msgstr "إرفاق ملف"
+
+msgid "Auto-download MMS"
+msgstr "تنزيل MMS تلقائياً"
+
+msgid "Auto-download media"
+msgstr "تنزيل الوسائط تلقائياً"
+
+msgid "Auto-trust verified devices"
+msgstr "الوثوق بالأجهزة المتحقق منها تلقائياً"
+
+msgid "Back to chats"
+msgstr "العودة للمحادثات"
+
+msgid "Block / Ignore User"
+msgstr "حظر / تجاهل المستخدم"
+
+msgid "Browse Public Room Directory"
+msgstr "تصفح دليل الغرف العامة"
+
+msgid "Compact"
+msgstr "مضغوط"
+
+msgid "Convert ASCII emoticons"
+msgstr "تحويل رموز ASCII التعبيرية"
+
+msgid "Copy Username / ID"
+msgstr "نسخ اسم المستخدم / المعرّف"
+
+msgid "Copy matrix.to Room Link"
+msgstr "نسخ رابط الغرفة matrix.to"
+
+msgid "Copy text"
+msgstr "نسخ النص"
+
+msgid "Create Matrix Room"
+msgstr "إنشاء غرفة Matrix"
+
+msgid "Custom Server (Optional)"
+msgstr "خادم مخصص (اختياري)"
+
+msgid "Default"
+msgstr "افتراضي"
+
+msgid "Default Country Code (e.g. +1)"
+msgstr "رمز الدولة الافتراضي (مثال: +966)"
+
+msgid "Delete conversation?"
+msgstr "حذف المحادثة؟"
+
+msgid "Delete message"
+msgstr "حذف الرسالة"
+
+msgid "Delivery reports"
+msgstr "تقارير التسليم"
+
+msgid "Device Verification"
+msgstr "التحقق من الجهاز"
+
+msgid "Device Verification & Keys"
+msgstr "التحقق من الجهاز والمفاتيح"
+
+msgid "Devices Verified ✓"
+msgstr "تم التحقق من الأجهزة ✓"
+
+msgid "Direct Message"
+msgstr "رسالة مباشرة"
+
+msgid "Display Name"
+msgstr "اسم العرض"
+
+msgid "Edit XMPP message"
+msgstr "تعديل رسالة XMPP"
+
+msgid "Edit message"
+msgstr "تعديل الرسالة"
+
+msgid "Editing XMPP message"
+msgstr "تعديل رسالة XMPP"
+
+msgid "Editing message"
+msgstr "تعديل الرسالة"
+
+msgid "Editing post"
+msgstr "تعديل المنشور"
+
+msgid "Enable Megolm End-to-End Encryption"
+msgstr "تفعيل التشفير التام Megolm"
+
+msgid "Enable account"
+msgstr "تفعيل الحساب"
+
+msgid "Encryption & Security"
+msgstr "التشفير والأمان"
+
+msgid "End-to-End Encrypted (Megolm)"
+msgstr "مشفر تشفيراً تاماً (Megolm)"
+
+msgid "Enter @username for DM or Channel ID"
+msgstr "أدخل @username للرسالة المباشرة أو معرّف القناة"
+
+msgid "Enter a phone number above or add contacts first."
+msgstr "أدخل رقم هاتف أعلاه أو أضف جهات اتصال أولاً."
+
+msgid "Enter contact JID or MUC room address"
+msgstr "أدخل معرّف JID أو عنوان غرفة MUC"
+
+msgid "Explore Matrix Rooms"
+msgstr "استكشاف غرف Matrix"
+
+msgid "Forward"
+msgstr "إعادة توجيه"
+
+msgid "General Settings"
+msgstr "الإعدادات العامة"
+
+msgid "Gestures"
+msgstr "الإيماءات"
+
+msgid "Hide"
+msgstr "إخفاء"
+
+msgid "Homeserver URL (optional)"
+msgstr "رابط الخادم الرئيسي (اختياري)"
+
+msgid "Invite"
+msgstr "دعوة"
+
+msgid "JID (alice@example.org)"
+msgstr "معرّف JID (alice@example.org)"
+
+msgid "Join"
+msgstr "انضمام"
+
+msgid "Large"
+msgstr "كبير"
+
+msgid "Leave Room"
+msgstr "مغادرة الغرفة"
+
+msgid "Load My Devices"
+msgstr "تحميل أجهزتي"
+
+msgid "Load older messages"
+msgstr "تحميل رسائل أقدم"
+
+msgid "Load older posts"
+msgstr "تحميل منشورات أقدم"
+
+msgid "Loading video..."
+msgstr "جاري تحميل الفيديو..."
+
+msgid "Local Alias"
+msgstr "الاسم المستعار المحلي"
+
+msgid "Login ID / Username: "
+msgstr "معرّف الدخول / اسم المستخدم: "
+
+msgid "MAM history archive sync"
+msgstr "مزامنة أرشيف MAM"
+
+msgid "Matrix Account Settings"
+msgstr "إعدادات حساب Matrix"
+
+msgid "Matrix ID (@alice:matrix.org)"
+msgstr "معرّف Matrix (@alice:matrix.org)"
+
+msgid "Matrix Room Directory"
+msgstr "دليل غرف Matrix"
+
+msgid "Mattermost Account"
+msgstr "حساب Mattermost"
+
+msgid "Mattermost Channel"
+msgstr "قناة Mattermost"
+
+msgid "Media cache"
+msgstr "ذاكرة الوسائط المؤقتة"
+
+msgid "Members"
+msgstr "الأعضاء"
+
+msgid "Mentions"
+msgstr "الإشارات"
+
+msgid "Message channel..."
+msgstr "إرسال رسالة للقناة..."
+
+msgid "Message text size"
+msgstr "حجم نص الرسالة"
+
+msgid "New Conversation / Room"
+msgstr "محادثة / غرفة جديدة"
+
+msgid "New room name (optional)"
+msgstr "اسم الغرفة الجديد (اختياري)"
+
+msgid "No XMPP messages yet."
+msgstr "لا توجد رسائل XMPP بعد."
+
+msgid "No files found in Pictures, Screenshots, or Downloads."
+msgstr "لم يتم العثور على ملفات في الصور أو لقطات الشاشة أو التنزيلات."
+
+msgid "No matching conversations"
+msgstr "لا توجد محادثات مطابقة"
+
+msgid "No messages yet. Say hello!"
+msgstr "لا توجد رسائل بعد. قل مرحباً!"
+
+msgid "No peer devices loaded yet. Load your Matrix devices to start emoji verification with Element X."
+msgstr "لم يتم تحميل الأجهزة المقابلة بعد. حمّل أجهزة Matrix لبدء التحقق بالرموز."
+
+msgid "Not sent"
+msgstr "لم يُرسل"
+
+msgid "OFF"
+msgstr "إيقاف"
+
+msgid "OMEMO encrypted message"
+msgstr "رسالة مشفرة بـ OMEMO"
+
+msgid "OMEMO encryption"
+msgstr "تشفير OMEMO"
+
+msgid "ON"
+msgstr "تشغيل"
+
+msgid "Open / Join Matrix Chat"
+msgstr "فتح / الانضمام لمحادثة Matrix"
+
+msgid "Open Mattermost Chat"
+msgstr "فتح محادثة Mattermost"
+
+msgid "Open XMPP Chat / Join MUC"
+msgstr "فتح محادثة XMPP / الانضمام لـ MUC"
+
+msgid "Paste your Matrix Recovery Key (Es...) from Element X to restore room keys."
+msgstr "الصق مفتاح الاسترداد (Es...) من Element X لاستعادة مفاتيح الغرف."
+
+msgid "Phone number or contact name"
+msgstr "رقم الهاتف أو اسم جهة الاتصال"
+
+msgid "Pin / unpin"
+msgstr "تثبيت / إلغاء التثبيت"
+
+msgid "Poll"
+msgstr "استطلاع"
+
+msgid "Privacy & Messaging"
+msgstr "الخصوصية والرسائل"
+
+msgid "Profile"
+msgstr "الملف الشخصي"
+
+msgid "Protocol & Homeserver"
+msgstr "البروتوكول والخادم الرئيسي"
+
+msgid "Queued"
+msgstr "في الانتظار"
+
+msgid "Quote"
+msgstr "اقتباس"
+
+msgid "Recovery Key (Unlock History)"
+msgstr "مفتاح الاسترداد (فتح السجل)"
+
+msgid "Remove"
+msgstr "إزالة"
+
+msgid "Remove XMPP Account"
+msgstr "إزالة حساب XMPP"
+
+msgid "Remove account?"
+msgstr "إزالة الحساب؟"
+
+msgid "Reply"
+msgstr "رد"
+
+msgid "Resource"
+msgstr "المورد"
+
+msgid "Room Details"
+msgstr "تفاصيل الغرفة"
+
+msgid "Room name (optional, for new rooms)"
+msgstr "اسم الغرفة (اختياري، للغرف الجديدة)"
+
+msgid "SAS"
+msgstr "SAS"
+
+msgid "SAS Verification"
+msgstr "التحقق عبر SAS"
+
+msgid "SIM / SMS enabled"
+msgstr "شريحة SIM / SMS مفعلة"
+
+msgid "SMS / MMS Settings"
+msgstr "إعدادات SMS / MMS"
+
+msgid "Save Matrix Account"
+msgstr "حفظ حساب Matrix"
+
+msgid "Save SMS Settings"
+msgstr "حفظ إعدادات SMS"
+
+msgid "Save XMPP Account"
+msgstr "حفظ حساب XMPP"
+
+msgid "Search conversations (Ctrl+K)"
+msgstr "البحث في المحادثات (Ctrl+K)"
+
+msgid "Search in room"
+msgstr "البحث في الغرفة"
+
+msgid "Search posts..."
+msgstr "البحث في المنشورات..."
+
+msgid "Search public rooms..."
+msgstr "البحث في الغرف العامة..."
+
+msgid "Security & Encryption"
+msgstr "الأمان والتشفير"
+
+msgid "Select a conversation"
+msgstr "اختر محادثة"
+
+msgid "Send Room Invite"
+msgstr "إرسال دعوة للغرفة"
+
+msgid "Send message"
+msgstr "إرسال رسالة"
+
+msgid "Send read receipts"
+msgstr "إرسال إيصالات القراءة"
+
+msgid "Send typing indicators"
+msgstr "إرسال مؤشرات الكتابة"
+
+msgid "Server URL (https://chat.example.com)"
+msgstr "رابط الخادم (https://chat.example.com)"
+
+msgid "Server host (optional, e.g. jabber.org:5222)"
+msgstr "مضيف الخادم (اختياري)"
+
+msgid "Show"
+msgstr "إظهار"
+
+msgid "Sign In & Add Account"
+msgstr "تسجيل الدخول وإضافة حساب"
+
+msgid "Sign Out / Remove Account"
+msgstr "تسجيل الخروج / إزالة الحساب"
+
+msgid "Signing in..."
+msgstr "جاري تسجيل الدخول..."
+
+msgid "Smileys"
+msgstr "وجوه تعبيرية"
+
+msgid "Spaces"
+msgstr "المساحات"
+
+msgid "Symbols"
+msgstr "الرموز"
+
+msgid "System notifications"
+msgstr "إشعارات النظام"
+
+msgid "Tap to verify devices"
+msgstr "انقر للتحقق من الأجهزة"
+
+msgid "Text message (SMS)"
+msgstr "رسالة نصية (SMS)"
+
+msgid "They Match"
+msgstr "متطابقان"
+
+msgid "This removes all messages in this thread from your device."
+msgstr "سيؤدي هذا إلى إزالة جميع الرسائل في هذه السلسلة من جهازك."
+
+msgid "To:"
+msgstr "إلى:"
+
+msgid "Unblock User"
+msgstr "إلغاء حظر المستخدم"
+
+msgid "Unlock Encrypted History"
+msgstr "فتح السجل المشفر"
+
+msgid "Unlock Encrypted History (Recovery Key)"
+msgstr "فتح السجل المشفر (مفتاح الاسترداد)"
+
+msgid "Unread conversations stay pinned at the top across SMS, XMPP, and Matrix"
+msgstr "تبقى المحادثات غير المقروءة مثبتة في الأعلى"
+
+msgid "Update Password (Optional)"
+msgstr "تحديث كلمة المرور (اختياري)"
+
+msgid "Update Password or Personal Access Token"
+msgstr "تحديث كلمة المرور أو رمز الوصول"
+
+msgid "Username or email"
+msgstr "اسم المستخدم أو البريد الإلكتروني"
+
+msgid "Verified"
+msgstr "تم التحقق"
+
+msgid "Verify"
+msgstr "تحقق"
+
+msgid "Verify Session & Devices (SAS)"
+msgstr "التحقق من الجلسة والأجهزة (SAS)"
+
+msgid "Verify With Another Device (SAS)"
+msgstr "التحقق مع جهاز آخر (SAS)"
+
+msgid "Video"
+msgstr "فيديو"
+
+msgid "Video Call"
+msgstr "مكالمة فيديو"
+
+msgid "Video call"
+msgstr "مكالمة فيديو"
+
+msgid "View Profile"
+msgstr "عرض الملف الشخصي"
+
+msgid "Voice"
+msgstr "صوت"
+
+msgid "Voice Call"
+msgstr "مكالمة صوتية"
+
+msgid "Voice call"
+msgstr "مكالمة صوتية"
+
+msgid "Waiting for key exchange: "
+msgstr "في انتظار تبادل المفاتيح: "
+
+msgid "XMPP Account (Dino)"
+msgstr "حساب XMPP (Dino)"
+
+msgid "XMPP Address (JID): "
+msgstr "عنوان XMPP (JID): "
+
+msgid "You"
+msgstr "أنت"
+
+msgid "You are invited to this Matrix room"
+msgstr "تمت دعوتك إلى غرفة Matrix هذه"
+
+msgid "You don't have permission to send messages here"
+msgstr "ليس لديك إذن لإرسال رسائل هنا"
+
+msgid "You have not joined any spaces yet"
+msgstr "لم تنضم إلى أي مساحات بعد"
+
+msgid "edited"
+msgstr "معدّل"
+
+msgid "pinned"
+msgstr "مثبّت"
+
+msgid "rooms"
+msgstr "غرف"
+
+msgid "unread"
+msgstr "غير مقروء"
+
+msgid "user@domain.tld or room@conference.domain.tld"
+msgstr "user@domain.tld أو room@conference.domain.tld"
+
+msgid "user@example.org"
+msgstr "user@example.org"
+
+msgid "All"
+msgstr "الكل"
+
+msgid "Cancel"
+msgstr "إلغاء"
+
+msgid "Clear"
+msgstr "مسح"
+
+msgid "Delete"
+msgstr "حذف"
+
+msgid "Message"
+msgstr "رسالة"
+
+msgid "Mute"
+msgstr "كتم"
+
+msgid "Muted"
+msgstr "مكتوم"
+
+msgid "Notifications"
+msgstr "الإشعارات"
+
+msgid "Open"
+msgstr "فتح"
+
+msgid "Password"
+msgstr "كلمة المرور"
+
+msgid "Save"
+msgstr "حفظ"
+
+msgid "Speaker"
+msgstr "مكبر الصوت"
+
+msgid "Storage"
+msgstr "التخزين"

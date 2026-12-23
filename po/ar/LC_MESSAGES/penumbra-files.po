@@ -1,0 +1,73 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: penumbra-files 0.1.0\n"
+"Language: ar\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Files"
+msgstr "الملفات"
+
+msgid "{} selected"
+msgstr "{} محدد"
+
+msgid "Deselect All"
+msgstr "إلغاء تحديد الكل"
+
+msgid "Select All"
+msgstr "تحديد الكل"
+
+msgid "Search in folder..."
+msgstr "البحث في المجلد..."
+
+msgid "Hide Hidden"
+msgstr "إخفاء المخفية"
+
+msgid "Show Hidden"
+msgstr "إظهار المخفية"
+
+msgid "Trash is empty"
+msgstr "سلة المهملات فارغة"
+
+msgid "Folder is empty"
+msgstr "المجلد فارغ"
+
+msgid "Paste"
+msgstr "لصق"
+
+msgid "Empty Trash"
+msgstr "إفراغ المهملات"
+
+msgid "{} items"
+msgstr "{} عناصر"
+
+msgid "File name..."
+msgstr "اسم الملف..."
+
+msgid "Cancel"
+msgstr "إلغاء"
+
+msgid "Save"
+msgstr "حفظ"
+
+msgid "Select Folder"
+msgstr "اختر مجلداً"
+
+msgid "Open"
+msgstr "فتح"
+
+msgid "New Folder"
+msgstr "مجلد جديد"
+
+msgid "Rename"
+msgstr "إعادة تسمية"
+
+msgid "Folder name"
+msgstr "اسم المجلد"
+
+msgid "New name"
+msgstr "اسم جديد"
+
+msgid "Confirm"
+msgstr "تأكيد"

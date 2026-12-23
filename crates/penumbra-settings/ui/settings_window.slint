@@ -5,23 +5,60 @@ import { TopBarNav } from "components/top_bar_nav.slint";
 import { DesktopSidebar } from "components/desktop_sidebar.slint";
 import { PageMain, SearchResultData } from "pages/page_main.slint";
 import { PageWifi, WifiApData } from "pages/page_wifi.slint";
-import { PageMobile, ApnEntryData, ESimProfileData } from "pages/page_mobile.slint";
+import {
+    PageMobile,
+    ApnEntryData,
+    ESimProfileData,
+} from "pages/page_mobile.slint";
 import { PageBluetooth, BtDeviceData } from "pages/page_bluetooth.slint";
 import { PageCarProjection } from "pages/page_car_projection.slint";
-import { PageWirelessDisplays, WirelessDisplaySink } from "pages/page_wireless_displays.slint";
+import {
+    PageWirelessDisplays,
+    WirelessDisplaySink,
+} from "pages/page_wireless_displays.slint";
 import { PageDisplay, DisplayItemData } from "pages/page_display.slint";
 import { PageAppearance, WallpaperEntry } from "pages/page_appearance.slint";
 import { PageApps, InstalledAppData } from "pages/page_apps.slint";
-import { PageNotifications, NotificationHistoryData } from "pages/page_notifications.slint";
+import {
+    PageNotifications,
+    NotificationHistoryData,
+} from "pages/page_notifications.slint";
 import { PageStorage, StorageMountData } from "pages/page_storage.slint";
 import { PageDateTime } from "pages/page_datetime.slint";
 import { PageBattery } from "pages/page_battery.slint";
-import { PageSound, AudioDeviceData, AudioProfileData, AudioStreamData, SoundOptionData } from "pages/page_sound.slint";
+import {
+    PageSound,
+    AudioDeviceData,
+    AudioProfileData,
+    AudioStreamData,
+    SoundOptionData,
+} from "pages/page_sound.slint";
 import { PageAbout } from "pages/page_about.slint";
-import { PageKeyboard, VirtualKeyboardData, PhysicalKeyboardData } from "pages/page_keyboard.slint";
+import {
+    PageKeyboard,
+    VirtualKeyboardData,
+    PhysicalKeyboardData,
+    InputLanguageData,
+} from "pages/page_keyboard.slint";
 import { PageSecurity } from "pages/page_security.slint";
 
-export { WifiApData, ApnEntryData, ESimProfileData, BtDeviceData, SearchResultData, VirtualKeyboardData, PhysicalKeyboardData, DisplayItemData, WallpaperEntry, AudioDeviceData, AudioProfileData, AudioStreamData, InstalledAppData, NotificationHistoryData, StorageMountData }
+export {
+    WifiApData,
+    ApnEntryData,
+    ESimProfileData,
+    BtDeviceData,
+    SearchResultData,
+    VirtualKeyboardData,
+    PhysicalKeyboardData,
+    DisplayItemData,
+    WallpaperEntry,
+    AudioDeviceData,
+    AudioProfileData,
+    AudioStreamData,
+    InstalledAppData,
+    NotificationHistoryData,
+    StorageMountData,
+}
 
 // Component: SettingsWindow
 // Convergent Universal Settings Application Window.
@@ -116,6 +153,7 @@ export component SettingsWindow inherits Window {
     in-out property <bool> themed-icons: false;
     in-out property <string> icon-shape: "squircle";
     in-out property <string> current-language: "en";
+    in-out property <bool> is-rtl: false;
     callback language-changed(string);
     in property <[WallpaperEntry]> wallpaper-list: [];
     in property <[string]> wallpaper-folders: [];
@@ -261,6 +299,8 @@ export component SettingsWindow inherits Window {
     // Keyboards
     in property <[VirtualKeyboardData]> virtual-keyboards: [];
     in property <[PhysicalKeyboardData]> physical-keyboards: [];
+    in property <[InputLanguageData]> input-languages: [];
+    callback toggle-input-language(string, bool);
     in-out property <bool> hide-on-physical-keyboard: true;
 
     // Security & Lock
@@ -333,9 +373,15 @@ export component SettingsWindow inherits Window {
     in property <string> dt-current-time: "--:--";
     in property <string> dt-current-date: "Today";
     in property <string> dt-timezone: "UTC";
+    in property <string> dt-dst-label: "UTC +00:00";
     in-out property <bool> dt-ntp-enabled: true;
+    in-out property <bool> dt-auto-timezone: false;
     in-out property <bool> dt-use-24h: true;
+    in property <[string]> dt-available-timezones: [];
     callback toggle-ntp(bool);
+    callback toggle-auto-timezone(bool);
+    callback timezone-selected(string);
+    callback search-timezones(string);
     callback toggle-24h(bool);
 
     // Mobile slide animation
@@ -346,23 +392,23 @@ export component SettingsWindow inherits Window {
     }
 
     property <string> current-title:
-        root.active-page == "wifi" ? "Internet & Wi-Fi" :
-        root.active-page == "mobile" ? "Mobile network & eSIM" :
-        root.active-page == "bluetooth" ? "Connected Devices" :
-        root.active-page == "car-projection" ? "Car Projection" :
-        root.active-page == "wireless-displays" ? "Wireless Displays" :
-        root.active-page == "display" ? "Displays & Convergence" :
-        root.active-page == "appearance" ? "Wallpaper & style" :
-        root.active-page == "apps" ? "Apps" :
-        root.active-page == "notifications" ? "Notifications" :
-        root.active-page == "storage" ? "Storage" :
-        root.active-page == "datetime" ? "Date, time & language" :
-        root.active-page == "battery" ? "Battery & Power" :
-        root.active-page == "sound" ? "Sound & Vibration" :
-        root.active-page == "about" ? "About Device" :
-        root.active-page == "keyboard" ? "Keyboard & Input" :
-        root.active-page == "security" ? "Security & Lock" :
-        "Settings";
+        root.active-page == "wifi" ? @tr("Internet & Wi-Fi") :
+        root.active-page == "mobile" ? @tr("Mobile network & eSIM") :
+        root.active-page == "bluetooth" ? @tr("Connected Devices") :
+        root.active-page == "car-projection" ? @tr("Car Projection") :
+        root.active-page == "wireless-displays" ? @tr("Wireless Displays") :
+        root.active-page == "display" ? @tr("Displays & Convergence") :
+        root.active-page == "appearance" ? @tr("Wallpaper & style") :
+        root.active-page == "apps" ? @tr("Apps") :
+        root.active-page == "notifications" ? @tr("Notifications") :
+        root.active-page == "storage" ? @tr("Storage") :
+        root.active-page == "datetime" ? @tr("Date, time & language") :
+        root.active-page == "battery" ? @tr("Battery & Power") :
+        root.active-page == "sound" ? @tr("Sound & Vibration") :
+        root.active-page == "about" ? @tr("About Device") :
+        root.active-page == "keyboard" ? @tr("Keyboard & Input") :
+        root.active-page == "security" ? @tr("Security & Lock") :
+        @tr("Settings");
 
     FocusScope {
         width: 100%;
@@ -424,7 +470,10 @@ export component SettingsWindow inherits Window {
                     border-radius: 16px;
                     background: close-touch.pressed ? #e01b24 : (close-touch.has-hover ? #e01b24.with-alpha(0.2) : #282a30);
 
-                    animate background { duration: 90ms; easing: ease-out; }
+                    animate background {
+                        duration: 90ms;
+                        easing: ease-out;
+                    }
 
                     Icon {
                         name: "close";
@@ -454,7 +503,8 @@ export component SettingsWindow inherits Window {
                 clip: true;
 
                 if root.active-page == "wifi": PageWifi {
-                    width: 100%; height: 100%;
+                    width: 100%;
+                    height: 100%;
                     wifi-enabled <=> root.wifi-enabled;
                     connected-ssid: root.connected-ssid;
                     signal-strength: root.signal-strength;
@@ -481,7 +531,8 @@ export component SettingsWindow inherits Window {
                 }
 
                 if root.active-page == "mobile": PageMobile {
-                    width: 100%; height: 100%;
+                    width: 100%;
+                    height: 100%;
                     modem-present: root.mobile-modem-present;
                     sim-present: root.mobile-sim-present;
                     sim-locked: root.mobile-sim-locked;
@@ -531,7 +582,8 @@ export component SettingsWindow inherits Window {
                     toggle-attach(id) => { root.wireless-toggle-attach(id); }
                 }
                 if root.active-page == "bluetooth": PageBluetooth {
-                    width: 100%; height: 100%;
+                    width: 100%;
+                    height: 100%;
                     bt-enabled <=> root.bt-enabled;
                     discoverable <=> root.bt-discoverable;
                     adapter-name: root.adapter-name;
@@ -548,7 +600,8 @@ export component SettingsWindow inherits Window {
                 }
 
                 if root.active-page == "display" || root.active-page == "main": PageDisplay {
-                    width: 100%; height: 100%;
+                    width: 100%;
+                    height: 100%;
                     brightness <=> root.brightness;
                     adaptive-brightness <=> root.adaptive-brightness;
                     dark-theme <=> root.dark-theme;
@@ -581,7 +634,8 @@ export component SettingsWindow inherits Window {
                 }
 
                 if root.active-page == "appearance": PageAppearance {
-                    width: 100%; height: 100%;
+                    width: 100%;
+                    height: 100%;
                     accent-color <=> root.accent-color;
                     dark-theme <=> root.dark-theme;
                     dynamic-monet <=> root.dynamic-monet;
@@ -605,7 +659,8 @@ export component SettingsWindow inherits Window {
                 }
 
                 if root.active-page == "battery": PageBattery {
-                    width: 100%; height: 100%;
+                    width: 100%;
+                    height: 100%;
                     battery-pct: root.battery-pct;
                     is-charging: root.is-charging;
                     state-text: root.battery-state-text;
@@ -618,7 +673,8 @@ export component SettingsWindow inherits Window {
                 }
 
                 if root.active-page == "sound": PageSound {
-                    width: 100%; height: 100%;
+                    width: 100%;
+                    height: 100%;
                     output-devices: root.audio-output-devices;
                     input-devices: root.audio-input-devices;
                     output-profiles: root.audio-output-profiles;
@@ -664,7 +720,8 @@ export component SettingsWindow inherits Window {
                 }
 
                 if root.active-page == "about": PageAbout {
-                    width: 100%; height: 100%;
+                    width: 100%;
+                    height: 100%;
                     device-name: root.device-name;
                     device-model: root.device-model;
                     os-version: root.os-version;
@@ -677,7 +734,8 @@ export component SettingsWindow inherits Window {
                 }
 
                 if root.active-page == "apps": PageApps {
-                    width: 100%; height: 100%;
+                    width: 100%;
+                    height: 100%;
                     default-browser: root.default-browser;
                     default-mail: root.default-mail;
                     default-files: root.default-files;
@@ -688,7 +746,8 @@ export component SettingsWindow inherits Window {
                 }
 
                 if root.active-page == "notifications": PageNotifications {
-                    width: 100%; height: 100%;
+                    width: 100%;
+                    height: 100%;
                     dnd-enabled <=> root.dnd-enabled;
                     hide-sensitive-notifications <=> root.hide-sensitive-notifications;
                     notifications: root.notifications-history;
@@ -699,37 +758,49 @@ export component SettingsWindow inherits Window {
                 }
 
                 if root.active-page == "storage": PageStorage {
-                    width: 100%; height: 100%;
+                    width: 100%;
+                    height: 100%;
                     storage-summary: root.storage-summary;
                     mounts: root.storage-mounts;
                     refresh-storage => { root.refresh-storage(); }
                 }
 
                 if root.active-page == "datetime": PageDateTime {
-                    width: 100%; height: 100%;
+                    width: 100%;
+                    height: 100%;
                     current-time: root.dt-current-time;
                     current-date: root.dt-current-date;
                     timezone: root.dt-timezone;
+                    dst-label: root.dt-dst-label;
                     ntp-enabled <=> root.dt-ntp-enabled;
+                    auto-timezone <=> root.dt-auto-timezone;
                     use-24h <=> root.dt-use-24h;
                     current-language <=> root.current-language;
+                    available-timezones: root.dt-available-timezones;
                     toggle-ntp(v) => { root.toggle-ntp(v); }
+                    toggle-auto-timezone(v) => { root.toggle-auto-timezone(v); }
+                    timezone-selected(tz) => { root.timezone-selected(tz); }
+                    search-timezones(q) => { root.search-timezones(q); }
                     toggle-24h(v) => { root.toggle-24h(v); }
                     language-changed(code) => { root.language-changed(code); }
                 }
 
                 if root.active-page == "keyboard": PageKeyboard {
-                    width: 100%; height: 100%;
+                    width: 100%;
+                    height: 100%;
                     virtual-keyboards: root.virtual-keyboards;
                     physical-keyboards: root.physical-keyboards;
+                    input-languages: root.input-languages;
                     hide-on-physical <=> root.hide-on-physical-keyboard;
+                    toggle-input-language(code, en) => { root.toggle-input-language(code, en); }
                     toggle-hide-on-physical(v) => { root.toggle-hide-on-physical(v); }
                     select-virtual-keyboard(id) => { root.select-virtual-keyboard(id); }
                     refresh-scan => { root.refresh-keyboard-scan(); }
                 }
 
                 if root.active-page == "security": PageSecurity {
-                    width: 100%; height: 100%;
+                    width: 100%;
+                    height: 100%;
                     active-lock-type: root.active-lock-type;
                     has-fingerprint: root.has-fingerprint;
                     fingerprint-enabled <=> root.fingerprint-enabled;
@@ -839,7 +910,8 @@ export component SettingsWindow inherits Window {
                 }
 
                 if root.active-page == "mobile": PageMobile {
-                    width: 100%; height: 100%;
+                    width: 100%;
+                    height: 100%;
                     modem-present: root.mobile-modem-present;
                     sim-present: root.mobile-sim-present;
                     sim-locked: root.mobile-sim-locked;
@@ -941,7 +1013,8 @@ export component SettingsWindow inherits Window {
                 }
 
                 if root.active-page == "appearance": PageAppearance {
-                    width: 100%; height: 100%;
+                    width: 100%;
+                    height: 100%;
                     accent-color <=> root.accent-color;
                     dark-theme <=> root.dark-theme;
                     dynamic-monet <=> root.dynamic-monet;
@@ -1092,10 +1165,16 @@ export component SettingsWindow inherits Window {
                     current-time: root.dt-current-time;
                     current-date: root.dt-current-date;
                     timezone: root.dt-timezone;
+                    dst-label: root.dt-dst-label;
                     ntp-enabled <=> root.dt-ntp-enabled;
+                    auto-timezone <=> root.dt-auto-timezone;
                     use-24h <=> root.dt-use-24h;
                     current-language <=> root.current-language;
+                    available-timezones: root.dt-available-timezones;
                     toggle-ntp(v) => { root.toggle-ntp(v); }
+                    toggle-auto-timezone(v) => { root.toggle-auto-timezone(v); }
+                    timezone-selected(tz) => { root.timezone-selected(tz); }
+                    search-timezones(q) => { root.search-timezones(q); }
                     toggle-24h(v) => { root.toggle-24h(v); }
                     language-changed(code) => { root.language-changed(code); }
                 }
@@ -1105,7 +1184,9 @@ export component SettingsWindow inherits Window {
                     height: 100%;
                     virtual-keyboards: root.virtual-keyboards;
                     physical-keyboards: root.physical-keyboards;
+                    input-languages: root.input-languages;
                     hide-on-physical <=> root.hide-on-physical-keyboard;
+                    toggle-input-language(code, en) => { root.toggle-input-language(code, en); }
                     toggle-hide-on-physical(v) => { root.toggle-hide-on-physical(v); }
                     select-virtual-keyboard(id) => { root.select-virtual-keyboard(id); }
                     refresh-scan => { root.refresh-keyboard-scan(); }

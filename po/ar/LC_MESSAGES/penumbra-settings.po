@@ -1,0 +1,1114 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: penumbra-settings 0.1.0\n"
+"Language: ar\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Penumbra Settings"
+msgstr "إعدادات Penumbra"
+
+msgid "Processor"
+msgstr "المعالج"
+
+msgid "Memory"
+msgstr "الذاكرة"
+
+msgid "Internal storage"
+msgstr "التخزين الداخلي"
+
+msgid "OS Version"
+msgstr "إصدار النظام"
+
+msgid "Linux kernel"
+msgstr "نواة لينكس"
+
+msgid "Compositor & Shell"
+msgstr "المؤلف والواجهة"
+
+msgid "System uptime"
+msgstr "مدة تشغيل النظام"
+
+msgid "System language"
+msgstr "لغة النظام"
+
+msgid ""
+"Applies to Penumbra Shell, Settings, and Linux apps (falls back to English "
+"when untranslated)."
+msgstr ""
+"Gilt für Penumbra Shell, Einstellungen und Linux-Apps (fällt auf Englisch "
+"zurück, wenn unübersetzt)."
+
+msgid "English (Default)"
+msgstr "English (الافتراضي)"
+
+msgid "Română (Romanian)"
+msgstr "Română (الرومانية)"
+
+msgid "Deutsch (German)"
+msgstr "Deutsch (الألمانية)"
+
+msgid "Français (French)"
+msgstr "Français (الفرنسية)"
+
+msgid "Español (Spanish)"
+msgstr "Español (الإسبانية)"
+
+msgid "Italiano (Italian)"
+msgstr "Italiano (الإيطالية)"
+
+msgid "Dynamic Monet"
+msgstr "Monet الديناميكي"
+
+msgid "Custom palette"
+msgstr "لوحة ألوان مخصصة"
+
+msgid "Wi-Fi"
+msgstr "Wi-Fi"
+
+msgid "Colors"
+msgstr "الألوان"
+
+msgid "Extract Material 3 Expressive tones from wallpaper"
+msgstr "استخراج درجات Material 3 من الخلفية"
+
+msgid "Theme & icons"
+msgstr "المظهر والأيقونات"
+
+msgid "Dark theme"
+msgstr "المظهر الداكن"
+
+msgid "OLED pitch-black surfaces and tinted containers"
+msgstr "أسطح OLED سوداء داكنة وحاويات ملونة"
+
+msgid "Themed icons"
+msgstr "أيقونات منسقة"
+
+msgid "Apply Monet accent colors to supported app icons"
+msgstr "تطبيق ألوان Monet على أيقونات التطبيقات المدعومة"
+
+msgid "Icon shape (Material 3 Expressive)"
+msgstr "شكل الأيقونة (Material 3 Expressive)"
+
+msgid "Squircle"
+msgstr "مربع دائري"
+
+msgid "Circle"
+msgstr "دائرة"
+
+msgid "Rounded"
+msgstr "مستدير"
+
+msgid "Pill"
+msgstr "كبسولة"
+
+msgid "Clover"
+msgstr "برسيم"
+
+msgid "Flower"
+msgstr "زهرة"
+
+msgid "Arch"
+msgstr "البنية"
+
+msgid "Diamond"
+msgstr "معيّن"
+
+msgid "Wallpaper"
+msgstr "الخلفية"
+
+msgid "Rescan"
+msgstr "إعادة الفحص"
+
+msgid "Clear"
+msgstr "مسح"
+
+msgid "Search folders ({})"
+msgstr "البحث في المجلدات ({})"
+
+msgid "+ Add folder"
+msgstr "+ إضافة مجلد"
+
+msgid ""
+"No wallpapers found in configured folders.\n"
+"Add /usr/share/backgrounds or ~/Pictures."
+msgstr ""
+"Keine Hintergrundbilder in konfigurierten Ordnern gefunden.\n"
+"Fügen Sie /usr/share/backgrounds oder ~/Pictures hinzu."
+
+msgid "Add wallpaper folder"
+msgstr "إضافة مجلد خلفيات"
+
+msgid "GNOME system"
+msgstr "نظام GNOME"
+
+msgid "GNOME User"
+msgstr "مستخدم GNOME"
+
+msgid "Pictures"
+msgstr "الصور"
+
+msgid "Cancel"
+msgstr "إلغاء"
+
+msgid "Add folder"
+msgstr "إضافة مجلد"
+
+msgid "Charging"
+msgstr "جاري الشحن"
+
+msgid "Power profile"
+msgstr "ملف الطاقة"
+
+msgid "Power Saver"
+msgstr "موفر الطاقة"
+
+msgid "Extend battery life"
+msgstr "إطالة عمر البطارية"
+
+msgid "Balanced"
+msgstr "متوازن"
+
+msgid "Standard"
+msgstr "قياسي"
+
+msgid "Performance"
+msgstr "الأداء"
+
+msgid "Max speed"
+msgstr "السرعة القصوى"
+
+msgid "Power management"
+msgstr "إدارة الطاقة"
+
+msgid "Battery Saver"
+msgstr "موفر البطارية"
+
+msgid "Extends battery life by restricting background activity"
+msgstr "يطيل عمر البطارية بتقييد النشاط في الخلفية"
+
+msgid "Adaptive Charging"
+msgstr "الشحن التكيفي"
+
+msgid "Protects battery health during prolonged plug-in"
+msgstr "يحمي صحة البطارية أثناء الشحن الطويل"
+
+msgid "Diagnostics & health"
+msgstr "التشخيص والصحة"
+
+msgid "Battery health"
+msgstr "صحة البطارية"
+
+msgid "Battery hardware"
+msgstr "عتاد البطارية"
+
+msgid "Use Bluetooth"
+msgstr "استخدام البلوتوث"
+
+msgid "Scanning for devices... (Tap to stop)"
+msgstr "جاري البحث عن الأجهزة... (انقر للإيقاف)"
+
+msgid "Scan for nearby devices"
+msgstr "البحث عن أجهزة قريبة"
+
+msgid "Saved & Connected Devices"
+msgstr "الأجهزة المحفوظة والمتصلة"
+
+msgid "Disconnect"
+msgstr "قطع الاتصال"
+
+msgid "Connect"
+msgstr "اتصال"
+
+msgid "Forget"
+msgstr "نسيان"
+
+msgid "Available Nearby"
+msgstr "الأجهزة المتاحة بالقرب منك"
+
+msgid "Pair"
+msgstr "إقران"
+
+msgid "Connection preferences"
+msgstr "تفضيلات الاتصال"
+
+msgid "Visible to other devices"
+msgstr "مرئي للأجهزة الأخرى"
+
+msgid "Device name"
+msgstr "اسم الجهاز"
+
+msgid "Close"
+msgstr "إغلاق"
+
+msgid "Edit"
+msgstr "تعديل"
+
+msgid "Save"
+msgstr "حفظ"
+
+msgid "Bluetooth address"
+msgstr "عنوان البلوتوث"
+
+msgid "Brightness level"
+msgstr "مستوى السطوع"
+
+msgid "15 seconds"
+msgstr "15 ثانية"
+
+msgid "30 seconds"
+msgstr "30 ثانية"
+
+msgid "1 minute"
+msgstr "دقيقة واحدة"
+
+msgid "2 minutes"
+msgstr "دقيقتان"
+
+msgid "5 minutes"
+msgstr "5 دقائق"
+
+msgid "10 minutes"
+msgstr "10 دقائق"
+
+msgid "Never"
+msgstr "أبداً"
+
+msgid "Display arrangement & convergence"
+msgstr "ترتيب الشاشات والتكامل"
+
+msgid "Mirror displays"
+msgstr "عكس الشاشات"
+
+msgid "Mirroring external screen"
+msgstr "عكس الشاشة الخارجية"
+
+msgid "Extended desktop (Join displays)"
+msgstr "سطح مكتب موسع (دمج الشاشات)"
+
+msgid "Use as primary display"
+msgstr "استخدام كشاشة رئيسية"
+
+msgid "This is the primary display"
+msgstr "هذه هي الشاشة الرئيسية"
+
+msgid "Secondary display"
+msgstr "الشاشة الثانوية"
+
+msgid "Display properties ({})"
+msgstr "خصائص الشاشة ({})"
+
+msgid "Resolution & Refresh Rate"
+msgstr "الدقة ومعدل التحديث"
+
+msgid "Scale"
+msgstr "المقياس"
+
+msgid "Backlight brightness"
+msgstr "سطوع الإضاءة الخلفية"
+
+msgid "Night light & color"
+msgstr "الإضاءة الليلية والألوان"
+
+msgid "Night light"
+msgstr "الإضاءة الليلية"
+
+msgid "Warm amber tint active (sunset to sunrise)"
+msgstr "الصبغة الكهرمانية الدافئة نشطة (من الغروب للشروق)"
+
+msgid "Off"
+msgstr "إيقاف"
+
+msgid "Pitch black OLED enabled"
+msgstr "تم تفعيل الأسود الكامل OLED"
+
+msgid "Adaptive brightness"
+msgstr "السطوع التكيفي"
+
+msgid "Optimize brightness for ambient light sensor"
+msgstr "تحسين السطوع لمستشعر الإضاءة المحيطة"
+
+msgid "Accent color"
+msgstr "لون التمييز"
+
+msgid "Screen timeout"
+msgstr "مهلة الشاشة"
+
+msgid "Turn off screen after {} of inactivity"
+msgstr "إيقاف الشاشة بعد {} من عدم النشاط"
+
+msgid "On-screen keyboard"
+msgstr "لوحة المفاتيح على الشاشة"
+
+msgid "Hide on physical keyboard"
+msgstr "إخفاء عند توصيل لوحة مفاتيح فعلية"
+
+msgid "Retracts on-screen keyboard when a hardware keyboard is connected"
+msgstr "يُخفي لوحة المفاتيح على الشاشة عند توصيل لوحة مفاتيح فعلية"
+
+msgid "Physical keyboards"
+msgstr "لوحات المفاتيح الفعلية"
+
+msgid "No physical keyboard detected"
+msgstr "لم يتم اكتشاف لوحة مفاتيح فعلية"
+
+msgid "Connect a USB or Bluetooth typing keyboard"
+msgstr "وصّل لوحة مفاتيح USB أو بلوتوث"
+
+msgid "Virtual Keyboard Integration"
+msgstr "تكامل لوحة المفاتيح الافتراضية"
+
+msgid ""
+"Penumbra Settings automatically detects Wayland virtual keyboards following "
+"the KDE Plasma specification (X-KDE-Wayland-VirtualKeyboard=true in .desktop "
+"entry files)."
+msgstr ""
+"Penumbra-Einstellungen erkennt automatisch virtuelle Wayland-Tastaturen "
+"gemäß KDE-Plasma-Spezifikation (X-KDE-Wayland-VirtualKeyboard=true "
+"in .desktop-Dateien)."
+
+msgid "Search settings..."
+msgstr "ابحث في الإعدادات..."
+
+msgid "No results for \"{}\""
+msgstr ""
+
+msgid "Network & internet"
+msgstr "الشبكة والإنترنت"
+
+msgid "Mobile network & eSIM"
+msgstr "شبكة الجوال و eSIM"
+
+msgid "Connected devices"
+msgstr "الأجهزة المتصلة"
+
+msgid "Apps"
+msgstr "التطبيقات"
+
+msgid "Notifications"
+msgstr "الإشعارات"
+
+msgid "Notification history, conversations"
+msgstr "سجل الإشعارات، المحادثات"
+
+msgid "Sound & vibration"
+msgstr "الصوت والاهتزاز"
+
+msgid "Volume, haptics, Do Not Disturb"
+msgstr "مستوى الصوت، الاهتزاز، عدم الإزعاج"
+
+msgid "Modes"
+msgstr "الأوضاع"
+
+msgid "Do Not Disturb, Bedtime, Driving"
+msgstr "عدم الإزعاج، وقت النوم، القيادة"
+
+msgid "Display"
+msgstr "الشاشة"
+
+msgid "Dark theme, font size, touch controls"
+msgstr "المظهر الداكن وحجم الخط والتحكم باللمس"
+
+msgid "Wallpaper & style"
+msgstr "الخلفية والنمط"
+
+msgid "Colors, themed icons, app grid"
+msgstr "الألوان والأيقونات المنسقة وشبكة التطبيقات"
+
+msgid "Security & privacy"
+msgstr "الأمان والخصوصية"
+
+msgid "PIN, password, fingerprint"
+msgstr "رمز PIN، كلمة المرور، البصمة"
+
+msgid "Storage"
+msgstr "التخزين"
+
+msgid "Battery"
+msgstr "البطارية"
+
+msgid "Keyboard"
+msgstr "لوحة المفاتيح"
+
+msgid "On-screen keyboard, physical keyboard"
+msgstr "لوحة المفاتيح على الشاشة والفعلية"
+
+msgid "About phone"
+msgstr "حول الهاتف"
+
+msgid "SIM PIN required"
+msgstr "مطلوب رمز PIN لشريحة SIM"
+
+msgid "Unlock"
+msgstr "فتح القفل"
+
+msgid "Mobile Data"
+msgstr "بيانات الجوال"
+
+msgid "Access data using cellular network"
+msgstr "الوصول إلى البيانات عبر شبكة الهاتف المحمول"
+
+msgid "Data Roaming"
+msgstr "تجوال البيانات"
+
+msgid "Connect to data services when roaming"
+msgstr "الاتصال بخدمات البيانات أثناء التجوال"
+
+msgid "Preferred Network Mode"
+msgstr "وضع الشبكة المفضل"
+
+msgid "Auto"
+msgstr "تلقائي"
+
+msgid "4G / 3G"
+msgstr "4G / 3G"
+
+msgid "4G Only"
+msgstr "4G فقط"
+
+msgid "3G / 2G"
+msgstr "3G / 2G"
+
+msgid "Access Point Names (APNs)"
+msgstr "أسماء نقاط الوصول (APNs)"
+
+msgid "+ Add APN"
+msgstr "+ إضافة APN"
+
+msgid "No GSM APN profiles configured. Tap + Add APN to create one."
+msgstr "لا توجد ملفات APN مُعدة. انقر + إضافة APN لإنشاء واحد."
+
+msgid "No APN set"
+msgstr "لم يتم تعيين APN"
+
+msgid "New Access Point"
+msgstr "نقطة وصول جديدة"
+
+msgid "Edit Access Point"
+msgstr "تعديل نقطة الوصول"
+
+msgid "Name"
+msgstr "الاسم"
+
+msgid "Profile Name"
+msgstr "اسم الملف"
+
+msgid "APN (e.g. internet)"
+msgstr "اسم نقطة الوصول (مثال: internet)"
+
+msgid "Username"
+msgstr "اسم المستخدم"
+
+msgid "Password"
+msgstr "كلمة المرور"
+
+msgid "Delete"
+msgstr "حذف"
+
+msgid "eSIM Manager (LPA)"
+msgstr "مدير eSIM (LPA)"
+
+msgid "Refresh"
+msgstr "تحديث"
+
+msgid "eUICC / lpac backend not available"
+msgstr "خلفية eUICC / lpac غير متاحة"
+
+msgid "Disable"
+msgstr "تعطيل"
+
+msgid "Enable"
+msgstr "تفعيل"
+
+msgid "Download eSIM Profile (Activation Code)"
+msgstr "تنزيل ملف eSIM (رمز التفعيل)"
+
+msgid "Add"
+msgstr "إضافة"
+
+msgid "Set Screen PIN"
+msgstr "تعيين رمز PIN للشاشة"
+
+msgid "Set Screen Password"
+msgstr "تعيين كلمة مرور الشاشة"
+
+msgid "DEVICE LOCK"
+msgstr "قفل الجهاز"
+
+msgid "Swipe"
+msgstr "سحب"
+
+msgid "Swipe to unlock, no credential required"
+msgstr "اسحب لفتح القفل، بدون كلمة مرور"
+
+msgid "Active"
+msgstr "نشط"
+
+msgid "PIN"
+msgstr "رمز PIN"
+
+msgid "Quick 4-to-8 digit numeric passcode"
+msgstr "رمز مرور رقمي سريع من 4 إلى 8 أرقام"
+
+msgid "Alphanumeric password with on-screen keyboard"
+msgstr "كلمة مرور أبجدية رقمية بلوحة المفاتيح على الشاشة"
+
+msgid "None"
+msgstr "لا شيء"
+
+msgid "No lock screen, wakes directly to home"
+msgstr "بدون شاشة قفل، يفتح مباشرة على الرئيسية"
+
+msgid "BIOMETRIC UNLOCK"
+msgstr "فتح القفل الحيوي"
+
+msgid "Fingerprint unlock"
+msgstr "فتح القفل بالبصمة"
+
+msgid "Enabled for fast unlock"
+msgstr "مفعل لفتح القفل السريع"
+
+msgid "Disabled"
+msgstr "معطل"
+
+msgid "Fingerprint sensor unavailable"
+msgstr "مستشعر البصمة غير متاح"
+
+msgid "PRIVACY & NOTIFICATIONS"
+msgstr "الخصوصية والإشعارات"
+
+msgid "Sensitive notifications"
+msgstr "الإشعارات الحساسة"
+
+msgid "Hide contents on lock screen"
+msgstr "إخفاء المحتوى على شاشة القفل"
+
+msgid ""
+"Enter a 4-to-8 digit numeric PIN. This PIN will be required to unlock your "
+"device."
+msgstr ""
+"Geben Sie eine 4- bis 8-stellige numerische PIN ein. Diese PIN wird zum "
+"Entsperren benötigt."
+
+msgid "Confirm your PIN:"
+msgstr "أكّد رمز PIN:"
+
+msgid "Save PIN"
+msgstr "حفظ رمز PIN"
+
+msgid ""
+"Enter an alphanumeric password. You can use the on-screen keyboard to unlock."
+msgstr ""
+"Geben Sie ein alphanumerisches Passwort ein. Sie können es über die "
+"Bildschirmtastatur eingeben."
+
+msgid "Confirm your password:"
+msgstr "أكّد كلمة المرور:"
+
+msgid "Save Password"
+msgstr "حفظ كلمة المرور"
+
+msgid "Muted"
+msgstr "مكتوم"
+
+msgid "Balance"
+msgstr "التوازن"
+
+msgid "Center"
+msgstr "الوسط"
+
+msgid "Left"
+msgstr "يسار"
+
+msgid "Right"
+msgstr "يمين"
+
+msgid "Output"
+msgstr "الإخراج"
+
+msgid "Test..."
+msgstr "اختبار..."
+
+msgid "Output Device"
+msgstr "جهاز الإخراج"
+
+msgid "No Output Devices"
+msgstr "لا توجد أجهزة إخراج"
+
+msgid "Default output"
+msgstr "الإخراج الافتراضي"
+
+msgid "Configuration"
+msgstr "التكوين"
+
+msgid "Default profile"
+msgstr "الملف الشخصي الافتراضي"
+
+msgid "Output Volume"
+msgstr "مستوى صوت الإخراج"
+
+msgid "Input"
+msgstr "الإدخال"
+
+msgid "Input Device"
+msgstr "جهاز الإدخال"
+
+msgid "No Input Devices"
+msgstr "لا توجد أجهزة إدخال"
+
+msgid "Default input"
+msgstr "الإدخال الافتراضي"
+
+msgid "Input Volume"
+msgstr "مستوى صوت الإدخال"
+
+msgid "Sounds"
+msgstr "الأصوات"
+
+msgid "Volume Levels"
+msgstr "مستويات الصوت"
+
+msgid "Per-application volume controls"
+msgstr "التحكم في مستوى الصوت لكل تطبيق"
+
+msgid "Alert Sound"
+msgstr "صوت التنبيه"
+
+msgid "String"
+msgstr "سلسلة"
+
+msgid "Swing"
+msgstr "أرجوحة"
+
+msgid "Hum"
+msgstr "طنين"
+
+msgid "Click"
+msgstr "نقر"
+
+msgid "Do Not Disturb"
+msgstr "عدم الإزعاج"
+
+msgid "On"
+msgstr "تشغيل"
+
+msgid "Vibrate for calls"
+msgstr "الاهتزاز للمكالمات"
+
+msgid "Always vibrate"
+msgstr "الاهتزاز دائماً"
+
+msgid "Never vibrate"
+msgstr "عدم الاهتزاز أبداً"
+
+msgid "No Playback"
+msgstr "لا يوجد تشغيل"
+
+msgid "Active application audio streams appear here"
+msgstr "تظهر تدفقات صوت التطبيقات النشطة هنا"
+
+msgid "Outputs"
+msgstr "المخرجات"
+
+msgid "Inputs"
+msgstr "المدخلات"
+
+msgid "Test Speakers"
+msgstr "اختبار السماعات"
+
+msgid "Front Left"
+msgstr "أمامي أيسر"
+
+msgid "Front Right"
+msgstr "أمامي أيمن"
+
+msgid "Test Both"
+msgstr "اختبار كليهما"
+
+msgid "Use Wi-Fi"
+msgstr "استخدام Wi-Fi"
+
+msgid "Authenticating"
+msgstr "جاري المصادقة"
+
+msgid "Status update"
+msgstr "تحديث الحالة"
+
+msgid "Reason: {}"
+msgstr "السبب: {}"
+
+msgid "Scan & Retry"
+msgstr "فحص وإعادة المحاولة"
+
+msgid "Dismiss"
+msgstr "إغلاق"
+
+msgid "Connected network"
+msgstr "الشبكة المتصلة"
+
+msgid "Details"
+msgstr "التفاصيل"
+
+msgid "Available networks"
+msgstr "الشبكات المتاحة"
+
+msgid "Scanning for networks..."
+msgstr "جاري البحث عن الشبكات..."
+
+msgid "Searching for available Wi-Fi access points"
+msgstr "جاري البحث عن نقاط وصول Wi-Fi المتاحة"
+
+msgid "Saved"
+msgstr "محفوظ"
+
+msgid "Saved networks"
+msgstr "الشبكات المحفوظة"
+
+msgid "Connected • Tap for details"
+msgstr "متصل • انقر للتفاصيل"
+
+msgid "Saved • Tap for details or forget"
+msgstr "محفوظة • انقر للتفاصيل أو النسيان"
+
+msgid "Hotspot & Tethering"
+msgstr "نقطة الاتصال والربط"
+
+msgid "Wi-Fi Hotspot"
+msgstr "نقطة اتصال Wi-Fi"
+
+msgid "Network Name"
+msgstr "اسم الشبكة"
+
+msgid "Password (8+ chars)"
+msgstr "كلمة المرور (8 أحرف فأكثر)"
+
+msgid "Network preferences"
+msgstr "تفضيلات الشبكة"
+
+msgid "Scan for networks"
+msgstr "البحث عن شبكات"
+
+msgid "Trigger broadcast beacon discovery"
+msgstr "تشغيل اكتشاف البث"
+
+msgid "Wi-Fi MAC address"
+msgstr "عنوان MAC لـ Wi-Fi"
+
+msgid "Connect to Network"
+msgstr "الاتصال بالشبكة"
+
+msgid "Enter authentication password for {} ({}):"
+msgstr "أدخل كلمة مرور المصادقة لـ {} ({}):"
+
+msgid "Status"
+msgstr "الحالة"
+
+msgid "Connected"
+msgstr "متصل"
+
+msgid "Signal strength"
+msgstr "قوة الإشارة"
+
+msgid "IPv4 address"
+msgstr "عنوان IPv4"
+
+msgid "Hardware MAC"
+msgstr "عنوان MAC للعتاد"
+
+msgid "Network & Wi-Fi"
+msgstr "الشبكة و Wi-Fi"
+
+msgid "Mobile & eSIM"
+msgstr "الشبكة الخلوية و eSIM"
+
+msgid "Bluetooth Devices"
+msgstr "أجهزة البلوتوث"
+
+msgid "Displays & Convergence"
+msgstr "الشاشات والتكامل"
+
+msgid "Sound & Volume"
+msgstr "الصوت ومستوى الصوت"
+
+msgid "Battery & Power"
+msgstr "البطارية والطاقة"
+
+msgid "Keyboard & Input"
+msgstr "لوحة المفاتيح والإدخال"
+
+msgid "Security & Lock"
+msgstr "الأمان والقفل"
+
+msgid "About Device"
+msgstr "حول الجهاز"
+
+msgid "Display Arrangement (Drag / Select to configure)"
+msgstr "ترتيب الشاشات (اسحب أو اختر للتكوين)"
+
+msgid "Active output device"
+msgstr "جهاز الإخراج النشط"
+
+msgid "Sound output & routing"
+msgstr "إخراج الصوت والتوجيه"
+
+msgid "Headset"
+msgstr "سماعة الرأس"
+
+msgid "HDMI / TV"
+msgstr "HDMI / تلفاز"
+
+msgid "Audio muted"
+msgstr "تم كتم الصوت"
+
+msgid "Playing audio normally"
+msgstr "تشغيل الصوت بشكل طبيعي"
+
+msgid "Media volume"
+msgstr "مستوى صوت الوسائط"
+
+msgid "Call volume"
+msgstr "مستوى صوت المكالمات"
+
+msgid "Ring & notifications"
+msgstr "الرنين والإشعارات"
+
+msgid "Microphone input"
+msgstr "إدخال الميكروفون"
+
+msgid "Modes & feedback"
+msgstr "الأوضاع والاستجابة"
+
+msgid "Allowing all notifications"
+msgstr "السماح بجميع الإشعارات"
+
+msgid "Android Auto & Apple CarPlay"
+msgstr "Android Auto و Apple CarPlay"
+
+msgid "Attach"
+msgstr "إرفاق"
+
+msgid "Auto-rotate screen"
+msgstr "تدوير الشاشة تلقائياً"
+
+msgid "Camera notch"
+msgstr "فتحة الكاميرا"
+
+msgid "Car Projection"
+msgstr "عرض السيارة"
+
+msgid "Cast & Miracast sinks"
+msgstr "أجهزة البث و Miracast"
+
+msgid "Chromecast & Miracast convergence sinks"
+msgstr "أجهزة بث Chromecast و Miracast"
+
+msgid "Clock, timezone, system locale"
+msgstr "الساعة، المنطقة الزمنية، لغة النظام"
+
+msgid "Date & time"
+msgstr "التاريخ والوقت"
+
+msgid "Date, Time & Language"
+msgstr "التاريخ والوقت واللغة"
+
+msgid "Date, time & language"
+msgstr "التاريخ والوقت واللغة"
+
+msgid "Default apps"
+msgstr "التطبيقات الافتراضية"
+
+msgid "Del"
+msgstr "حذف"
+
+msgid "Desktop display scale"
+msgstr "مقياس شاشة سطح المكتب"
+
+msgid "Detach"
+msgstr "فصل"
+
+msgid "Detecting from network"
+msgstr "جاري الكشف من الشبكة"
+
+msgid "Do Not Disturb, quiet hours"
+msgstr "عدم الإزعاج، ساعات الهدوء"
+
+msgid "Dock background"
+msgstr "خلفية الشريط السفلي"
+
+msgid "Extend battery"
+msgstr "إطالة البطارية"
+
+msgid "File manager"
+msgstr "مدير الملفات"
+
+msgid "Follow device orientation sensor"
+msgstr "اتباع مستشعر اتجاه الجهاز"
+
+msgid "GNOME Sys"
+msgstr "نظام GNOME"
+
+msgid "Height"
+msgstr "الارتفاع"
+
+msgid "Hidden on lock screen"
+msgstr "مخفي على شاشة القفل"
+
+msgid "Input languages"
+msgstr "لغات الإدخال"
+
+msgid "Mail client"
+msgstr "عميل البريد"
+
+msgid "Manual time"
+msgstr "وقت يدوي"
+
+msgid "Manual time zone selection"
+msgstr "اختيار المنطقة الزمنية يدوياً"
+
+msgid "Mobile panel notch"
+msgstr "فتحة شريط الهاتف"
+
+msgid "Mobile shell scale"
+msgstr "مقياس واجهة الهاتف"
+
+msgid "Modes & privacy"
+msgstr "الأوضاع والخصوصية"
+
+msgid "Mounted filesystems"
+msgstr "أنظمة الملفات الموصلة"
+
+msgid "No Chromecast or Miracast displays found."
+msgstr "لم يتم العثور على شاشات Chromecast أو Miracast."
+
+msgid "No Sound Playing"
+msgstr "لا يوجد صوت قيد التشغيل"
+
+msgid "No desktop applications found"
+msgstr "لم يتم العثور على تطبيقات سطح مكتب"
+
+msgid "No mounted storage volumes detected"
+msgstr "لم يتم اكتشاف وحدات تخزين موصلة"
+
+msgid "No recent notifications"
+msgstr "لا توجد إشعارات حديثة"
+
+msgid "No wallpapers found in configured folders.\\nAdd /usr/share/backgrounds or ~/Pictures."
+msgstr "لم يتم العثور على خلفيات في المجلدات المحددة."
+
+msgid "Notification Sound"
+msgstr "صوت الإشعارات"
+
+msgid "Notification history, lock screen privacy"
+msgstr "سجل الإشعارات، خصوصية شاشة القفل"
+
+msgid "Notifications & Modes"
+msgstr "الإشعارات والأوضاع"
+
+msgid "Phone Ringtone"
+msgstr "نغمة رنين الهاتف"
+
+msgid "Recent notifications"
+msgstr "الإشعارات الأخيرة"
+
+msgid "Region & language"
+msgstr "المنطقة واللغة"
+
+msgid "Scan for Wireless Displays"
+msgstr "البحث عن شاشات لاسلكية"
+
+msgid "Scanning for displays..."
+msgstr "جاري البحث عن شاشات..."
+
+msgid "Search city or region (e.g. Bucharest, Cairo, London)"
+msgstr "ابحث عن مدينة أو منطقة (مثال: Cairo، Bucharest، London)"
+
+msgid "Select time zone"
+msgstr "اختر المنطقة الزمنية"
+
+msgid "Set time automatically"
+msgstr "ضبط الوقت تلقائياً"
+
+msgid "Set time zone automatically"
+msgstr "ضبط المنطقة الزمنية تلقائياً"
+
+msgid "Show content on lock screen"
+msgstr "إظهار المحتوى على شاشة القفل"
+
+msgid "Show pill container behind homescreen dock"
+msgstr "إظهار الحاوية خلف الشريط السفلي"
+
+msgid "Silencing notification sounds and banners"
+msgstr "كتم أصوات ولافتات الإشعارات"
+
+msgid "Synced via NTP (automatic summer/winter DST)"
+msgstr "متزامن عبر NTP (توقيت صيفي/شتوي تلقائي)"
+
+msgid "Terminal"
+msgstr "الطرفية"
+
+msgid "Time zone"
+msgstr "المنطقة الزمنية"
+
+msgid "Use 24-hour format"
+msgstr "استخدام تنسيق 24 ساعة"
+
+msgid "Web browser"
+msgstr "متصفح الويب"
+
+msgid "Width"
+msgstr "العرض"
+
+msgid "Wireless Displays"
+msgstr "الشاشات اللاسلكية"
+
+msgid "Wireless displays"
+msgstr "الشاشات اللاسلكية"
+
+msgid "X coordinate"
+msgstr "إحداثي X"
+
+msgid "Y coordinate"
+msgstr "إحداثي Y"
+
+msgid "free"
+msgstr "متاح"
+
+msgid "العربية (Arabic)"
+msgstr "العربية"
+
+msgid "Internet & Wi-Fi"
+msgstr "الإنترنت و Wi-Fi"
+
+msgid "Connected Devices"
+msgstr "الأجهزة المتصلة"
+
+msgid "Sound & Vibration"
+msgstr "الصوت والاهتزاز"
+
+msgid "Active ({}×{} at {}, {})"
+msgstr "نشط ({}×{} بمعدل {}، {})"
+
+msgid "Clear all"
+msgstr "مسح الكل"
+
+msgid "Default ({}%)"
+msgstr "افتراضي ({}%)"
+
+msgid "Installed applications ({})"
+msgstr "التطبيقات المثبتة ({})"
+
+msgid "Open"
+msgstr "فتح"
+
+msgid "Settings"
+msgstr "الإعدادات"
+
+msgid "Allow nearby devices to discover {}"
+msgstr "السماح للأجهزة القريبة باكتشاف {}"
+
+msgid "Connected • {}"
+msgstr "متصل • {}"
+
+msgid "Connected • {}%"
+msgstr "متصل • {}%"

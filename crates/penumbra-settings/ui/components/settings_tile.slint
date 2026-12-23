@@ -118,7 +118,7 @@ export component SettingsTile inherits Rectangle {
                 font-weight: 500;
                 color: Theme.on-surface;
                 overflow: elide;
-                horizontal-alignment: left;
+                horizontal-alignment: Theme.is-rtl ? right : left;
             }
 
             if root.subtitle != "": Text {
@@ -126,7 +126,7 @@ export component SettingsTile inherits Rectangle {
                 font-size: 13px;
                 color: Theme.on-surface-variant;
                 overflow: elide;
-                horizontal-alignment: left;
+                horizontal-alignment: Theme.is-rtl ? right : left;
             }
         }
 

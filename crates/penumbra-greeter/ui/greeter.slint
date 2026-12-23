@@ -474,7 +474,7 @@ export component GreeterWindow inherits Window {
                                 horizontal-stretch: 1;
 
                                 if root.current-username == "": Text {
-                                    text: "Enter username";
+                                    text: @tr("Enter username");
                                     font-size: 15px;
                                     color: Theme.on-surface-variant;
                                     vertical-alignment: center;
@@ -593,7 +593,7 @@ export component GreeterWindow inherits Window {
                                 }
 
                                 if root.password-input == "": Text {
-                                    text: "Password";
+                                    text: @tr("Password");
                                     font-size: 15px;
                                     color: Theme.on-surface-variant;
                                     vertical-alignment: center;
@@ -777,7 +777,7 @@ export component GreeterWindow inherits Window {
                         }
 
                         Text {
-                            text: "Authenticating...";
+                            text: @tr("Authenticating...");
                             font-size: 13px;
                             font-weight: 600;
                             color: Theme.primary;
@@ -871,7 +871,7 @@ export component GreeterWindow inherits Window {
                 HorizontalLayout {
                     alignment: space-between;
                     Text {
-                        text: "Select User";
+                        text: @tr("Select User");
                         font-size: 16px;
                         font-weight: 600;
                         color: Theme.on-surface;
@@ -968,7 +968,7 @@ export component GreeterWindow inherits Window {
                                 }
 
                                 Text {
-                                    text: "Log in as other user...";
+                                    text: @tr("Log in as other user...");
                                     font-size: 13px;
                                     font-weight: 500;
                                     color: Theme.primary;
@@ -1018,7 +1018,7 @@ export component GreeterWindow inherits Window {
                 HorizontalLayout {
                     alignment: space-between;
                     Text {
-                        text: "Select Desktop Session";
+                        text: @tr("Select Desktop Session");
                         font-size: 16px;
                         font-weight: 600;
                         color: Theme.on-surface;

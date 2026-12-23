@@ -96,7 +96,7 @@ export component PowerDialog inherits Rectangle {
                     HorizontalLayout {
                         alignment: space-between;
                         Text {
-                            text: "Power Options";
+                            text: @tr("Power Options");
                             font-size: 18px;
                             font-weight: 600;
                             color: Theme.on-surface;
@@ -129,24 +129,24 @@ export component PowerDialog inherits Rectangle {
 
                         ActionTile {
                             icon-name: "suspend";
-                            title: "Suspend";
-                            subtitle: "Sleep and conserve power";
+                            title: @tr("Suspend");
+                            subtitle: @tr("Sleep and conserve power");
                             icon-color: Theme.secondary;
                             clicked => { root.suspend-requested(); }
                         }
 
                         ActionTile {
                             icon-name: "restart";
-                            title: "Restart";
-                            subtitle: "Reboot the system";
+                            title: @tr("Restart");
+                            subtitle: @tr("Reboot the system");
                             icon-color: Theme.primary;
                             clicked => { root.reboot-requested(); }
                         }
 
                         ActionTile {
                             icon-name: "power";
-                            title: "Power Off";
-                            subtitle: "Shut down completely";
+                            title: @tr("Power Off");
+                            subtitle: @tr("Shut down completely");
                             icon-color: Theme.error;
                             clicked => { root.poweroff-requested(); }
                         }
@@ -159,7 +159,7 @@ export component PowerDialog inherits Rectangle {
                         background: cancel-touch.pressed ? #32303a : #26242e;
 
                         Text {
-                            text: "Cancel";
+                            text: @tr("Cancel");
                             font-size: 14px;
                             font-weight: 600;
                             color: Theme.on-surface;

@@ -1,0 +1,52 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: penumbra-desktop-shell 0.1.0\n"
+"Language: ar\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Open Terminal"
+msgstr "فتح الطرفية"
+
+msgid "Open Files"
+msgstr "فتح الملفات"
+
+msgid "Applications"
+msgstr "التطبيقات"
+
+msgid "Wallpaper & style"
+msgstr "الخلفية والنمط"
+
+msgid "Display settings"
+msgstr "إعدادات الشاشة"
+
+msgid "Search apps or =calculate..."
+msgstr "ابحث عن تطبيقات أو =احسب..."
+
+msgid "Calculator"
+msgstr "الآلة الحاسبة"
+
+msgid "All"
+msgstr "الكل"
+
+msgid "Internet"
+msgstr "الإنترنت"
+
+msgid "Utilities"
+msgstr "الأدوات"
+
+msgid "System"
+msgstr "النظام"
+
+msgid "Development"
+msgstr "التطوير"
+
+msgid "Office"
+msgstr "المكتب"
+
+msgid "Multimedia"
+msgstr "الوسائط المتعددة"
+
+msgid "No matching applications"
+msgstr "لا توجد تطبيقات مطابقة"

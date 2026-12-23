@@ -44,6 +44,11 @@ pub const SUPPORTED_LANGUAGES: &[LanguageOption] = &[
         native_name: "Italiano",
         locale: "it_IT.UTF-8",
     },
+    LanguageOption {
+        code: "ar",
+        native_name: "العربية",
+        locale: "ar_SA.UTF-8",
+    },
 ];
 
 pub fn penumbra_locale_conf_path() -> PathBuf {
@@ -64,6 +69,14 @@ pub fn user_locale_conf_path() -> PathBuf {
     } else {
         PathBuf::from("/etc/locale.conf")
     }
+}
+
+pub fn is_rtl_lang(code: &str) -> bool {
+    matches!(normalize_lang_code(code).as_str(), "ar" | "he" | "fa" | "ur")
+}
+
+pub fn is_rtl() -> bool {
+    is_rtl_lang(&active_lang_code())
 }
 
 /// Extracts the primary 2-letter language code from a POSIX locale string (e.g. `"ro_RO.UTF-8"` -> `"ro"`).
@@ -171,6 +184,120 @@ pub fn save_system_language(code: &str) -> std::io::Result<()> {
     std::env::set_var("LC_MESSAGES", &locale);
 
     Ok(())
+}
+
+/// Formats a calendar date in the active Penumbra language without relying on libc `LC_TIME`.
+/// `weekday_mon0` is `0..=6` (Monday = 0 .. Sunday = 6), `month_1_12` is `1..=12`.
+pub fn format_localized_date(
+    weekday_mon0: usize,
+    month_1_12: usize,
+    day: u32,
+    long_month: bool,
+    lang: &str,
+) -> String {
+    let wd_idx = weekday_mon0 % 7;
+    let m_idx = month_1_12.saturating_sub(1) % 12;
+    match lang {
+        "ar" => {
+            const WD: [&str; 7] = ["الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"];
+            const MO: [&str; 12] = [
+                "يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",
+                "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر",
+            ];
+            format!("{}، {} {}", WD[wd_idx], day, MO[m_idx])
+        }
+        "ro" => {
+            const WD: [&str; 7] = ["Luni", "Marți", "Miercuri", "Joi", "Vineri", "Sâmbătă", "Duminică"];
+            const MO_L: [&str; 12] = [
+                "Ianuarie", "Februarie", "Martie", "Aprilie", "Mai", "Iunie",
+                "Iulie", "August", "Septembrie", "Octombrie", "Noiembrie", "Decembrie",
+            ];
+            const MO_S: [&str; 12] = ["Ian", "Feb", "Mar", "Apr", "Mai", "Iun", "Iul", "Aug", "Sep", "Oct", "Noi", "Dec"];
+            format!("{}, {} {}", WD[wd_idx], day, if long_month { MO_L[m_idx] } else { MO_S[m_idx] })
+        }
+        "fr" => {
+            const WD: [&str; 7] = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
+            const MO_L: [&str; 12] = [
+                "janvier", "février", "mars", "avril", "mai", "juin",
+                "juillet", "août", "septembre", "octobre", "novembre", "décembre",
+            ];
+            const MO_S: [&str; 12] = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+            format!("{}, {} {}", WD[wd_idx], day, if long_month { MO_L[m_idx] } else { MO_S[m_idx] })
+        }
+        "de" => {
+            const WD: [&str; 7] = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
+            const MO_L: [&str; 12] = [
+                "Januar", "Februar", "März", "April", "Mai", "Juni",
+                "Juli", "August", "September", "Oktober", "November", "Dezember",
+            ];
+            const MO_S: [&str; 12] = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
+            format!("{}, {}. {}", WD[wd_idx], day, if long_month { MO_L[m_idx] } else { MO_S[m_idx] })
+        }
+        "es" => {
+            const WD: [&str; 7] = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
+            const MO_L: [&str; 12] = [
+                "enero", "febrero", "marzo", "abril", "mayo", "junio",
+                "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+            ];
+            const MO_S: [&str; 12] = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+            format!("{}, {} {}", WD[wd_idx], day, if long_month { MO_L[m_idx] } else { MO_S[m_idx] })
+        }
+        "it" => {
+            const WD: [&str; 7] = ["Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato", "Domenica"];
+            const MO_L: [&str; 12] = [
+                "gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno",
+                "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre",
+            ];
+            const MO_S: [&str; 12] = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
+            format!("{}, {} {}", WD[wd_idx], day, if long_month { MO_L[m_idx] } else { MO_S[m_idx] })
+        }
+        "ru" => {
+            const WD: [&str; 7] = ["Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье"];
+            const MO_L: [&str; 12] = [
+                "января", "февраля", "марта", "апреля", "мая", "июня",
+                "июля", "августа", "сентября", "октября", "ноября", "декабря",
+            ];
+            const MO_S: [&str; 12] = ["янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
+            format!("{}, {} {}", WD[wd_idx], day, if long_month { MO_L[m_idx] } else { MO_S[m_idx] })
+        }
+        _ => {
+            const WD: [&str; 7] = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+            const MO_L: [&str; 12] = [
+                "January", "February", "March", "April", "May", "June",
+                "July", "August", "September", "October", "November", "December",
+            ];
+            const MO_S: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+            format!("{}, {} {}", WD[wd_idx], if long_month { MO_L[m_idx] } else { MO_S[m_idx] }, day)
+        }
+    }
+}
+
+/// Translates dynamic shell/QuickSettings strings generated in Rust.
+pub fn tr_shell(lang: &str, text: &str) -> String {
+    if lang != "ar" {
+        return text.to_string();
+    }
+    let translated = match text {
+        "Internet" => "الإنترنت",
+        "Bluetooth" => "البلوتوث",
+        "Flashlight" => "المصباح",
+        "Battery Saver" => "موفر البطارية",
+        "Do Not Disturb" => "عدم الإزعاج",
+        "Auto-rotate" => "تدوير تلقائي",
+        "Orientation" => "الاتجاه",
+        "Airplane mode" => "وضع الطيران",
+        "Connected" => "متصل",
+        "Disconnected" => "غير متصل",
+        "On" => "مفعّل",
+        "Off" => "متوقف",
+        "Priority only" => "الأولوية فقط",
+        "Landscape" => "أفقي",
+        "Portrait" => "عمودي",
+        "Unavailable" => "غير متاح",
+        "now" => "الآن",
+        _ => text,
+    };
+    translated.to_string()
 }
 
 #[cfg(test)]

@@ -1,0 +1,302 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: penumbra-shell 0.1.0\n"
+"Language: ar\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Search apps..."
+msgstr "ابحث عن التطبيقات..."
+
+msgid "No apps found"
+msgstr "لم يتم العثور على تطبيقات"
+
+msgid "Add"
+msgstr "إضافة"
+
+msgid "Folder"
+msgstr "مجلد"
+
+msgid "Done"
+msgstr "تم"
+
+msgid "Enter password"
+msgstr "أدخل كلمة المرور"
+
+msgid "Enter PIN"
+msgstr "أدخل رمز PIN"
+
+msgid "Emergency"
+msgstr "طوارئ"
+
+msgid "Cancel"
+msgstr "إلغاء"
+
+msgid "Password"
+msgstr "كلمة المرور"
+
+msgid "Unlock"
+msgstr "فتح القفل"
+
+msgid "Show keyboard"
+msgstr "إظهار لوحة المفاتيح"
+
+msgid "Touch fingerprint sensor"
+msgstr "المس مستشعر البصمة"
+
+msgid "Click, press Enter, or swipe up to unlock"
+msgstr "انقر أو اضغط Enter أو اسحب للأعلى لفتح القفل"
+
+msgid "Swipe up to unlock"
+msgstr "اسحب للأعلى لفتح القفل"
+
+msgid "No notifications"
+msgstr "لا توجد إشعارات"
+
+msgid "You're all caught up"
+msgstr "أنت على اطلاع بكل شيء"
+
+msgid "Notifications"
+msgstr "الإشعارات"
+
+msgid "Clear all"
+msgstr "مسح الكل"
+
+msgid "Alarm Ringing"
+msgstr "رنّ المنبه"
+
+msgid "Upcoming Alarm"
+msgstr "المنبه القادم"
+
+msgid "Snooze 10m"
+msgstr "غفوة 10 د"
+
+msgid "Dismiss"
+msgstr "إغلاق"
+
+msgid "Open Clock"
+msgstr "فتح الساعة"
+
+msgid "Turn Off"
+msgstr "إيقاف التشغيل"
+
+msgid "Timer Done"
+msgstr "انتهى المؤقت"
+
+msgid "Timer Running"
+msgstr "المؤقت قيد التشغيل"
+
+msgid "Timer Paused"
+msgstr "تم إيقاف المؤقت مؤقتاً"
+
+msgid "Stop"
+msgstr "إيقاف"
+
+msgid "Pause"
+msgstr "إيقاف مؤقت"
+
+msgid "Resume"
+msgstr "استئناف"
+
+msgid "Device options"
+msgstr "خيارات الجهاز"
+
+msgid "Power off"
+msgstr "إيقاف التشغيل"
+
+msgid "Shut down device"
+msgstr "إيقاف تشغيل الجهاز"
+
+msgid "Restart"
+msgstr "إعادة التشغيل"
+
+msgid "Reboot system"
+msgstr "إعادة تشغيل النظام"
+
+msgid "Sign out"
+msgstr "تسجيل الخروج"
+
+msgid "End current session"
+msgstr "إنهاء الجلسة الحالية"
+
+msgid "Brightness"
+msgstr "السطوع"
+
+msgid "Media Volume"
+msgstr "مستوى صوت الوسائط"
+
+msgid "Internet"
+msgstr "الإنترنت"
+
+msgid "Flashlight"
+msgstr "المصباح"
+
+msgid "Do Not Disturb"
+msgstr "عدم الإزعاج"
+
+msgid "Auto-Rotate"
+msgstr "تدوير تلقائي"
+
+msgid "Rotate Screen"
+msgstr "تدوير الشاشة"
+
+msgid "Cycle 0° / 90° / 180° / 270°"
+msgstr "تدوير 0° / 90° / 180° / 270°"
+
+msgid "Penumbra Core • Wayland Ready"
+msgstr "نواة Penumbra • جاهز لـ Wayland"
+
+msgid "Wayland convergence active: DSI phone shell ready"
+msgstr "تكامل Wayland نشط: واجهة الهاتف جاهزة"
+
+msgid "Edit tiles"
+msgstr "تعديل المربعات"
+
+msgid "Hold & drag to reorder"
+msgstr "اضغط مطولاً واسحب لإعادة الترتيب"
+
+msgid "Reset"
+msgstr "إعادة تعيين"
+
+msgid "Active tiles"
+msgstr "المربعات النشطة"
+
+msgid "{} active"
+msgstr "{} نشط"
+
+msgid "Hold and drag to reorder. Tap - to remove."
+msgstr "اضغط مطولاً واسحب لإعادة الترتيب. انقر - للإزالة."
+
+msgid "Available tiles"
+msgstr "المربعات المتاحة"
+
+msgid "{} available"
+msgstr "{} متاح"
+
+msgid "Tap + to add tile to your active shade."
+msgstr "انقر + لإضافة مربع إلى الستارة النشطة."
+
+msgid "No recent applications"
+msgstr "لا توجد تطبيقات حديثة"
+
+msgid "Tap anywhere to return home"
+msgstr "انقر في أي مكان للعودة للرئيسية"
+
+msgid "Wallpaper & style"
+msgstr "الخلفية والنمط"
+
+msgid "Choose or scan wallpapers"
+msgstr "اختيار أو مسح الخلفيات"
+
+msgid "Edit homescreen"
+msgstr "تعديل الشاشة الرئيسية"
+
+msgid "Rearrange apps & shortcuts"
+msgstr "إعادة ترتيب التطبيقات والاختصارات"
+
+msgid "Wallpaper & Style"
+msgstr "الخلفية والنمط"
+
+msgid "🖼️ Gallery"
+msgstr "🖼️ المعرض"
+
+msgid "📂 Browse"
+msgstr "📂 تصفح"
+
+msgid "📁 Folders"
+msgstr "📁 المجلدات"
+
+msgid "Available Wallpapers ({})"
+msgstr "الخلفيات المتاحة ({})"
+
+msgid "🔄 Refresh"
+msgstr "🔄 تحديث"
+
+msgid "No wallpapers found in scanned folders"
+msgstr "لم يتم العثور على خلفيات في المجلدات الممسوحة"
+
+msgid "Use Browse tab or add folders in the Folders tab"
+msgstr "استخدم تبويب التصفح أو أضف مجلدات في تبويب المجلدات"
+
+msgid "➕ Add this folder to Wallpaper Scan Library"
+msgstr "➕ إضافة هذا المجلد إلى مكتبة الخلفيات"
+
+msgid "Wallpaper Scan Directories"
+msgstr "مجلدات مسح الخلفيات"
+
+msgid ""
+"Penumbra automatically scans these directories (and subfolders) for "
+"wallpaper images."
+msgstr ""
+"Penumbra durchsucht diese Verzeichnisse (und Unterordner) automatisch nach "
+"Hintergrundbildern."
+
+msgid "📂 Browse File System to Add Folder"
+msgstr "📂 تصفح نظام الملفات لإضافة مجلد"
+
+#~ msgid "Until 02:00"
+#~ msgstr "Bis 02:00"
+
+#~ msgid "Tiles visible in quick settings. Tap - to remove."
+#~ msgstr "In Schnelleinstellungen sichtbare Kacheln. Zum Entfernen - tippen."
+
+msgid "Add City"
+msgstr "إضافة مدينة"
+
+msgid "Alarm"
+msgstr "المنبه"
+
+msgid "Alarm Ringing: "
+msgstr "رنّ المنبه: "
+
+msgid "Alarm label"
+msgstr "تسمية المنبه"
+
+msgid "Clock"
+msgstr "الساعة"
+
+msgid "Edit Alarm"
+msgstr "تعديل المنبه"
+
+msgid "Lap"
+msgstr "دورة"
+
+msgid "New Alarm"
+msgstr "منبه جديد"
+
+msgid "No alarms set. Tap + to create one."
+msgstr "لا توجد منبهات. انقر + لإنشاء واحد."
+
+msgid "No world clocks added. Tap + to add a city."
+msgstr "لم تتم إضافة ساعات عالمية. انقر + لإضافة مدينة."
+
+msgid "Paused"
+msgstr "متوقف مؤقتاً"
+
+msgid "Running"
+msgstr "قيد التشغيل"
+
+msgid "Slide or tap Snooze / Dismiss"
+msgstr "اسحب أو انقر غفوة / إغلاق"
+
+msgid "Snooze"
+msgstr "غفوة"
+
+msgid "Start"
+msgstr "بدء"
+
+msgid "Start Timer"
+msgstr "بدء المؤقت"
+
+msgid "Stopwatch"
+msgstr "ساعة الإيقاف"
+
+msgid "Time's up!"
+msgstr "انتهى الوقت!"
+
+msgid "Timer"
+msgstr "المؤقت"
+
+msgid "Save"
+msgstr "حفظ"

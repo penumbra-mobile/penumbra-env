@@ -1,0 +1,58 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: penumbra-calls 0.1.0\n"
+"MIME-Version: 1.0\n"
+"Language: ar\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Phone"
+msgstr "الهاتف"
+
+msgid "Contacts"
+msgstr "جهات الاتصال"
+
+msgid "Enter number"
+msgstr "أدخل الرقم"
+
+msgid "Message"
+msgstr "رسالة"
+
+msgid "Save contact"
+msgstr "حفظ جهة الاتصال"
+
+msgid "Call"
+msgstr "اتصال"
+
+msgid "No recent calls"
+msgstr "لا توجد مكالمات حديثة"
+
+msgid "Keypad"
+msgstr "لوحة الأرقام"
+
+msgid "Recents"
+msgstr "الأخيرة"
+
+msgid "Incoming call..."
+msgstr "مكالمة واردة..."
+
+msgid "Call volume"
+msgstr "مستوى صوت المكالمات"
+
+msgid "Unmute"
+msgstr "إلغاء الكتم"
+
+msgid "Mute"
+msgstr "كتم"
+
+msgid "Speaker"
+msgstr "مكبر الصوت"
+
+msgid "Decline"
+msgstr "رفض"
+
+msgid "Answer"
+msgstr "رد"
+
+msgid "End call"
+msgstr "إنهاء المكالمة"

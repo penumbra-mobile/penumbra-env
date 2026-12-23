@@ -1,0 +1,101 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: ar\n"
+"Plural-Forms: nplurals=6; plural=n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 ? 4 : 5;\n"
+
+msgid "Enter username"
+msgstr "أدخل اسم المستخدم"
+
+msgid "Password"
+msgstr "كلمة المرور"
+
+msgid "Authenticating..."
+msgstr "جاري المصادقة..."
+
+msgid "Select User"
+msgstr "اختر المستخدم"
+
+msgid "Log in as other user..."
+msgstr "تسجيل الدخول كمستخدم آخر..."
+
+msgid "Select Desktop Session"
+msgstr "اختر جلسة سطح المكتب"
+
+msgid "Power Options"
+msgstr "خيارات الطاقة"
+
+msgid "Suspend"
+msgstr "سكون"
+
+msgid "Sleep and conserve power"
+msgstr "إسبات وتوفير الطاقة"
+
+msgid "Restart"
+msgstr "إعادة التشغيل"
+
+msgid "Reboot the system"
+msgstr "إعادة تشغيل النظام"
+
+msgid "Power Off"
+msgstr "إيقاف التشغيل"
+
+msgid "Shut down completely"
+msgstr "إيقاف التشغيل بالكامل"
+
+msgid "Bluetooth"
+msgstr "البلوتوث"
+
+msgid "Bluetooth is turned off"
+msgstr "البلوتوث متوقف"
+
+msgid "Cancel"
+msgstr "إلغاء"
+
+msgid "Connect"
+msgstr "اتصال"
+
+msgid "Connected"
+msgstr "متصل"
+
+msgid "Connected · Tap to disconnect"
+msgstr "متصل · انقر لقطع الاتصال"
+
+msgid "Hidden"
+msgstr "مخفي"
+
+msgid "Keyboard"
+msgstr "لوحة المفاتيح"
+
+msgid "No Wi-Fi networks found"
+msgstr "لم يتم العثور على شبكات Wi-Fi"
+
+msgid "No paired Bluetooth devices"
+msgstr "لا توجد أجهزة بلوتوث مقترنة"
+
+msgid "Off"
+msgstr "إيقاف"
+
+msgid "On"
+msgstr "تشغيل"
+
+msgid "Paired · Tap to connect"
+msgstr "مقترن · انقر للاتصال"
+
+msgid "Screen Off"
+msgstr "إيقاف الشاشة"
+
+msgid "Shown"
+msgstr "ظاهر"
+
+msgid "Sleep display"
+msgstr "إطفاء الشاشة"
+
+msgid "Wi-Fi"
+msgstr "Wi-Fi"
+
+msgid "Wi-Fi is turned off"
+msgstr "Wi-Fi متوقف"
+
+msgid "Wi-Fi password"
+msgstr "كلمة مرور Wi-Fi"

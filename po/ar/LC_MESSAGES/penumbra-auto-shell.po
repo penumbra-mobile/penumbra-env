@@ -1,0 +1,30 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: penumbra-auto-shell 0.1.0\n"
+"Language: ar\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Home"
+msgstr "الرئيسية"
+
+msgid "Nav"
+msgstr "التنقل"
+
+msgid "Media"
+msgstr "الوسائط"
+
+msgid "Calls"
+msgstr "المكالمات"
+
+msgid "Navigation"
+msgstr "التنقل"
+
+msgid "Ready for turn-by-turn guidance"
+msgstr "جاهز للتوجيه خطوة بخطوة"
+
+msgid "No active playback"
+msgstr "لا يوجد تشغيل نشط"
+
+msgid "Waiting for headunit connection"
+msgstr "في انتظار اتصال وحدة الرأس"

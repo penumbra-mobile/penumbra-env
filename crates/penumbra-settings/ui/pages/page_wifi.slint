@@ -256,7 +256,7 @@ export component PageWifi inherits Rectangle {
                                         color: Theme.on-surface;
                                     }
                                     Text {
-                                        text: "Connected • " + root.signal-strength + "%"
+                                        text: @tr("Connected • {}%", root.signal-strength)
                                             + (root.ip-address != "" ? " • IP " + root.ip-address : "");
                                         font-size: Theme.font-caption;
                                         color: Theme.primary;

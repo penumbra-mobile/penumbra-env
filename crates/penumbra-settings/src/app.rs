@@ -22,7 +22,7 @@ use penumbra_services::{
     apply_backlight_ratio, audio, read_backlight_ratio,
     DisplayConfig, DisplaysConfig, FingerprintManager, LockType, PowerProfile, SecurityConfig, SoundConfig,
 };
-use crate::{AudioDeviceData, AudioProfileData, AudioStreamData};
+use crate::{AudioDeviceData, AudioProfileData, AudioStreamData, InputLanguageData, Theme};
 
 use crate::dbus::{BluetoothBackend, NetworkBackend, PowerBackend, WwanBackend};
 use crate::{
@@ -114,7 +114,10 @@ pub fn setup_app(
         window.set_icon_shape(disp_cfg.icon_shape.into());
 
         let active_lang = penumbra_services::i18n::active_lang_code();
+        let rtl = penumbra_services::i18n::is_rtl_lang(&active_lang);
         window.set_current_language(active_lang.clone().into());
+        window.set_is_rtl(rtl);
+        window.global::<Theme>().set_is_rtl(rtl);
         let _ = slint::select_bundled_translation(if active_lang == "en" { "" } else { &active_lang });
 
         let multi_disp_cfg = DisplaysConfig::load();
@@ -993,12 +996,20 @@ pub fn setup_app(
         let _ = cfg.save();
     });
 
-    window.on_language_changed(|code| {
-        let code_str = code.as_str();
-        info!("Settings: System language changed -> {code_str}");
-        let _ = penumbra_services::i18n::save_system_language(code_str);
-        let _ = slint::select_bundled_translation(if code_str == "en" { "" } else { code_str });
-    });
+    {
+        let weak = ui_weak.clone();
+        window.on_language_changed(move |code| {
+            let code_str = code.as_str();
+            info!("Settings: System language changed -> {code_str}");
+            let _ = penumbra_services::i18n::save_system_language(code_str);
+            let _ = slint::select_bundled_translation(if code_str == "en" { "" } else { code_str });
+            if let Some(ui) = weak.upgrade() {
+                let rtl = penumbra_services::i18n::is_rtl_lang(code_str);
+                ui.set_is_rtl(rtl);
+                ui.global::<Theme>().set_is_rtl(rtl);
+            }
+        });
+    }
 
     // GNOME-Compatible Multi-Folder Wallpaper Chooser
     let reload_wallpapers = {
@@ -1125,6 +1136,17 @@ pub fn setup_app(
     window.on_toggle_hide_on_physical(|val| {
         info!("Settings: Hide keyboard on physical connection set to {val}");
     });
+
+    {
+        let weak = ui_weak.clone();
+        window.on_toggle_input_language(move |code, enabled| {
+            let mut cfg = penumbra_services::osk::InputLanguageConfig::load();
+            cfg.set_enabled(code.as_str(), enabled);
+            if let Some(ui) = weak.upgrade() {
+                reload_input_languages(&ui);
+            }
+        });
+    }
 
     {
         let weak = ui_weak.clone();
@@ -1658,8 +1680,15 @@ fn sync_datetime_state(window: &SettingsWindow) {
     window.set_dt_current_time(dt.current_time.into());
     window.set_dt_current_date(dt.current_date.into());
     window.set_dt_timezone(dt.timezone.into());
+    window.set_dt_dst_label(dt.dst_label.into());
     window.set_dt_ntp_enabled(dt.ntp_enabled);
+    window.set_dt_auto_timezone(dt.auto_timezone);
     window.set_dt_use_24h(dt.use_24h);
+    let tz_models: Vec<slint::SharedString> = crate::system_extra::list_available_timezones("")
+        .into_iter()
+        .map(slint::SharedString::from)
+        .collect();
+    window.set_dt_available_timezones(ModelRc::from(Rc::new(VecModel::from(tz_models))));
 }
 
 fn bind_system_extra_pages(window: &SettingsWindow) {
@@ -1711,9 +1740,54 @@ fn bind_system_extra_pages(window: &SettingsWindow) {
 
     let weak = window.as_weak();
     window.on_toggle_24h(move |use_24h| {
-        crate::system_extra::save_datetime_prefs(&crate::system_extra::DateTimePrefs { use_24h });
+        let mut prefs = crate::system_extra::load_datetime_prefs();
+        prefs.use_24h = use_24h;
+        crate::system_extra::save_datetime_prefs(&prefs);
         if let Some(ui) = weak.upgrade() {
             sync_datetime_state(&ui);
+        }
+    });
+
+    let weak = window.as_weak();
+    window.on_toggle_auto_timezone(move |auto_tz| {
+        let mut prefs = crate::system_extra::load_datetime_prefs();
+        prefs.auto_timezone = auto_tz;
+        crate::system_extra::save_datetime_prefs(&prefs);
+        if auto_tz {
+            let weak_bg = weak.clone();
+            std::thread::spawn(move || {
+                let _ = crate::system_extra::detect_and_apply_timezone();
+                let _ = slint::invoke_from_event_loop(move || {
+                    if let Some(ui) = weak_bg.upgrade() {
+                        sync_datetime_state(&ui);
+                    }
+                });
+            });
+        } else if let Some(ui) = weak.upgrade() {
+            sync_datetime_state(&ui);
+        }
+    });
+
+    let weak = window.as_weak();
+    window.on_timezone_selected(move |tz| {
+        let mut prefs = crate::system_extra::load_datetime_prefs();
+        prefs.auto_timezone = false;
+        crate::system_extra::save_datetime_prefs(&prefs);
+        crate::system_extra::set_timezone(tz.as_str());
+        if let Some(ui) = weak.upgrade() {
+            sync_datetime_state(&ui);
+        }
+    });
+
+    let weak = window.as_weak();
+    window.on_search_timezones(move |query| {
+        if let Some(ui) = weak.upgrade() {
+            let tz_models: Vec<slint::SharedString> =
+                crate::system_extra::list_available_timezones(query.as_str())
+                    .into_iter()
+                    .map(slint::SharedString::from)
+                    .collect();
+            ui.set_dt_available_timezones(ModelRc::from(Rc::new(VecModel::from(tz_models))));
         }
     });
 }
@@ -1731,9 +1805,24 @@ fn friendly_bt_type(icon: &str) -> &'static str {
     }
 }
 
+fn reload_input_languages(window: &SettingsWindow) {
+    let cfg = penumbra_services::osk::InputLanguageConfig::load();
+    let models: Vec<InputLanguageData> = penumbra_services::osk::AVAILABLE_INPUT_LANGUAGES
+        .iter()
+        .map(|meta| InputLanguageData {
+            code: meta.code.into(),
+            name: meta.name.into(),
+            native_name: meta.native_name.into(),
+            enabled: cfg.enabled.iter().any(|c| c == meta.code),
+        })
+        .collect();
+    window.set_input_languages(ModelRc::from(Rc::new(VecModel::from(models))));
+}
+
 /// Discovers installed KDE-compliant virtual keyboards and connected physical keyboards,
 /// populating the Slint UI models.
 fn reload_keyboards(window: &SettingsWindow) {
+    reload_input_languages(window);
     let vks = crate::keyboard_backend::detect_virtual_keyboards();
     let vk_models: Vec<VirtualKeyboardData> = vks
         .into_iter()

@@ -661,13 +661,14 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         let qs_config = Rc::clone(&qs_config);
         let qs_weak = qs_weak.clone();
         Rc::new(move || {
+            let lang = penumbra_services::i18n::active_lang_code();
             let reg = registry.borrow();
             let cfg = qs_config.borrow();
             let to_data = |id: &String| {
                 reg.iter().find(|t| &t.id == id).map(|t| TileData {
                     id: t.id.clone().into(),
-                    title: t.title.clone().into(),
-                    subtitle: t.subtitle.clone().into(),
+                    title: penumbra_services::i18n::tr_shell(&lang, &t.title).into(),
+                    subtitle: penumbra_services::i18n::tr_shell(&lang, &t.subtitle).into(),
                     icon_name: t.icon_name.as_str().into(),
                     active: t.state == TileState::Active,
                     enabled: t.is_enabled && t.state != TileState::Unavailable,
@@ -1448,6 +1449,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         let tb = top_bar_weak.clone();
         let q = qs_weak.clone();
         let lk = lockscreen_weak.clone();
+        let refresh_tiles_clk = Rc::clone(&refresh_tiles);
         let mut last_lang = penumbra_services::i18n::active_lang_code();
         let disp_cfg_path = penumbra_services::DisplaysConfig::config_path();
         let mut last_disp_mtime = std::fs::metadata(&disp_cfg_path).and_then(|m| m.modified()).ok();
@@ -1468,10 +1470,17 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             if cur_lang != last_lang {
                 let _ = slint::select_bundled_translation(if cur_lang == "en" { "" } else { &cur_lang });
                 last_lang = cur_lang;
+                refresh_tiles_clk();
             }
             let now = Local::now();
             let time_str = now.format("%H:%M").to_string();
-            let date_str = now.format("%A, %b %-d").to_string();
+            let date_str = penumbra_services::i18n::format_localized_date(
+                chrono::Datelike::weekday(&now).num_days_from_monday() as usize,
+                chrono::Datelike::month(&now) as usize,
+                chrono::Datelike::day(&now),
+                false,
+                &last_lang,
+            );
             if let Some(bar) = tb.upgrade() {
                 bar.set_time_text(time_str.clone().into());
             }
@@ -1773,8 +1782,10 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     });
 
     let clock_timer = Timer::default();
+    let was_clock_ringing = std::rc::Rc::new(std::cell::Cell::new(false));
     {
         let sync = sync_clock_ui.clone();
+        let was_clock_ringing = std::rc::Rc::clone(&was_clock_ringing);
         clock_timer.start(TimerMode::Repeated, Duration::from_millis(500), move || {
             let mut st = penumbra_services::clock::ClockState::load();
             let (should_ring, changed) = st.tick_background();
@@ -1787,6 +1798,50 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
                 penumbra_services::audio::start_ringtone_loop();
             } else if !is_ringing {
                 penumbra_services::audio::stop_ringtone_loop();
+            }
+            if is_ringing && !was_clock_ringing.get() {
+                was_clock_ringing.set(true);
+                let _ = penumbra_shell::ipc::send_command("alarm-alert on");
+                let alert_open = std::fs::read_dir("/proc")
+                    .ok()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|e| e.ok())
+                    .any(|entry| {
+                        let p = entry.path();
+                        let Ok(cmdline) = std::fs::read(p.join("cmdline")) else {
+                            return false;
+                        };
+                        let args: Vec<&str> = cmdline
+                            .split(|&b| b == 0)
+                            .filter_map(|s| std::str::from_utf8(s).ok())
+                            .collect();
+                        let is_alert = args.iter().any(|a| a.ends_with("penumbra-clock"))
+                            && args.iter().any(|a| *a == "--alert");
+                        if !is_alert {
+                            return false;
+                        }
+                        let Ok(stat) = std::fs::read_to_string(p.join("stat")) else {
+                            return false;
+                        };
+                        stat.rsplit(')')
+                            .next()
+                            .and_then(|rest| rest.split_whitespace().next())
+                            .is_some_and(|state| state != "Z")
+                    });
+                if !alert_open {
+                    if let Ok(mut child) = std::process::Command::new("penumbra-clock")
+                        .arg("--alert")
+                        .spawn()
+                    {
+                        std::thread::spawn(move || {
+                            let _ = child.wait();
+                        });
+                    }
+                }
+            } else if !is_ringing && was_clock_ringing.get() {
+                was_clock_ringing.set(false);
+                let _ = penumbra_shell::ipc::send_command("alarm-alert off");
             }
             sync(&st);
         });

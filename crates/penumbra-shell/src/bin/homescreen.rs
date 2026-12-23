@@ -369,7 +369,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             let now = Local::now();
             let time_str = now.format("%H:%M").to_string();
-            let date_str = now.format("%A, %b %-d").to_string();
+            let date_str = penumbra_services::i18n::format_localized_date(
+                chrono::Datelike::weekday(&now).num_days_from_monday() as usize,
+                chrono::Datelike::month(&now) as usize,
+                chrono::Datelike::day(&now),
+                false,
+                &last_lang,
+            );
             if let Some(ui) = ui_weak.upgrade() {
                 ui.set_time_str(time_str.into());
                 ui.set_date_str(date_str.into());
