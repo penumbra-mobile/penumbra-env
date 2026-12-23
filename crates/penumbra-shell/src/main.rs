@@ -45,6 +45,8 @@ fn resolve_app_item(id: &str, apps_list: &[InstalledApp]) -> AppItem {
             name: app.name.into(),
             has_icon,
             icon: img,
+            has_badge: false,
+            badge_count: 0,
         }
     } else {
         let name = match id {
@@ -59,6 +61,8 @@ fn resolve_app_item(id: &str, apps_list: &[InstalledApp]) -> AppItem {
             name: name.to_string().into(),
             has_icon: false,
             icon: slint::Image::default(),
+            has_badge: false,
+            badge_count: 0,
         }
     }
 }
@@ -446,6 +450,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         preview_3: slint::Image::default(),
                         has_prev_4: false,
                         preview_4: slint::Image::default(),
+                        has_badge: false,
+                        badge_count: 0,
                     });
                 }
                 for folder in cfg.folders.iter() {
@@ -473,6 +479,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         preview_3: p3.map_or_else(slint::Image::default, |p| p.icon),
                         has_prev_4: p4.as_ref().map_or(false, |p| p.has_icon),
                         preview_4: p4.map_or_else(slint::Image::default, |p| p.icon),
+                        has_badge: false,
+                        badge_count: 0,
                     });
                 }
                 ui.set_homescreen_items(ModelRc::from(home_model));
@@ -2020,6 +2028,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             name: app.name.clone().into(),
                             has_icon,
                             icon: img,
+                            has_badge: false,
+                            badge_count: 0,
                         });
                     }
 
@@ -2150,24 +2160,32 @@ mod tests {
                 name: "Calculator".into(),
                 has_icon: false,
                 icon: slint::Image::default(),
+                has_badge: false,
+                badge_count: 0,
             },
             AppItem {
                 id: "org.gnome.Calendar".into(),
                 name: "Calendar".into(),
                 has_icon: false,
                 icon: slint::Image::default(),
+                has_badge: false,
+                badge_count: 0,
             },
             AppItem {
                 id: "foot".into(),
                 name: "Terminal".into(),
                 has_icon: false,
                 icon: slint::Image::default(),
+                has_badge: false,
+                badge_count: 0,
             },
             AppItem {
                 id: "firefox".into(),
                 name: "Web Browser".into(),
                 has_icon: false,
                 icon: slint::Image::default(),
+                has_badge: false,
+                badge_count: 0,
             },
         ];
 

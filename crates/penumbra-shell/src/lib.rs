@@ -11,3 +11,4 @@ pub mod notifications;
 pub mod quick_settings;
 pub mod theme;
 pub mod wallpaper;
+pub mod widgets;

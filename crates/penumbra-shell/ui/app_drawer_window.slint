@@ -12,12 +12,15 @@ export component AppDrawerWindow inherits Window {
     in-out property <float> drawer-progress: 0.0;
     in-out property <bool> is-dragging-app: false;
     in property <[AppItem]> installed-apps: [];
+    in property <[AppItem]> recent-apps: [];
+    in-out property <string> fast-scroll-letter: "";
     in-out property <string> search-query: "";
 
     callback search-query-changed(string);
     callback search-accepted(string);
     callback search-focused();
     callback app-clicked(string);
+    callback fast-scroll-index(int);
     callback drawer-drag-delta(float);
     callback drawer-drag-released(float);
     callback dismiss-keyboard();
@@ -39,9 +42,15 @@ export component AppDrawerWindow inherits Window {
         AppDrawer {
             drawer-progress: root.drawer-progress;
             installed-apps: root.installed-apps;
+            recent-apps: root.recent-apps;
+            fast-scroll-letter <=> root.fast-scroll-letter;
             is-open: root.drawer-progress > 0.1;
             is-dragging-app: root.is-dragging-app;
             search-query <=> root.search-query;
+
+            fast-scroll-index(idx) => {
+                root.fast-scroll-index(idx);
+            }
 
             search-query-changed(q) => {
                 root.search-query-changed(q);

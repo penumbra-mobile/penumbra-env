@@ -1,7 +1,7 @@
 import { Theme } from "theme.slint";
-import { AppSurface, AppItem, TaskItem, HomescreenItem, WallpaperItem, FileEntry, FolderItem, AppCardData } from "app_surface.slint";
+import { AppSurface, AppItem, TaskItem, HomescreenItem, WidgetItem, WidgetTemplateItem, WallpaperItem, FileEntry, FolderItem, AppCardData } from "app_surface.slint";
 
-export { AppItem, TaskItem, HomescreenItem, WallpaperItem, FileEntry, FolderItem, AppCardData }
+export { AppItem, TaskItem, HomescreenItem, WidgetItem, WidgetTemplateItem, WallpaperItem, FileEntry, FolderItem, AppCardData }
 
 export component HomescreenWindow inherits Window {
     title: "Penumbra Homescreen";
@@ -18,6 +18,9 @@ export component HomescreenWindow inherits Window {
     callback app-search-focused();
     in property <[AppItem]> dock-apps: [];
     in property <[HomescreenItem]> homescreen-items: [];
+    in property <[WidgetItem]> widgets: [];
+    in property <[WidgetTemplateItem]> widget-templates: [];
+    in-out property <bool> show-widget-picker: false;
     in-out property <int> current-page: 0;
     in-out property <int> num-pages: 1;
 
@@ -106,6 +109,11 @@ export component HomescreenWindow inherits Window {
 
     callback homescreen-pulled-down(float);
     callback homescreen-pull-released();
+    callback add-widget(string);
+    callback remove-widget(string);
+    callback move-widget(string, int, int);
+    callback resize-widget(string, int, int, int, int);
+    callback widget-clicked(string);
 
     app_surface := AppSurface {
         width: parent.width;
@@ -124,6 +132,9 @@ export component HomescreenWindow inherits Window {
         installed-apps: root.installed-apps;
         dock-apps: root.dock-apps;
         homescreen-items: root.homescreen-items;
+        widgets: root.widgets;
+        widget-templates: root.widget-templates;
+        show-widget-picker <=> root.show-widget-picker;
         current-page <=> root.current-page;
         num-pages <=> root.num-pages;
         is-editing <=> root.is-editing;
@@ -191,5 +202,10 @@ export component HomescreenWindow inherits Window {
         rescan-wallpapers() => { root.rescan-wallpapers(); }
         homescreen-pulled-down(dy) => { root.homescreen-pulled-down(dy); }
         homescreen-pull-released() => { root.homescreen-pull-released(); }
+        add-widget(pid) => { root.add-widget(pid); }
+        remove-widget(id) => { root.remove-widget(id); }
+        move-widget(id, nx, ny) => { root.move-widget(id, nx, ny); }
+        resize-widget(id, nx, ny, nc, nr) => { root.resize-widget(id, nx, ny, nc, nr); }
+        widget-clicked(id) => { root.widget-clicked(id); }
     }
 }

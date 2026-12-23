@@ -126,42 +126,55 @@ impl ShellLayoutConfig {
         Self::cell_from_coords_for_viewport(page, sx, sy, 412.0, 915.0, false)
     }
 
+    pub fn grid_dimensions_for_viewport(lw: f32, lh: f32, is_landscape: bool) -> (i32, i32, f32, f32) {
+        if is_landscape {
+            let cols = ((lw - 112.0) / 86.0).floor().max(6.0) as i32;
+            let rows = ((lh - 92.0) / 82.0).floor().max(4.0) as i32;
+            let col_w = ((lw - 112.0) / cols as f32).max(1.0);
+            let row_h = ((lh - 92.0) / rows as f32).max(1.0);
+            (cols, rows, col_w, row_h)
+        } else {
+            let side_pad = if lw < 390.0 { 8.0 } else { 16.0 };
+            let cols = ((lw - 2.0 * side_pad) / 88.0).floor().max(4.0) as i32;
+            let dock_y = lh - 118.0;
+            let rows = ((dock_y - 60.0) / 96.0).floor().max(5.0) as i32;
+            let col_w = ((lw - 2.0 * side_pad) / cols as f32).max(1.0);
+            let row_h = ((dock_y - 60.0) / rows as f32).max(1.0);
+            (cols, rows, col_w, row_h)
+        }
+    }
+
     pub fn cell_from_coords_for_viewport(
-        page: i32,
+        _page: i32,
         sx: f32,
         sy: f32,
         lw: f32,
         lh: f32,
         is_landscape: bool,
     ) -> (i32, i32, bool) {
-        let min_row = if page == 0 { 1 } else { 0 };
+        let (cols, rows, col_w, row_h) = Self::grid_dimensions_for_viewport(lw, lh, is_landscape);
         if is_landscape {
-            let col_w = ((lw - 112.0) / 6.0).max(1.0);
-            let row_h = ((lh - 92.0) / 4.0).clamp(68.0, 84.0);
-            let land_col = (((sx - 16.0) / col_w).floor() as i32).clamp(0, 5);
-            let land_row = (((sy - 44.0) / row_h).floor() as i32).clamp(0, 3);
-            let col = (3 - land_row).clamp(0, 3);
-            let row = land_col.clamp(min_row, 5);
+            let land_col = (((sx - 16.0) / col_w).floor() as i32).clamp(0, cols - 1);
+            let land_row = (((sy - 44.0) / row_h).floor() as i32).clamp(0, rows - 1);
+            let col = ((rows - 1) - land_row).clamp(0, cols - 1);
+            let row = land_col.clamp(0, rows - 1);
             let cx = 16.0 + (land_col as f32) * col_w + col_w * 0.5;
             let cy = 44.0 + (land_row as f32) * row_h + 30.0;
-            let is_merge_zone = (sx - cx).abs() < 30.0 && (sy - cy).abs() < 32.0;
+            let is_merge_zone = (sx - cx).abs() < 36.0 && (sy - cy).abs() < 40.0;
             (col, row, is_merge_zone)
         } else {
             let side_pad = if lw < 390.0 { 8.0 } else { 16.0 };
-            let col_w = ((lw - 2.0 * side_pad) / 4.0).max(1.0);
-            let dock_y = lh - 118.0;
-            let row_h = ((dock_y - 190.0) / 5.0).clamp(76.0, 99.0);
-            let col = (((sx - side_pad) / col_w).floor() as i32).clamp(0, 3);
-            let row = (((sy - 52.0) / row_h).floor() as i32).clamp(min_row, 5);
+            let col = (((sx - side_pad) / col_w).floor() as i32).clamp(0, cols - 1);
+            let row = (((sy - 52.0) / row_h).floor() as i32).clamp(0, rows - 1);
             let cx = side_pad + (col as f32) * col_w + col_w * 0.5;
             let cy = 52.0 + (row as f32) * row_h + 35.0;
-            let is_merge_zone = (sx - cx).abs() < 30.0 && (sy - cy).abs() < 32.0;
+            let is_merge_zone = (sx - cx).abs() < 36.0 && (sy - cy).abs() < 40.0;
             (col, row, is_merge_zone)
         }
     }
 
     /// Computes displaced `(x, y)` coordinates for items on `page` (excluding `dragged_id`)
-    /// so `(target_x, target_y)` opens up without overlapping any item.
+    /// so `(target_x, target_y)` opens up without overlapping any item or `blocked` widget cell.
     #[allow(dead_code)]
     pub fn compute_reflow_positions(
         &self,
@@ -170,9 +183,20 @@ impl ShellLayoutConfig {
         target_x: i32,
         target_y: i32,
     ) -> std::collections::HashMap<String, (i32, i32)> {
-        let min_row = if page == 0 { 1 } else { 0 };
-        let tx = target_x.clamp(0, 3);
-        let ty = target_y.clamp(min_row, 6);
+        self.compute_reflow_positions_excluding(dragged_id, page, target_x, target_y, &[])
+    }
+
+    #[allow(dead_code)]
+    pub fn compute_reflow_positions_excluding(
+        &self,
+        dragged_id: &str,
+        page: i32,
+        target_x: i32,
+        target_y: i32,
+        blocked: &[(i32, i32)],
+    ) -> std::collections::HashMap<String, (i32, i32)> {
+        let tx = target_x.clamp(0, 7);
+        let ty = target_y.clamp(0, 7);
 
         let mut positions = std::collections::HashMap::new();
         let mut grid: std::collections::HashMap<(i32, i32), String> =
@@ -191,10 +215,12 @@ impl ShellLayoutConfig {
             return positions;
         }
 
-        let mut slots = Vec::with_capacity(28);
-        for r in min_row..=6 {
+        let mut slots = Vec::with_capacity(32);
+        for r in 0..=6 {
             for c in 0..=3 {
-                slots.push((c, r));
+                if !blocked.contains(&(c, r)) {
+                    slots.push((c, r));
+                }
             }
         }
 
@@ -224,7 +250,18 @@ impl ShellLayoutConfig {
     /// Shifts occupying items on `page` aside so `(target_x, target_y)` is free for `dragged_id`.
     #[allow(dead_code)]
     pub fn make_room_at(&mut self, dragged_id: &str, page: i32, target_x: i32, target_y: i32) {
-        let reflow = self.compute_reflow_positions(dragged_id, page, target_x, target_y);
+        self.make_room_at_excluding(dragged_id, page, target_x, target_y, &[]);
+    }
+
+    pub fn make_room_at_excluding(
+        &mut self,
+        dragged_id: &str,
+        page: i32,
+        target_x: i32,
+        target_y: i32,
+        blocked: &[(i32, i32)],
+    ) {
+        let reflow = self.compute_reflow_positions_excluding(dragged_id, page, target_x, target_y, blocked);
         for app in self.homescreen_apps.iter_mut().filter(|a| a.page == page) {
             if let Some(&(nx, ny)) = reflow.get(&app.id) {
                 app.x = nx;
@@ -249,8 +286,8 @@ impl ShellLayoutConfig {
         }
         self.folders.retain(|f| !f.app_ids.is_empty());
 
-        let clamped_y = if page == 0 { y.max(1) } else { y.max(0) }.min(6);
-        let clamped_x = x.clamp(0, 3);
+        let clamped_y = y.clamp(0, 7);
+        let clamped_x = x.clamp(0, 7);
 
         if let Some(entry) = self.homescreen_apps.iter_mut().find(|e| e.id == app_id) {
             entry.page = page;
@@ -297,8 +334,8 @@ impl ShellLayoutConfig {
                 .as_millis()
         );
 
-        let clamped_y = if page == 0 { y.max(1) } else { y.max(0) }.min(6);
-        let clamped_x = x.clamp(0, 3);
+        let clamped_y = y.clamp(0, 7);
+        let clamped_x = x.clamp(0, 7);
 
         let folder = FolderEntry {
             id: folder_id.clone(),
@@ -372,8 +409,8 @@ impl ShellLayoutConfig {
 
     /// Moves an existing folder to a specific cell (page, x, y).
     pub fn place_or_move_folder(&mut self, folder_id: &str, page: i32, x: i32, y: i32) {
-        let clamped_y = if page == 0 { y.max(1) } else { y.max(0) }.min(6);
-        let clamped_x = x.clamp(0, 3);
+        let clamped_y = y.clamp(0, 7);
+        let clamped_x = x.clamp(0, 7);
         if let Some(folder) = self.folders.iter_mut().find(|f| f.id == folder_id) {
             folder.page = page;
             folder.x = clamped_x;
@@ -394,14 +431,12 @@ impl ShellLayoutConfig {
         self.homescreen_apps.retain(|e| !folder_ids.contains(&e.id));
         self.folders.retain(|f| !f.app_ids.is_empty());
         for entry in &mut self.homescreen_apps {
-            entry.x = entry.x.clamp(0, 3);
-            let min_y = if entry.page == 0 { 1 } else { 0 };
-            entry.y = entry.y.clamp(min_y, 6);
+            entry.x = entry.x.clamp(0, 7);
+            entry.y = entry.y.clamp(0, 7);
         }
         for folder in &mut self.folders {
-            folder.x = folder.x.clamp(0, 3);
-            let min_y = if folder.page == 0 { 1 } else { 0 };
-            folder.y = folder.y.clamp(min_y, 6);
+            folder.x = folder.x.clamp(0, 7);
+            folder.y = folder.y.clamp(0, 7);
         }
     }
 

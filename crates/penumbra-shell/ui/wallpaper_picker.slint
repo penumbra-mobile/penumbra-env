@@ -1,4 +1,5 @@
 import { Theme } from "theme.slint";
+import { Icon } from "icon.slint";
 
 export struct WallpaperItem {
     path: string,
@@ -27,6 +28,7 @@ export component HomescreenContextMenu inherits Rectangle {
     in-out property <bool> is-open: false;
 
     callback wallpaper-clicked();
+    callback widgets-clicked();
     callback edit-clicked();
     callback close();
 
@@ -49,9 +51,9 @@ export component HomescreenContextMenu inherits Rectangle {
         // Floating popup card centered above bottom dock
         Rectangle {
             x: (parent.width - 290px) / 2;
-            y: parent.height - 300px;
+            y: parent.height - 340px;
             width: 290px;
-            height: 140px;
+            height: 202px;
             border-radius: Theme.radius-card;
             background: Theme.surface-container-high;
             border-width: 1px;
@@ -113,6 +115,59 @@ export component HomescreenContextMenu inherits Rectangle {
                         clicked => {
                             root.close();
                             root.wallpaper-clicked();
+                        }
+                    }
+                }
+
+                // Widgets item
+                Rectangle {
+                    height: 54px;
+                    border-radius: Theme.radius-item;
+                    background: wg-ta.has-hover ? Theme.surface-bright : transparent;
+
+                    HorizontalLayout {
+                        padding-left: 14px;
+                        padding-right: 14px;
+                        spacing: 14px;
+                        alignment: center;
+
+                        Rectangle {
+                            width: 36px;
+                            height: 36px;
+                            border-radius: 18px;
+                            background: Theme.secondary-container;
+
+                            Icon {
+                                x: (parent.width - self.width) / 2;
+                                y: (parent.height - self.height) / 2;
+                                name: "apps";
+                                icon-size: 18px;
+                                icon-color: Theme.on-secondary-container;
+                            }
+                        }
+
+                        VerticalLayout {
+                            alignment: center;
+                            spacing: 1px;
+
+                            Text {
+                                text: @tr("Widgets");
+                                font-size: 15px;
+                                font-weight: 700;
+                                color: Theme.on-surface;
+                            }
+                            Text {
+                                text: @tr("Add clock, system & app widgets");
+                                font-size: 11px;
+                                color: Theme.on-surface-variant;
+                            }
+                        }
+                    }
+
+                    wg-ta := TouchArea {
+                        clicked => {
+                            root.close();
+                            root.widgets-clicked();
                         }
                     }
                 }

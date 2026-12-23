@@ -97,7 +97,11 @@ fn activate_or_launch_app(target_app: &InstalledApp) {
     }
 }
 
-fn resolve_app_item(id: &str, apps_list: &[InstalledApp]) -> AppItem {
+fn resolve_app_item(
+    id: &str,
+    apps_list: &[InstalledApp],
+    badges: &std::collections::HashMap<String, i32>,
+) -> AppItem {
     let app_opt = apps_list
         .iter()
         .find(|a| {
@@ -117,11 +121,14 @@ fn resolve_app_item(id: &str, apps_list: &[InstalledApp]) -> AppItem {
         } else {
             (false, slint::Image::default())
         };
+        let count = penumbra_shell::widgets::badge_count_for(badges, &app.id, &app.name);
         AppItem {
             id: app.id.into(),
             name: app.name.into(),
             has_icon,
             icon: img,
+            has_badge: count > 0,
+            badge_count: count,
         }
     } else {
         let name = match id {
@@ -131,41 +138,66 @@ fn resolve_app_item(id: &str, apps_list: &[InstalledApp]) -> AppItem {
             "org.gnome.Console" | "foot" => "Console",
             _ => id.split('.').last().unwrap_or(id),
         };
+        let count = penumbra_shell::widgets::badge_count_for(badges, id, name);
         AppItem {
             id: id.to_string().into(),
             name: name.to_string().into(),
             has_icon: false,
             icon: slint::Image::default(),
+            has_badge: count > 0,
+            badge_count: count,
         }
     }
 }
 
-/// Loads an app icon, pre-scaling oversized raster images once at load time so CPU
-/// software rendering does not downscale large 256px/512px PNGs on every scroll frame.
+/// Loads an app icon, pre-rasterizing SVGs and pre-scaling oversized raster images once
+/// at load time to 72x72 so CPU software rendering does zero vector/downscale work per frame.
 fn load_app_icon(path: &std::path::Path) -> Option<slint::Image> {
     let ext = path
         .extension()
         .and_then(|e| e.to_str())
         .map(|s| s.to_ascii_lowercase())
         .unwrap_or_default();
-    if ext != "svg" && ext != "svgz" {
-        if let Ok(dyn_img) = image::open(path) {
-            let max_dim = 144;
-            if dyn_img.width() > max_dim || dyn_img.height() > max_dim {
-                let resized = dyn_img.resize(
-                    max_dim,
-                    max_dim,
-                    image::imageops::FilterType::Triangle,
-                );
-                let rgba = resized.into_rgba8();
-                let (w, h) = rgba.dimensions();
-                let buf = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(
-                    rgba.as_raw(),
-                    w,
-                    h,
-                );
-                return Some(slint::Image::from_rgba8(buf));
+    if ext == "svg" || ext == "svgz" {
+        if let Ok(data) = std::fs::read(path) {
+            let opt = resvg::usvg::Options::default();
+            if let Ok(tree) = resvg::usvg::Tree::from_data(&data, &opt) {
+                let target = 72u32;
+                let size = tree.size();
+                let sx = target as f32 / size.width().max(1.0);
+                let sy = target as f32 / size.height().max(1.0);
+                let scale = sx.min(sy);
+                if let Some(mut pixmap) = resvg::tiny_skia::Pixmap::new(target, target) {
+                    let tx = (target as f32 - size.width() * scale) * 0.5;
+                    let ty = (target as f32 - size.height() * scale) * 0.5;
+                    let transform =
+                        resvg::tiny_skia::Transform::from_scale(scale, scale).post_translate(tx, ty);
+                    resvg::render(&tree, transform, &mut pixmap.as_mut());
+                    let buf = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(
+                        pixmap.data(),
+                        target,
+                        target,
+                    );
+                    return Some(slint::Image::from_rgba8_premultiplied(buf));
+                }
             }
+        }
+    } else if let Ok(dyn_img) = image::open(path) {
+        let max_dim = 72;
+        if dyn_img.width() > max_dim || dyn_img.height() > max_dim {
+            let resized = dyn_img.resize(
+                max_dim,
+                max_dim,
+                image::imageops::FilterType::Triangle,
+            );
+            let rgba = resized.into_rgba8();
+            let (w, h) = rgba.dimensions();
+            let buf = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(
+                rgba.as_raw(),
+                w,
+                h,
+            );
+            return Some(slint::Image::from_rgba8(buf));
         }
     }
     slint::Image::load_from_path(path).ok()
@@ -407,6 +439,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Synchronous initial app discovery (~60ms) to guarantee apps are available on first frame
     let discovered = discover_installed_apps();
     info!("Synchronously loaded {} installed XDG applications", discovered.len());
+    let initial_badges = penumbra_shell::widgets::load_notification_badges();
     let mut initial_slint_items = Vec::with_capacity(discovered.len());
     for app in discovered.iter() {
         let (has_icon, img) = if let Some(ref path) = app.icon_path {
@@ -417,11 +450,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         } else {
             (false, slint::Image::default())
         };
+        let count = penumbra_shell::widgets::badge_count_for(
+            &initial_badges,
+            &app.id,
+            &app.name,
+        );
         initial_slint_items.push(AppItem {
             id: app.id.clone().into(),
             name: app.name.clone().into(),
             has_icon,
             icon: img,
+            has_badge: count > 0,
+            badge_count: count,
         });
     }
     *apps_list.write().unwrap() = discovered;
@@ -429,6 +469,92 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     ui.set_installed_apps(initial_apps_rc.clone());
     app_drawer.set_installed_apps(initial_apps_rc);
     let cached_all_apps = Rc::new(initial_slint_items);
+
+    let refresh_recent_apps = {
+        let app_drawer_weak = app_drawer_weak.clone();
+        let cached_all_apps = Rc::clone(&cached_all_apps);
+        Rc::new(move || {
+            let recent_ids = penumbra_shell::widgets::load_recent_apps();
+            let recent_items: Vec<AppItem> = recent_ids
+                .iter()
+                .filter_map(|rid| cached_all_apps.iter().find(|a| a.id.as_str() == rid).cloned())
+                .take(4)
+                .collect();
+            if let Some(drawer) = app_drawer_weak.upgrade() {
+                drawer.set_recent_apps(ModelRc::from(Rc::new(VecModel::from(recent_items))));
+            }
+        })
+    };
+    refresh_recent_apps();
+
+    // Homescreen Widgets (built-in + community/Linux app JSON manifests)
+    let widget_templates = Rc::new(penumbra_shell::widgets::discover_widget_templates());
+    let placed_widgets = Rc::new(RefCell::new(penumbra_shell::widgets::load_placed_widgets()));
+    {
+        let tmpl_items: Vec<WidgetTemplateItem> = widget_templates
+            .iter()
+            .map(|t| WidgetTemplateItem {
+                provider_id: t.id.clone().into(),
+                title: t.title.clone().into(),
+                subtitle: t.subtitle.clone().into(),
+                kind: t.kind.clone().into(),
+                cols: t.cols,
+                rows: t.rows,
+            })
+            .collect();
+        ui.set_widget_templates(ModelRc::from(Rc::new(VecModel::from(tmpl_items))));
+    }
+    let refresh_widgets = {
+        let ui_weak = ui_weak.clone();
+        let placed_widgets = Rc::clone(&placed_widgets);
+        let widget_templates = Rc::clone(&widget_templates);
+        Rc::new(move || {
+            if let Some(ui) = ui_weak.upgrade() {
+                let time_str = ui.get_time_str().to_string();
+                let date_str = ui.get_date_str().to_string();
+                let items: Vec<WidgetItem> = placed_widgets
+                    .borrow()
+                    .iter()
+                    .map(|pw| {
+                        let tmpl = widget_templates
+                            .iter()
+                            .find(|t| t.id == pw.provider_id)
+                            .cloned()
+                            .unwrap_or(penumbra_shell::widgets::WidgetManifest {
+                                id: pw.provider_id.clone(),
+                                title: "Widget".into(),
+                                subtitle: String::new(),
+                                cols: pw.cols,
+                                rows: pw.rows,
+                                kind: "custom".into(),
+                                exec: String::new(),
+                                on_click: String::new(),
+                            });
+                        let (title, subtitle, value) =
+                            penumbra_shell::widgets::evaluate_widget_content(
+                                &tmpl, &time_str, &date_str,
+                            );
+                        WidgetItem {
+                            id: pw.id.clone().into(),
+                            provider_id: pw.provider_id.clone().into(),
+                            title: title.into(),
+                            subtitle: subtitle.into(),
+                            value: value.into(),
+                            kind: tmpl.kind.into(),
+                            page: pw.page,
+                            x: pw.x,
+                            y: pw.y,
+                            cols: pw.cols,
+                            rows: pw.rows,
+                            action_exec: tmpl.on_click.into(),
+                        }
+                    })
+                    .collect();
+                ui.set_widgets(ModelRc::from(Rc::new(VecModel::from(items))));
+            }
+        })
+    };
+    refresh_widgets();
 
     // Helper closure to synchronize Slint models with LayoutConfig
     let update_layout_models = {
@@ -439,15 +565,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if let Some(ui) = ui_weak.upgrade() {
                 let cfg = layout_config.borrow();
                 let apps = apps_list.read().unwrap();
+                let badges = penumbra_shell::widgets::load_notification_badges();
                 let dock_model = Rc::new(VecModel::default());
                 for id in cfg.dock_apps.iter().take(4) {
-                    dock_model.push(resolve_app_item(id, &apps));
+                    dock_model.push(resolve_app_item(id, &apps, &badges));
                 }
                 ui.set_dock_apps(ModelRc::from(dock_model));
 
                 let home_model = Rc::new(VecModel::default());
                 for entry in cfg.homescreen_apps.iter() {
-                    let app_item = resolve_app_item(&entry.id, &apps);
+                    let app_item = resolve_app_item(&entry.id, &apps, &badges);
                     home_model.push(HomescreenItem {
                         id: app_item.id.clone(),
                         name: app_item.name.clone(),
@@ -467,13 +594,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         preview_3: slint::Image::default(),
                         has_prev_4: false,
                         preview_4: slint::Image::default(),
+                        has_badge: app_item.has_badge,
+                        badge_count: app_item.badge_count,
                     });
                 }
                 for folder in cfg.folders.iter() {
-                    let p1 = folder.app_ids.first().map(|id| resolve_app_item(id, &apps));
-                    let p2 = folder.app_ids.get(1).map(|id| resolve_app_item(id, &apps));
-                    let p3 = folder.app_ids.get(2).map(|id| resolve_app_item(id, &apps));
-                    let p4 = folder.app_ids.get(3).map(|id| resolve_app_item(id, &apps));
+                    let p1 = folder.app_ids.first().map(|id| resolve_app_item(id, &apps, &badges));
+                    let p2 = folder.app_ids.get(1).map(|id| resolve_app_item(id, &apps, &badges));
+                    let p3 = folder.app_ids.get(2).map(|id| resolve_app_item(id, &apps, &badges));
+                    let p4 = folder.app_ids.get(3).map(|id| resolve_app_item(id, &apps, &badges));
+                    let folder_badge = p1.as_ref().map_or(0, |p| p.badge_count)
+                        + p2.as_ref().map_or(0, |p| p.badge_count)
+                        + p3.as_ref().map_or(0, |p| p.badge_count)
+                        + p4.as_ref().map_or(0, |p| p.badge_count);
 
                     home_model.push(HomescreenItem {
                         id: folder.id.clone().into(),
@@ -494,6 +627,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         preview_3: p3.map_or_else(slint::Image::default, |p| p.icon),
                         has_prev_4: p4.as_ref().map_or(false, |p| p.has_icon),
                         preview_4: p4.map_or_else(slint::Image::default, |p| p.icon),
+                        has_badge: folder_badge > 0,
+                        badge_count: folder_badge,
                     });
                 }
                 ui.set_homescreen_items(ModelRc::from(home_model));
@@ -545,6 +680,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let apply_drag_preview = {
         let ui_weak = ui_weak.clone();
         let layout_config = Rc::clone(&layout_config);
+        let placed_widgets = Rc::clone(&placed_widgets);
         let last_preview_key = Rc::clone(&last_preview_key);
         let reflow_engaged_cell = Rc::clone(&reflow_engaged_cell);
         let restore = Rc::clone(&restore_homescreen_positions);
@@ -568,6 +704,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let (col, row, is_merge_zone) = ShellLayoutConfig::cell_from_coords_for_viewport(
                 page, sx, sy, cur_lw, cur_lh, is_landscape,
             );
+            let widget_blocked: Vec<(i32, i32)> = placed_widgets
+                .borrow()
+                .iter()
+                .filter(|w| w.page == page)
+                .flat_map(|w| (w.x..w.x + w.cols).flat_map(move |cx| (w.y..w.y + w.rows).map(move |cy| (cx, cy))))
+                .collect();
+            if widget_blocked.contains(&(col, row)) {
+                *reflow_engaged_cell.borrow_mut() = None;
+                restore();
+                return;
+            }
             let cfg = layout_config.borrow();
             let occupied_by_other = cfg
                 .homescreen_apps
@@ -595,7 +742,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if let Some(ui) = ui_weak.upgrade() {
                 ui.set_drag_merge_active(effective_merge);
                 let reflow = if should_reflow {
-                    Some(cfg.compute_reflow_positions(dragged_id, page, col, row))
+                    Some(cfg.compute_reflow_positions_excluding(
+                        dragged_id,
+                        page,
+                        col,
+                        row,
+                        &widget_blocked,
+                    ))
                 } else {
                     None
                 };
@@ -692,6 +845,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // 6. App Click / Launching
     {
         let apps_list = Arc::clone(&apps_list);
+        let refresh_recent = Rc::clone(&refresh_recent_apps);
         ui.on_app_clicked(move |app_id_slint| {
             let path = penumbra_shell::ipc::runtime_path("penumbra-keyboard-cmd");
             let _ = std::fs::write(path, "hide");
@@ -708,9 +862,111 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .or_else(|| find_single_app(app_id));
 
             if let Some(ref target_app) = app_opt {
+                penumbra_shell::widgets::record_recent_app(&target_app.id);
+                refresh_recent();
                 activate_or_launch_app(target_app);
             } else {
                 warn!("Could not resolve app '{}' to launch", app_id);
+            }
+        });
+    }
+
+    // Widget Add / Remove / Click Handlers
+    {
+        let ui_weak = ui_weak.clone();
+        let placed_widgets = Rc::clone(&placed_widgets);
+        let widget_templates = Rc::clone(&widget_templates);
+        let refresh_w = Rc::clone(&refresh_widgets);
+        ui.on_add_widget(move |provider_id| {
+            let pid = provider_id.as_str();
+            if let Some(tmpl) = widget_templates.iter().find(|t| t.id == pid) {
+                let page = ui_weak.upgrade().map(|u| u.get_current_page()).unwrap_or(0);
+                let mut list = placed_widgets.borrow_mut();
+                let next_y = list
+                    .iter()
+                    .filter(|w| w.page == page)
+                    .map(|w| w.y + w.rows)
+                    .max()
+                    .unwrap_or(0)
+                    .min(4);
+                let id = format!(
+                    "w-{}-{}",
+                    pid.replace(':', "-"),
+                    std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map(|d| d.as_millis())
+                        .unwrap_or(0)
+                );
+                list.push(penumbra_shell::widgets::PlacedWidget {
+                    id,
+                    provider_id: pid.to_string(),
+                    page,
+                    x: 0,
+                    y: next_y,
+                    cols: tmpl.cols,
+                    rows: tmpl.rows,
+                });
+                penumbra_shell::widgets::save_placed_widgets(&list);
+                drop(list);
+                refresh_w();
+            }
+        });
+    }
+    {
+        let placed_widgets = Rc::clone(&placed_widgets);
+        let refresh_w = Rc::clone(&refresh_widgets);
+        ui.on_remove_widget(move |widget_id| {
+            let mut list = placed_widgets.borrow_mut();
+            list.retain(|w| w.id != widget_id.as_str());
+            penumbra_shell::widgets::save_placed_widgets(&list);
+            drop(list);
+            refresh_w();
+        });
+    }
+    {
+        let placed_widgets = Rc::clone(&placed_widgets);
+        let refresh_w = Rc::clone(&refresh_widgets);
+        ui.on_move_widget(move |widget_id, nx, ny| {
+            let mut list = placed_widgets.borrow_mut();
+            if let Some(w) = list.iter_mut().find(|w| w.id == widget_id.as_str()) {
+                w.x = nx.max(0);
+                w.y = ny.max(0);
+            }
+            penumbra_shell::widgets::save_placed_widgets(&list);
+            drop(list);
+            refresh_w();
+        });
+    }
+    {
+        let placed_widgets = Rc::clone(&placed_widgets);
+        let refresh_w = Rc::clone(&refresh_widgets);
+        ui.on_resize_widget(move |widget_id, nx, ny, nc, nr| {
+            let mut list = placed_widgets.borrow_mut();
+            if let Some(w) = list.iter_mut().find(|w| w.id == widget_id.as_str()) {
+                w.x = nx.max(0);
+                w.y = ny.max(0);
+                w.cols = nc.max(1);
+                w.rows = nr.max(1);
+            }
+            penumbra_shell::widgets::save_placed_widgets(&list);
+            drop(list);
+            refresh_w();
+        });
+    }
+    {
+        let placed_widgets = Rc::clone(&placed_widgets);
+        let widget_templates = Rc::clone(&widget_templates);
+        let ui_weak = ui_weak.clone();
+        ui.on_widget_clicked(move |widget_id| {
+            let wid = widget_id.as_str();
+            if let Some(pw) = placed_widgets.borrow().iter().find(|w| w.id == wid) {
+                if let Some(tmpl) = widget_templates.iter().find(|t| t.id == pw.provider_id) {
+                    if !tmpl.on_click.is_empty() {
+                        if let Some(ui) = ui_weak.upgrade() {
+                            ui.invoke_app_clicked(tmpl.on_click.clone().into());
+                        }
+                    }
+                }
             }
         });
     }
@@ -807,6 +1063,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     {
         let layout_config = Rc::clone(&layout_config);
+        let placed_widgets = Rc::clone(&placed_widgets);
         let update_ui = update_layout_models.clone();
         let last_preview_key = Rc::clone(&last_preview_key);
         let reflow_engaged_cell = Rc::clone(&reflow_engaged_cell);
@@ -832,6 +1089,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let (col, row, is_merge_zone) = ShellLayoutConfig::cell_from_coords_for_viewport(
                 page, sx, sy, cur_lw, cur_lh, is_landscape,
             );
+            let widget_blocked: Vec<(i32, i32)> = placed_widgets
+                .borrow()
+                .iter()
+                .filter(|w| w.page == page)
+                .flat_map(|w| (w.x..w.x + w.cols).flat_map(move |cx| (w.y..w.y + w.rows).map(move |cy| (cx, cy))))
+                .collect();
+            if widget_blocked.contains(&(col, row)) {
+                info!(
+                    "Ignoring drop of '{}' at page={}, cell=({}, {}) inside widget boundary",
+                    app_id, page, col, row
+                );
+                drop(cfg);
+                update_ui();
+                return;
+            }
             // If dragged from the dock onto the homescreen, move it out of the dock.
             cfg.dock_apps.retain(|d| d != &app_id);
 
@@ -871,7 +1143,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         }
                         cfg.folders.retain(|f| f.id != app_id);
                     } else {
-                        cfg.make_room_at(&app_id, page, col, row);
+                        cfg.make_room_at_excluding(&app_id, page, col, row, &widget_blocked);
                         cfg.place_or_move_folder(&app_id, page, col, row);
                     }
                 } else if let Some(target_app) = existing_app {
@@ -884,7 +1156,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         }
                         cfg.homescreen_apps.retain(|e| e.id != target_app.id);
                     } else {
-                        cfg.make_room_at(&app_id, page, col, row);
+                        cfg.make_room_at_excluding(&app_id, page, col, row, &widget_blocked);
                     }
                     cfg.place_or_move_folder(&app_id, page, col, row);
                 } else {
@@ -899,7 +1171,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         info!("Adding app '{}' to folder '{}'", app_id, folder.id);
                         cfg.add_to_folder(&folder.id, &app_id);
                     } else {
-                        cfg.make_room_at(&app_id, page, col, row);
+                        cfg.make_room_at_excluding(&app_id, page, col, row, &widget_blocked);
                         cfg.place_or_move_app(&app_id, page, col, row);
                     }
                 } else if let Some(target_app) = existing_app {
@@ -910,7 +1182,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         );
                         cfg.merge_into_folder(&target_app.id, &app_id, page, col, row);
                     } else {
-                        cfg.make_room_at(&app_id, page, col, row);
+                        cfg.make_room_at_excluding(&app_id, page, col, row, &widget_blocked);
                         cfg.place_or_move_app(&app_id, page, col, row);
                     }
                 } else {
@@ -980,8 +1252,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 if let Some(folder) = cfg.folders.iter().find(|f| f.id == folder_id) {
                     let folder_apps = Rc::new(VecModel::default());
                     let apps = apps_list.read().unwrap();
+                    let badges = penumbra_shell::widgets::load_notification_badges();
                     for id in &folder.app_ids {
-                        folder_apps.push(resolve_app_item(id, &apps));
+                        folder_apps.push(resolve_app_item(id, &apps, &badges));
                     }
                     ui.set_open_folder_id(folder.id.clone().into());
                     ui.set_open_folder_name(folder.name.clone().into());
@@ -1014,8 +1287,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 if let Some(folder) = cfg.folders.iter().find(|f| f.id == folder_id) {
                     let folder_apps = Rc::new(VecModel::default());
                     let apps = apps_list.read().unwrap();
+                    let badges = penumbra_shell::widgets::load_notification_badges();
                     for id in &folder.app_ids {
-                        folder_apps.push(resolve_app_item(id, &apps));
+                        folder_apps.push(resolve_app_item(id, &apps, &badges));
                     }
                     ui.set_open_folder_apps(ModelRc::from(folder_apps));
                 } else {
@@ -1043,8 +1317,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     if let Some(folder) = cfg.folders.iter().find(|f| f.id == folder_id) {
                         let folder_apps = Rc::new(VecModel::default());
                         let apps = apps_list.read().unwrap();
+                        let badges = penumbra_shell::widgets::load_notification_badges();
                         for id in &folder.app_ids {
-                            folder_apps.push(resolve_app_item(id, &apps));
+                            folder_apps.push(resolve_app_item(id, &apps, &badges));
                         }
                         ui.set_open_folder_apps(ModelRc::from(folder_apps));
                     }
@@ -1620,6 +1895,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let cached_all_apps = Rc::clone(&cached_all_apps);
         let animate_drawer_to = Rc::clone(&animate_drawer_to);
         app_drawer.on_app_clicked(move |id| {
+            let path = penumbra_shell::ipc::runtime_path("penumbra-keyboard-cmd");
+            let _ = std::fs::write(path, "hide");
+            let _ = std::process::Command::new("gdbus")
+                .args([
+                    "call", "--session",
+                    "--dest", "sm.puri.OSK0",
+                    "--object-path", "/sm/puri/OSK0",
+                    "--method", "sm.puri.OSK0.SetVisible",
+                    "false",
+                ])
+                .spawn();
             if let Some(ui) = ui_weak.upgrade() {
                 ui.invoke_app_clicked(id);
                 ui.set_app_search_query("".into());
@@ -1639,9 +1925,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let app_drawer_weak = app_drawer_weak.clone();
         let cached_all_apps = Rc::clone(&cached_all_apps);
         app_drawer.on_search_query_changed(move |query_slint| {
-            let path = penumbra_shell::ipc::runtime_path("penumbra-keyboard-cmd");
-            let _ = std::fs::write(path, "show");
             let query = query_slint.as_str().trim().to_lowercase();
+            if !query.is_empty() {
+                let path = penumbra_shell::ipc::runtime_path("penumbra-keyboard-cmd");
+                let _ = std::fs::write(path, "show");
+            }
             let filtered: Vec<AppItem> = if query.is_empty() {
                 cached_all_apps.as_ref().clone()
             } else {
@@ -1668,6 +1956,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         app_drawer.on_search_focused(move || {
             if let Some(ui) = ui_weak.upgrade() {
                 ui.invoke_app_search_focused();
+            }
+        });
+    }
+
+    {
+        let app_drawer_weak = app_drawer_weak.clone();
+        let cached_all_apps = Rc::clone(&cached_all_apps);
+        app_drawer.on_fast_scroll_index(move |idx| {
+            if let Some(drawer) = app_drawer_weak.upgrade() {
+                let model = drawer.get_installed_apps();
+                let letter = model
+                    .row_data(idx as usize)
+                    .or_else(|| cached_all_apps.get(idx as usize).cloned())
+                    .and_then(|a| a.name.chars().next())
+                    .map(|c| c.to_uppercase().to_string())
+                    .unwrap_or_default();
+                drawer.set_fast_scroll_letter(letter.into());
             }
         });
     }
@@ -1806,6 +2111,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     ui.on_drawer_dismiss_keyboard(|| {
         let path = penumbra_shell::ipc::runtime_path("penumbra-keyboard-cmd");
         let _ = std::fs::write(path, "hide");
+        let _ = std::process::Command::new("gdbus")
+            .args([
+                "call", "--session",
+                "--dest", "sm.puri.OSK0",
+                "--object-path", "/sm/puri/OSK0",
+                "--method", "sm.puri.OSK0.SetVisible",
+                "false",
+            ])
+            .spawn();
     });
 
     // 13. Periodic Task List & ShellState synchronization
@@ -1901,8 +2215,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     if let Some(folder) = cfg.folders.first() {
                         let folder_apps = Rc::new(VecModel::default());
                         let apps = apps_list.read().unwrap();
+                        let badges = penumbra_shell::widgets::load_notification_badges();
                         for id in &folder.app_ids {
-                            folder_apps.push(resolve_app_item(id, &apps));
+                            folder_apps.push(resolve_app_item(id, &apps, &badges));
                         }
                         ui.set_open_folder_id(folder.id.clone().into());
                         ui.set_open_folder_name(folder.name.clone().into());

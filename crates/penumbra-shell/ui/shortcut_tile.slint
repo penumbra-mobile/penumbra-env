@@ -17,6 +17,7 @@ export component ShortcutTile inherits Rectangle {
     property <bool> tile-has-icon: root.is-app-mode ? root.app.has-icon : root.item.has-icon;
     property <image> tile-icon: root.is-app-mode ? root.app.icon : root.item.icon;
     property <bool> tile-is-folder: !root.is-app-mode && root.item.is-folder;
+    property <bool> tile-has-badge: root.is-app-mode ? root.app.has-badge : root.item.has-badge;
 
     callback clicked();
     callback remove-clicked();
@@ -116,87 +117,57 @@ export component ShortcutTile inherits Rectangle {
                     }
                 }
 
-                // 2x2 Mini Folder Previews
+                // Lawnchair / Pixel Launcher style Notification Dot
+                if root.tile-has-badge && !root.is-editing: Rectangle {
+                    x: parent.width - self.width + 1px;
+                    y: -1px;
+                    width: root.compact ? 11px : 13px;
+                    height: root.compact ? 11px : 13px;
+                    border-radius: self.width / 2;
+                    background: Theme.primary;
+                    border-width: 2px;
+                    border-color: Theme.surface-container-lowest;
+                    z: 20;
+                }
+
+                // Lawnchair-style 2x2 Mini Folder Previews (clean icons directly inside folder ring)
                 if root.item.is-folder: Rectangle {
-                    width: 50px;
-                    height: 50px;
+                    width: 52px;
+                    height: 52px;
                     x: (parent.width - self.width) / 2;
                     y: (parent.height - self.height) / 2;
 
-                    // Slot 1 (top-left)
-                    Rectangle {
+                    if root.item.has-prev-1: Image {
+                        source: root.item.preview-1;
+                        width: 22px;
+                        height: 22px;
+                        image-fit: contain;
                         x: 2px;
                         y: 2px;
-                        width: 21px;
-                        height: 21px;
-                        border-radius: 6px;
-                        background: Theme.surface-container-highest;
-                        clip: true;
-                        if root.item.has-prev-1: Image {
-                            source: root.item.preview-1;
-                            width: 16px;
-                            height: 16px;
-                            image-fit: contain;
-                            x: 2.5px;
-                            y: 2.5px;
-                        }
                     }
-
-                    // Slot 2 (top-right)
-                    Rectangle {
-                        x: 27px;
+                    if root.item.has-prev-2: Image {
+                        source: root.item.preview-2;
+                        width: 22px;
+                        height: 22px;
+                        image-fit: contain;
+                        x: 28px;
                         y: 2px;
-                        width: 21px;
-                        height: 21px;
-                        border-radius: 6px;
-                        background: Theme.surface-container-highest;
-                        clip: true;
-                        if root.item.has-prev-2: Image {
-                            source: root.item.preview-2;
-                            width: 16px;
-                            height: 16px;
-                            image-fit: contain;
-                            x: 2.5px;
-                            y: 2.5px;
-                        }
                     }
-
-                    // Slot 3 (bottom-left)
-                    Rectangle {
+                    if root.item.has-prev-3: Image {
+                        source: root.item.preview-3;
+                        width: 22px;
+                        height: 22px;
+                        image-fit: contain;
                         x: 2px;
-                        y: 27px;
-                        width: 21px;
-                        height: 21px;
-                        border-radius: 6px;
-                        background: Theme.surface-container-highest;
-                        clip: true;
-                        if root.item.has-prev-3: Image {
-                            source: root.item.preview-3;
-                            width: 16px;
-                            height: 16px;
-                            image-fit: contain;
-                            x: 2.5px;
-                            y: 2.5px;
-                        }
+                        y: 28px;
                     }
-
-                    // Slot 4 (bottom-right)
-                    Rectangle {
-                        x: 27px;
-                        y: 27px;
-                        width: 21px;
-                        height: 21px;
-                        border-radius: 6px;
-                        background: Theme.surface-container-highest;
-                        clip: true;
-                        if root.item.has-prev-4: Image {
-                            source: root.item.preview-4;
-                            width: 16px;
-                            height: 16px;
-                            image-fit: contain;
-                            x: 2.5px;
-                            y: 2.5px;
-                        }
+                    if root.item.has-prev-4: Image {
+                        source: root.item.preview-4;
+                        width: 22px;
+                        height: 22px;
+                        image-fit: contain;
+                        x: 28px;
+                        y: 28px;
                     }
                 }
 

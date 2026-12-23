@@ -3,6 +3,8 @@ export struct AppItem {
     name: string,
     has-icon: bool,
     icon: image,
+    has-badge: bool,
+    badge-count: int,
 }
 
 export struct TaskItem {
@@ -32,4 +34,30 @@ export struct HomescreenItem {
     preview-3: image,
     has-prev-4: bool,
     preview-4: image,
+    has-badge: bool,
+    badge-count: int,
+}
+
+export struct WidgetItem {
+    id: string,
+    provider-id: string,
+    title: string,
+    subtitle: string,
+    value: string,
+    kind: string,
+    page: int,
+    x: int,
+    y: int,
+    cols: int,
+    rows: int,
+    action-exec: string,
+}
+
+export struct WidgetTemplateItem {
+    provider-id: string,
+    title: string,
+    subtitle: string,
+    kind: string,
+    cols: int,
+    rows: int,
 }

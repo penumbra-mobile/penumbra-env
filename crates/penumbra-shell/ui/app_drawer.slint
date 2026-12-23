@@ -4,56 +4,20 @@ import { Icon } from "icon.slint";
 
 export component DrawerAppTile inherits Rectangle {
     in property <AppItem> app;
-    in property <length> base-x: 0px;
-    in property <length> list-scroll-y: 0px;
-
-    callback clicked();
-    callback drag-started(string, AppItem, length, length); // id, app, screen_x, tile_local_y
-    callback drag-moved(length, length);
-    callback drag-ended(string, length, length);
-    callback drawer-drag-delta(float);
-    callback drawer-drag-released(float);
-    callback list-scrolled(length);
-    callback scroll-released(float);
-    callback scroll-interrupted();
-
-    property <float> touch-x: 0.0;
-    property <float> touch-y: 0.0;
-    property <float> last-vp-y: 0.0;
-    property <float> velocity: 0.0;
-    property <bool> is-down: false;
-    property <bool> is-dragging: false;
-    property <bool> is-drawer-grabbing: false;
-    property <bool> is-scrolling-list: false;
-    property <bool> started-at-top: true;
+    in property <bool> press-active: false;
 
     width: 90px;
     height: 104px;
-
-    lp-timer := Timer {
-        interval: 350ms;
-        running: false;
-        triggered => {
-            self.running = false;
-            if (root.is-down && !root.is-drawer-grabbing && !root.is-scrolling-list) {
-                root.is-dragging = true;
-                let sx = root.base-x + (root.touch-x * 1px);
-                let sy = root.touch-y * 1px;
-                root.drag-started(root.app.id, root.app, sx, sy);
-            }
-        }
-    }
 
     VerticalLayout {
         alignment: center;
         spacing: 7px;
 
         Rectangle {
-            property <bool> press-active: root.is-down && !root.is-dragging && !root.is-drawer-grabbing && !root.is-scrolling-list;
-            width: self.press-active ? 64px : 70px;
-            height: Theme.icon-shape == "pill" ? (self.press-active ? 50px : 56px) : (self.press-active ? 64px : 70px);
+            width: root.press-active ? 64px : 70px;
+            height: Theme.icon-shape == "pill" ? (root.press-active ? 50px : 56px) : (root.press-active ? 64px : 70px);
             border-radius: Theme.icon-shape-radius;
-            background: (Theme.icon-is-path-shape || Theme.icon-shape == "none") ? transparent : (Theme.themed-icons ? Theme.primary-container : (self.press-active ? Theme.surface-bright : Theme.surface-container));
+            background: (Theme.icon-is-path-shape || Theme.icon-shape == "none") ? transparent : (Theme.themed-icons ? Theme.primary-container : (root.press-active ? Theme.surface-bright : Theme.surface-container));
             border-width: (Theme.icon-is-path-shape || Theme.icon-shape == "none") ? 0px : 1px;
             border-color: Theme.themed-icons ? Theme.primary.with-alpha(0.45) : Theme.specular-rim-active;
             x: (parent.width - self.width) / 2;
@@ -67,7 +31,7 @@ export component DrawerAppTile inherits Rectangle {
                 viewbox-width: 100;
                 viewbox-height: 100;
                 commands: Theme.icon-shape-path;
-                fill: Theme.themed-icons ? Theme.primary-container : (parent.press-active ? Theme.surface-bright : Theme.surface-container);
+                fill: Theme.themed-icons ? Theme.primary-container : (root.press-active ? Theme.surface-bright : Theme.surface-container);
                 stroke: Theme.themed-icons ? Theme.primary.with-alpha(0.45) : Theme.specular-rim-active;
                 stroke-width: 1.5px;
             }
@@ -89,6 +53,17 @@ export component DrawerAppTile inherits Rectangle {
                 x: (parent.width - self.width) / 2;
                 y: (parent.height - self.height) / 2;
             }
+
+            if root.app.has-badge: Rectangle {
+                x: parent.width - self.width + 1px;
+                y: -1px;
+                width: 12px;
+                height: 12px;
+                border-radius: 6px;
+                background: Theme.primary;
+                border-width: 2px;
+                border-color: Theme.surface-container-lowest;
+            }
         }
 
         Text {
@@ -102,88 +77,19 @@ export component DrawerAppTile inherits Rectangle {
             overflow: elide;
         }
     }
-
-    tile-ta := TouchArea {
-        pointer-event(event) => {
-            // Viewport-relative Y stays invariant as list-content scrolls by list-scroll-y.
-            let vp-y = (root.list-scroll-y / 1px) + (tile-ta.mouse-y / 1px);
-            if (event.kind == PointerEventKind.down) {
-                root.touch-x = tile-ta.mouse-x / 1px;
-                root.touch-y = vp-y;
-                root.last-vp-y = vp-y;
-                root.velocity = 0.0;
-                root.is-down = true;
-                root.is-dragging = false;
-                root.is-drawer-grabbing = false;
-                root.is-scrolling-list = false;
-                root.started-at-top = root.list-scroll-y >= -1px;
-                lp-timer.running = true;
-                root.scroll-interrupted();
-            } else if (event.kind == PointerEventKind.move) {
-                let step-vp-dy = vp-y - root.last-vp-y;
-                root.last-vp-y = vp-y;
-                let total-dy = vp-y - root.touch-y;
-                let total-dx = (tile-ta.mouse-x / 1px) - root.touch-x;
-
-                if (root.is-dragging) {
-                    root.drag-moved(root.base-x + tile-ta.mouse-x, tile-ta.mouse-y);
-                } else if (root.is-drawer-grabbing) {
-                    root.velocity = root.velocity * 0.6 + ((-step-vp-dy / 873.0) / 0.016) * 0.4;
-                    root.drawer-drag-delta(-step-vp-dy / 873.0);
-                } else if (root.is-scrolling-list) {
-                    root.velocity = root.velocity * 0.6 + (step-vp-dy / 0.016) * 0.4;
-                    root.list-scrolled(step-vp-dy * 1px);
-                } else if (root.is-down) {
-                    let abs-dy = Math.abs(total-dy);
-                    let abs-dx = Math.abs(total-dx);
-                    if (abs-dy > 6.0 || abs-dx > 6.0) {
-                        lp-timer.running = false;
-                        if (abs-dy > abs-dx * 0.8) {
-                            if (root.started-at-top && total-dy > 0.0) {
-                                root.is-drawer-grabbing = true;
-                                root.drawer-drag-delta(-total-dy / 873.0);
-                            } else {
-                                root.is-scrolling-list = true;
-                                root.list-scrolled(total-dy * 1px);
-                            }
-                        }
-                    }
-                }
-            } else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
-                lp-timer.running = false;
-                if (root.is-dragging) {
-                    root.is-dragging = false;
-                    root.is-down = false;
-                    root.drag-ended(root.app.id, root.base-x + tile-ta.mouse-x, tile-ta.mouse-y);
-                } else if (root.is-drawer-grabbing) {
-                    root.is-drawer-grabbing = false;
-                    root.is-down = false;
-                    root.drawer-drag-released(root.velocity);
-                } else if (root.is-scrolling-list) {
-                    root.is-scrolling-list = false;
-                    root.is-down = false;
-                    root.scroll-released(root.velocity);
-                } else if (root.is-down) {
-                    root.is-down = false;
-                    let dx = Math.abs((tile-ta.mouse-x / 1px) - root.touch-x);
-                    let dy = Math.abs(vp-y - root.touch-y);
-                    if (event.kind == PointerEventKind.up && dx < 10.0 && dy < 10.0) {
-                        root.clicked();
-                    }
-                }
-            }
-        }
-    }
 }
 
 export component AppDrawer inherits Rectangle {
     in property <[AppItem]> installed-apps: [];
+    in property <[AppItem]> recent-apps: [];
+    in-out property <string> fast-scroll-letter: "";
     in property <bool> is-open: false;
     in property <bool> is-dragging-app: false;
     in property <float> drawer-progress: 1.0;
     in-out property <string> search-query: "";
 
     callback app-clicked(string);
+    callback fast-scroll-index(int);
     callback search-query-changed(string);
     callback search-accepted(string);
     callback search-focused();
@@ -195,10 +101,18 @@ export component AppDrawer inherits Rectangle {
     callback drawer-drag-released(float);
     callback dismiss-keyboard();
 
-    property <int> num-cols: root.width > root.height ? 7 : 4;
+    property <int> num-cols: Math.max(4, Math.floor((root.width - 24px) / 88px));
+    property <AppItem> empty-app: { id: "", name: "", has-icon: false, has-badge: false, badge-count: 0 };
+    property <bool> show-recent-row: root.search-query == "" && root.recent-apps.length > 0;
+    property <length> recent-offset-y: root.show-recent-row ? 122px : 0px;
     property <length> scroll-y: 0px;
+    property <length> overscroll-y: 0px;
     property <float> scroll-velocity: 0.0;
-    property <length> content-height: Math.max(1, Math.ceil(root.installed-apps.length / root.num-cols)) * 116px + 84px;
+    property <int> pressed-idx: -1;
+    property <int> pressed-recent-idx: -1;
+    property <bool> is-fast-scrolling: false;
+    property <length> fast-scroll-thumb-y: 8px;
+    property <length> content-height: root.recent-offset-y + Math.max(1, Math.ceil(root.installed-apps.length / root.num-cols)) * 116px + 84px;
 
     pure function compute-min-y() -> length {
         let vh = root.height - 110px;
@@ -210,27 +124,37 @@ export component AppDrawer inherits Rectangle {
 
     function manual-scroll(dy: length) {
         scroll-timer.running = false;
+        spring-timer.running = false;
         root.scroll-velocity = 0.0;
         let min-y = root.compute-min-y();
         let next-y = root.scroll-y + dy;
         if (next-y > 0px) {
             root.scroll-y = 0px;
+            root.overscroll-y = Math.min(48px, root.overscroll-y + (next-y * 0.28));
         } else if (next-y < min-y) {
             root.scroll-y = min-y;
+            root.overscroll-y = Math.max(-56px, root.overscroll-y + ((next-y - min-y) * 0.28));
         } else {
+            root.overscroll-y = 0px;
             root.scroll-y = next-y;
         }
     }
 
     function start-kinetic-scroll(vel: float) {
-        root.scroll-velocity = vel;
-        if (Math.abs(vel) > 30.0) {
+        if (Math.abs(root.overscroll-y) > 0.5px) {
+            root.scroll-velocity = 0.0;
+            spring-timer.running = true;
+            return;
+        }
+        root.scroll-velocity = Math.clamp(vel, -4200.0, 4200.0);
+        if (Math.abs(root.scroll-velocity) > 35.0) {
             scroll-timer.running = true;
         }
     }
 
     function stop-kinetic-scroll() {
         scroll-timer.running = false;
+        spring-timer.running = false;
         root.scroll-velocity = 0.0;
     }
 
@@ -241,27 +165,46 @@ export component AppDrawer inherits Rectangle {
         root.dismiss-keyboard();
     }
 
+    // Android SplineOverScroller-style deceleration: gentle at high speed, firm settle at low speed.
     scroll-timer := Timer {
-        interval: 16ms;
+        interval: 8ms;
         running: false;
         triggered => {
-            root.scroll-velocity = root.scroll-velocity * 0.945;
+            let speed = Math.abs(root.scroll-velocity);
+            let decay = speed > 900.0 ? 0.968 : (speed > 320.0 ? 0.954 : 0.935);
+            root.scroll-velocity = root.scroll-velocity * decay;
             let min-y = root.compute-min-y();
-            let next-y = root.scroll-y + (root.scroll-velocity * 0.016 * 1px);
+            let next-y = root.scroll-y + (root.scroll-velocity * 0.008 * 1px);
             if (next-y > 0px) {
                 root.scroll-y = 0px;
+                root.overscroll-y = Math.min(36px, (next-y) * 0.35);
                 root.scroll-velocity = 0.0;
                 self.running = false;
+                spring-timer.running = true;
             } else if (next-y < min-y) {
                 root.scroll-y = min-y;
+                root.overscroll-y = Math.max(-44px, (next-y - min-y) * 0.35);
                 root.scroll-velocity = 0.0;
                 self.running = false;
+                spring-timer.running = true;
             } else {
                 root.scroll-y = next-y;
-                if (Math.abs(root.scroll-velocity) < 15.0) {
+                if (Math.abs(root.scroll-velocity) < 22.0) {
                     root.scroll-velocity = 0.0;
                     self.running = false;
                 }
+            }
+        }
+    }
+
+    spring-timer := Timer {
+        interval: 8ms;
+        running: false;
+        triggered => {
+            root.overscroll-y = root.overscroll-y * 0.78;
+            if (Math.abs(root.overscroll-y) < 0.5px) {
+                root.overscroll-y = 0px;
+                self.running = false;
             }
         }
     }
@@ -294,6 +237,16 @@ export component AppDrawer inherits Rectangle {
     bg-focus := FocusScope {
         width: 0px;
         height: 0px;
+    }
+
+    TouchArea {
+        width: 100%;
+        height: 100%;
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down) {
+                root.blur-search-and-hide-osk();
+            }
+        }
     }
 
     VerticalLayout {
@@ -516,10 +469,59 @@ export component AppDrawer inherits Rectangle {
             height: root.height - 110px;
             clip: true;
 
-            list-bg-touch := TouchArea {
+            list-content := Rectangle {
+                x: 0px;
+                y: Math.round((root.scroll-y + root.overscroll-y) / 1px) * 1px;
+                width: parent.width;
+                height: root.content-height;
+
+                property <length> col-w: parent.width / root.num-cols;
+                property <int> first-row: Math.max(0, Math.floor((-(root.scroll-y + root.recent-offset-y)) / 116px));
+
+                // Top Suggested / Recent Apps Row (Lawnchair PredictionRowView style)
+                if root.show-recent-row: Rectangle {
+                    x: 0px;
+                    y: 0px;
+                    width: parent.width;
+                    height: 118px;
+                    visible: (root.scroll-y + root.overscroll-y + 118px) >= 0px;
+
+                    for r-slot in 4: DrawerAppTile {
+                        property <bool> r-valid: r-slot < root.recent-apps.length;
+                        x: r-slot * list-content.col-w + (list-content.col-w - self.width) / 2;
+                        y: 2px;
+                        visible: self.r-valid;
+                        app: self.r-valid ? root.recent-apps[r-slot] : root.empty-app;
+                        press-active: self.r-valid && root.pressed-recent-idx == r-slot;
+                    }
+
+                    Rectangle {
+                        x: 16px;
+                        y: 112px;
+                        width: parent.width - 32px;
+                        height: 1px;
+                        background: Theme.specular-rim;
+                    }
+                }
+
+                for slot in 42: DrawerAppTile {
+                    property <int> app-idx: list-content.first-row * root.num-cols + slot;
+                    property <bool> is-valid: self.app-idx < root.installed-apps.length;
+                    property <AppItem> bound-app: self.is-valid ? root.installed-apps[self.app-idx] : root.empty-app;
+
+                    x: Math.mod(self.app-idx, root.num-cols) * list-content.col-w + (list-content.col-w - self.width) / 2;
+                    y: root.recent-offset-y + Math.floor(self.app-idx / root.num-cols) * 116px;
+                    visible: self.is-valid && (self.y + root.scroll-y + root.overscroll-y + 116px >= 0px) && (self.y + root.scroll-y + root.overscroll-y <= list-viewport.height);
+                    app: self.bound-app;
+                    press-active: self.is-valid && root.pressed-idx == self.app-idx;
+                }
+            }
+
+            // Single stationary viewport TouchArea: prevents coordinate jumps when recycled tiles move.
+            viewport-touch := TouchArea {
                 x: 0px;
                 y: 0px;
-                width: parent.width;
+                width: root.content-height > list-viewport.height ? parent.width - 24px : parent.width;
                 height: parent.height;
 
                 property <float> touch-x: 0.0;
@@ -527,45 +529,104 @@ export component AppDrawer inherits Rectangle {
                 property <float> last-y: 0.0;
                 property <float> velocity: 0.0;
                 property <bool> is-down: false;
+                property <bool> is-dragging: false;
                 property <bool> is-drawer-grabbing: false;
                 property <bool> is-scrolling-list: false;
                 property <bool> started-at-top: true;
 
+                lp-timer := Timer {
+                    interval: 350ms;
+                    running: false;
+                    triggered => {
+                        self.running = false;
+                        if (viewport-touch.is-down && !viewport-touch.is-drawer-grabbing && !viewport-touch.is-scrolling-list) {
+                            if (root.pressed-recent-idx >= 0 && root.pressed-recent-idx < root.recent-apps.length) {
+                                let item = root.recent-apps[root.pressed-recent-idx];
+                                root.pressed-recent-idx = -1;
+                                viewport-touch.is-dragging = true;
+                                root.start-drag(item.id, item, 16px + (viewport-touch.touch-x * 1px), 110px + (viewport-touch.touch-y * 1px));
+                            } else if (root.pressed-idx >= 0 && root.pressed-idx < root.installed-apps.length) {
+                                let item = root.installed-apps[root.pressed-idx];
+                                root.pressed-idx = -1;
+                                viewport-touch.is-dragging = true;
+                                root.start-drag(
+                                    item.id,
+                                    item,
+                                    16px + (viewport-touch.touch-x * 1px),
+                                    110px + (viewport-touch.touch-y * 1px)
+                                );
+                            }
+                        }
+                    }
+                }
+
                 pointer-event(event) => {
-                    let cur-y = list-bg-touch.mouse-y / 1px;
+                    let cur-x = viewport-touch.mouse-x / 1px;
+                    let cur-y = viewport-touch.mouse-y / 1px;
                     if (event.kind == PointerEventKind.down) {
-                        self.touch-x = list-bg-touch.mouse-x / 1px;
+                        root.blur-search-and-hide-osk();
+                        self.touch-x = cur-x;
                         self.touch-y = cur-y;
                         self.last-y = cur-y;
                         self.velocity = 0.0;
                         self.is-down = true;
+                        self.is-dragging = false;
                         self.is-drawer-grabbing = false;
                         self.is-scrolling-list = false;
                         self.started-at-top = root.scroll-y >= -1px;
                         root.stop-kinetic-scroll();
+
+                        let col-w-px = (list-viewport.width / 1px) / root.num-cols;
+                        let col = Math.clamp(Math.floor(cur-x / col-w-px), 0, root.num-cols - 1);
+                        let content-y = cur-y - (root.scroll-y / 1px);
+                        let recent-off = root.recent-offset-y / 1px;
+                        root.pressed-idx = -1;
+                        root.pressed-recent-idx = -1;
+                        if (root.show-recent-row && content-y >= 0.0 && content-y < recent-off) {
+                            if (col < root.recent-apps.length) {
+                                root.pressed-recent-idx = col;
+                                lp-timer.running = true;
+                            }
+                        } else {
+                            let row = Math.floor((content-y - recent-off) / 116.0);
+                            let idx = row * root.num-cols + col;
+                            if (row >= 0 && idx >= 0 && idx < root.installed-apps.length) {
+                                root.pressed-idx = idx;
+                                lp-timer.running = true;
+                            }
+                        }
                     } else if (event.kind == PointerEventKind.move) {
                         if (self.is-down) {
                             let step-y = cur-y - self.last-y;
                             self.last-y = cur-y;
                             let total-dy = cur-y - self.touch-y;
-                            let total-dx = (list-bg-touch.mouse-x / 1px) - self.touch-x;
+                            let total-dx = cur-x - self.touch-x;
 
-                            if (self.is-drawer-grabbing) {
+                            if (self.is-dragging) {
+                                root.drag-moved(16px + (cur-x * 1px), 110px + (cur-y * 1px));
+                            } else if (self.is-drawer-grabbing) {
                                 self.velocity = self.velocity * 0.6 + ((-step-y / 873.0) / 0.016) * 0.4;
                                 root.drawer-drag-delta(-step-y / 873.0);
                             } else if (self.is-scrolling-list) {
-                                self.velocity = self.velocity * 0.6 + (step-y / 0.016) * 0.4;
+                                if (Math.abs(step-y) >= 0.4) {
+                                    self.velocity = self.velocity * 0.5 + (step-y / 0.014) * 0.5;
+                                }
                                 root.manual-scroll(step-y * 1px);
                             } else {
                                 let abs-dy = Math.abs(total-dy);
                                 let abs-dx = Math.abs(total-dx);
                                 if (abs-dy > 6.0 || abs-dx > 6.0) {
+                                    lp-timer.running = false;
+                                    root.pressed-idx = -1;
+                                    root.pressed-recent-idx = -1;
                                     if (abs-dy > abs-dx * 0.8) {
                                         if (self.started-at-top && total-dy > 0.0) {
                                             self.is-drawer-grabbing = true;
+                                            root.blur-search-and-hide-osk();
                                             root.drawer-drag-delta(-total-dy / 873.0);
                                         } else {
                                             self.is-scrolling-list = true;
+                                            root.blur-search-and-hide-osk();
                                             root.manual-scroll(total-dy * 1px);
                                         }
                                     }
@@ -573,19 +634,32 @@ export component AppDrawer inherits Rectangle {
                             }
                         }
                     } else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
+                        lp-timer.running = false;
+                        let tap-idx = root.pressed-idx;
+                        let tap-recent = root.pressed-recent-idx;
+                        root.pressed-idx = -1;
+                        root.pressed-recent-idx = -1;
                         if (self.is-down) {
                             self.is-down = false;
-                            if (self.is-drawer-grabbing) {
+                            if (self.is-dragging) {
+                                self.is-dragging = false;
+                                root.drag-ended("", 16px + (cur-x * 1px), 110px + (cur-y * 1px));
+                            } else if (self.is-drawer-grabbing) {
                                 self.is-drawer-grabbing = false;
                                 root.drawer-drag-released(self.velocity);
                             } else if (self.is-scrolling-list) {
                                 self.is-scrolling-list = false;
                                 root.start-kinetic-scroll(self.velocity);
                             } else {
-                                let dx = Math.abs((list-bg-touch.mouse-x / 1px) - self.touch-x);
+                                let dx = Math.abs(cur-x - self.touch-x);
                                 let dy = Math.abs(cur-y - self.touch-y);
                                 if (event.kind == PointerEventKind.up && dx < 10.0 && dy < 10.0) {
                                     root.blur-search-and-hide-osk();
+                                    if (tap-recent >= 0 && tap-recent < root.recent-apps.length) {
+                                        root.app-clicked(root.recent-apps[tap-recent].id);
+                                    } else if (tap-idx >= 0 && tap-idx < root.installed-apps.length) {
+                                        root.app-clicked(root.installed-apps[tap-idx].id);
+                                    }
                                 }
                             }
                         }
@@ -593,49 +667,68 @@ export component AppDrawer inherits Rectangle {
                 }
             }
 
-            list-content := Rectangle {
-                x: 0px;
-                y: Math.round(root.scroll-y / 1px) * 1px;
-                width: parent.width;
-                height: root.content-height;
+            // Interactive Right-Edge A-Z Fast Scroller + Floating M3E Letter Bubble
+            if root.content-height > list-viewport.height: Rectangle {
+                x: parent.width - 26px;
+                y: 0px;
+                width: 26px;
+                height: parent.height;
 
-                property <length> col-w: parent.width / root.num-cols;
+                property <length> track-h: Math.max(1px, parent.height - 48px);
+                property <length> thumb-h: Math.max(36px, (list-viewport.height / root.content-height) * parent.height);
 
-                for app[idx] in root.installed-apps: DrawerAppTile {
-                    x: Math.mod(idx, root.num-cols) * list-content.col-w + (list-content.col-w - self.width) / 2;
-                    y: Math.floor(idx / root.num-cols) * 116px;
-                    visible: (self.y + root.scroll-y + 116px >= 0px) && (self.y + root.scroll-y <= list-viewport.height);
-                    app: app;
-                    base-x: 16px + Math.mod(idx, root.num-cols) * list-content.col-w + (list-content.col-w - self.width) / 2;
-                    list-scroll-y: list-content.y;
-                    clicked => {
-                        root.blur-search-and-hide-osk();
-                        root.app-clicked(app.id);
+                Rectangle {
+                    x: parent.width - (root.is-fast-scrolling ? 7px : 5px);
+                    y: (-root.scroll-y / Math.max(1px, root.content-height - list-viewport.height)) * (parent.height - parent.thumb-h - 16px) + 8px;
+                    width: root.is-fast-scrolling ? 6px : 3px;
+                    height: parent.thumb-h;
+                    border-radius: self.width / 2;
+                    background: root.is-fast-scrolling ? Theme.primary : Theme.on-surface-variant.with-alpha(scroll-timer.running ? 0.65 : 0.30);
+                }
+
+                fast-ta := TouchArea {
+                    pointer-event(ev) => {
+                        if (ev.kind == PointerEventKind.down || ev.kind == PointerEventKind.move) {
+                            if (ev.kind == PointerEventKind.down || root.is-fast-scrolling) {
+                                if (ev.kind == PointerEventKind.down) {
+                                    root.blur-search-and-hide-osk();
+                                }
+                                root.stop-kinetic-scroll();
+                                root.is-fast-scrolling = true;
+                                let ratio = Math.clamp((fast-ta.mouse-y - 16px) / (list-viewport.height - 32px), 0.0, 1.0);
+                                let min-y = root.compute-min-y();
+                                root.scroll-y = min-y * ratio;
+                                root.fast-scroll-thumb-y = Math.clamp(fast-ta.mouse-y - 26px, 8px, list-viewport.height - 64px);
+                                let top-row = Math.max(0, Math.floor((-(root.scroll-y + root.recent-offset-y)) / 116px));
+                                let top-idx = Math.clamp(top-row * root.num-cols, 0, Math.max(0, root.installed-apps.length - 1));
+                                root.fast-scroll-index(top-idx);
+                            }
+                        } else if (ev.kind == PointerEventKind.up || ev.kind == PointerEventKind.cancel) {
+                            root.is-fast-scrolling = false;
+                        }
                     }
-                    drawer-drag-delta(d) => {
-                        root.drawer-drag-delta(d);
-                    }
-                    drawer-drag-released(v) => {
-                        root.drawer-drag-released(v);
-                    }
-                    list-scrolled(dy) => {
-                        root.manual-scroll(dy);
-                    }
-                    scroll-released(v) => {
-                        root.start-kinetic-scroll(v);
-                    }
-                    scroll-interrupted => {
-                        root.stop-kinetic-scroll();
-                    }
-                    drag-started(id, item, sx, sy) => {
-                        root.start-drag(id, item, sx, 152px + root.scroll-y + Math.floor(idx / root.num-cols) * 116px + sy);
-                    }
-                    drag-moved(sx, sy) => {
-                        root.drag-moved(sx, 152px + root.scroll-y + Math.floor(idx / root.num-cols) * 116px + sy);
-                    }
-                    drag-ended(id, sx, sy) => {
-                        root.drag-ended(id, sx, 152px + root.scroll-y + Math.floor(idx / root.num-cols) * 116px + sy);
-                    }
+                }
+            }
+
+            if root.is-fast-scrolling && root.fast-scroll-letter != "": Rectangle {
+                x: parent.width - 88px;
+                y: root.fast-scroll-thumb-y;
+                width: 54px;
+                height: 54px;
+                border-radius: 27px;
+                background: Theme.primary-container;
+                border-width: 1px;
+                border-color: Theme.primary;
+                drop-shadow-blur: 10px;
+                drop-shadow-color: #00000055;
+
+                Text {
+                    text: root.fast-scroll-letter;
+                    font-size: 24px;
+                    font-weight: 700;
+                    color: Theme.on-primary-container;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
                 }
             }
         }

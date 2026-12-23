@@ -1,13 +1,14 @@
 import { Theme } from "theme.slint";
 import { Icon } from "icon.slint";
-import { AppItem, TaskItem, HomescreenItem } from "app_item.slint";
+import { AppItem, TaskItem, HomescreenItem, WidgetItem, WidgetTemplateItem } from "app_item.slint";
 import { BottomDock } from "dock.slint";
 import { ShortcutTile } from "shortcut_tile.slint";
 import { AppDrawer } from "app_drawer.slint";
 import { WallpaperItem, FileEntry, FolderItem, HomescreenContextMenu, WallpaperPicker } from "wallpaper_picker.slint";
+import { WidgetCard, WidgetPicker } from "widget_layer.slint";
 import { RecentsSwitcher, AppCardData } from "recents_switcher.slint";
 
-export { Theme, AppItem, TaskItem, HomescreenItem, WallpaperItem, FileEntry, FolderItem, RecentsSwitcher, AppCardData }
+export { Theme, AppItem, TaskItem, HomescreenItem, WidgetItem, WidgetTemplateItem, WallpaperItem, FileEntry, FolderItem, RecentsSwitcher, AppCardData }
 
 export component AppSurface inherits Rectangle {
     property <bool> is-landscape: root.width > root.height;
@@ -17,8 +18,14 @@ export component AppSurface inherits Rectangle {
     property <length> dock-y: root.height - 118px;
     property <length> dock-drop-y: root.dock-y - 20px;
     property <length> grid-side-pad: root.width < 390px ? 8px : 16px;
-    property <length> grid-col-w: root.is-landscape ? ((root.width - 112px) / 6) : ((root.width - 2 * root.grid-side-pad) / 4);
-    property <length> grid-row-h: root.is-landscape ? Math.clamp((root.height - 92px) / 4, 68px, 84px) : Math.clamp((root.dock-y - 190px) / 5, 76px, 99px);
+    property <int> grid-cols: root.is-landscape
+        ? Math.max(6, Math.floor((root.width - 112px) / 86px))
+        : Math.max(4, Math.floor((root.width - 2 * root.grid-side-pad) / 88px));
+    property <int> grid-rows: root.is-landscape
+        ? Math.max(4, Math.floor((root.height - 92px) / 82px))
+        : Math.max(5, Math.floor((root.dock-y - 60px) / 96px));
+    property <length> grid-col-w: root.is-landscape ? ((root.width - 112px) / root.grid-cols) : ((root.width - 2 * root.grid-side-pad) / root.grid-cols);
+    property <length> grid-row-h: root.is-landscape ? ((root.height - 92px) / root.grid-rows) : ((root.dock-y - 60px) / root.grid-rows);
     in-out property <int> active-mode: 0; // 0: Home, 1: Recents Overview, 2: App Drawer, 3: Active App
     in-out property <string> active-app: "terminal";
     in property <string> time-text: "17:30";
@@ -26,6 +33,9 @@ export component AppSurface inherits Rectangle {
     in property <[AppItem]> installed-apps: [];
     in property <[AppItem]> dock-apps: [];
     in property <[HomescreenItem]> homescreen-items: [];
+    in property <[WidgetItem]> widgets: [];
+    in property <[WidgetTemplateItem]> widget-templates: [];
+    in-out property <bool> show-widget-picker: false;
     in-out property <int> current-page: 0;
     in-out property <int> num-pages: 1;
     in-out property <bool> is-editing: false;
@@ -101,6 +111,11 @@ export component AppSurface inherits Rectangle {
     callback save-file(string, string) -> bool;
     callback homescreen-pulled-down(float /* dy */);
     callback homescreen-pull-released();
+    callback add-widget(string);
+    callback remove-widget(string);
+    callback move-widget(string, int, int);
+    callback resize-widget(string, int, int, int, int);
+    callback widget-clicked(string);
 
     in-out property <string> app-search-query: "";
     callback app-search-query-changed(string);
@@ -382,84 +397,18 @@ export component AppSurface inherits Rectangle {
             }
         }
 
-        // Top At-a-Glance Clock & Date Widget (Page 0, slides left with page-scroll)
-        VerticalLayout {
-            x: (root.is-landscape ? 28px : 20px) - (root.page-scroll * root.width);
-            y: root.is-landscape ? 52px : 54px;
-            width: root.is-landscape ? 196px : (parent.width - 40px);
-            spacing: 4px;
-            alignment: start;
-            opacity: Math.clamp(1.0 - (root.page-scroll * 1.6), 0.0, 1.0);
-            visible: !root.is-landscape && self.opacity > 0.01;
-
-            Rectangle {
-                width: 100%;
-                height: clock-fg.preferred-height;
-                background: transparent;
-
-                Text {
-                    x: -1px; y: 0px; width: 100%;
-                    text: root.time-text; font-size: root.is-landscape ? 44px : Theme.font-clock-large; font-weight: 800; color: #00000066;
-                    horizontal-alignment: left;
-                }
-                Text {
-                    x: 1px; y: 0px; width: 100%;
-                    text: root.time-text; font-size: root.is-landscape ? 44px : Theme.font-clock-large; font-weight: 800; color: #00000066;
-                    horizontal-alignment: left;
-                }
-                Text {
-                    x: 0px; y: 2px; width: 100%;
-                    text: root.time-text; font-size: root.is-landscape ? 44px : Theme.font-clock-large; font-weight: 800; color: #00000088;
-                    horizontal-alignment: left;
-                }
-                clock-fg := Text {
-                    x: 0px; y: 0px; width: 100%;
-                    text: root.time-text; font-size: root.is-landscape ? 44px : Theme.font-clock-large; font-weight: 800; color: root.has-wallpaper ? #ffffff : Theme.on-surface;
-                    horizontal-alignment: left;
-                }
-            }
-
-            Rectangle {
-                width: 100%;
-                height: date-fg.preferred-height;
-                background: transparent;
-
-                Text {
-                    x: -0.8px; y: 0px; width: 100%;
-                    text: root.date-text; font-size: Theme.font-body; font-weight: 600; color: #00000070;
-                    horizontal-alignment: left;
-                }
-                Text {
-                    x: 0.8px; y: 0px; width: 100%;
-                    text: root.date-text; font-size: Theme.font-body; font-weight: 600; color: #00000070;
-                    horizontal-alignment: left;
-                }
-                Text {
-                    x: 0px; y: 1.5px; width: 100%;
-                    text: root.date-text; font-size: Theme.font-body; font-weight: 600; color: #00000099;
-                    horizontal-alignment: left;
-                }
-                date-fg := Text {
-                    x: 0px; y: 0px; width: 100%;
-                    text: root.date-text; font-size: Theme.font-body; font-weight: 600; color: root.has-wallpaper ? #ffffff : Theme.on-surface;
-                    horizontal-alignment: left;
-                }
-            }
-        }
-
         // Drop Snap Target Preview Box on Homescreen Grid
         if root.is-dragging-app && !root.is-folder-open && (root.is-landscape ? (root.drag-x < parent.width - 104px) : (root.drag-y < root.dock-drop-y)): Rectangle {
             property <int> snap-col: root.is-landscape
-                ? Math.clamp(Math.floor((root.drag-x - 16px) / root.grid-col-w), 0, 5)
-                : Math.clamp(Math.floor((root.drag-x - root.grid-side-pad) / root.grid-col-w), 0, 3);
+                ? Math.clamp(Math.floor((root.drag-x - 16px) / root.grid-col-w), 0, root.grid-cols - 1)
+                : Math.clamp(Math.floor((root.drag-x - root.grid-side-pad) / root.grid-col-w), 0, root.grid-cols - 1);
             property <int> raw-row: root.is-landscape
                 ? Math.floor((root.drag-y - 44px) / root.grid-row-h)
                 : Math.floor((root.drag-y - 52px) / root.grid-row-h);
-            property <int> min-row: (!root.is-landscape && root.current-page == 0) ? 1 : 0;
-            property <int> snap-row: Math.clamp(self.raw-row, self.min-row, root.is-landscape ? 3 : 5);
-            property <bool> is-over-clock: !root.is-landscape && root.current-page == 0 && (root.drag-y / 1px) < 145.0;
+            property <int> snap-row: Math.clamp(self.raw-row, 0, root.grid-rows - 1);
+            property <bool> is-over-widget: false;
 
-            visible: !self.is-over-clock && !root.drag-merge-active;
+            visible: !root.drag-merge-active;
             x: root.is-landscape
                 ? (16px + (self.snap-col * root.grid-col-w) + (root.grid-col-w - self.width) / 2)
                 : (root.grid-side-pad + (self.snap-col * root.grid-col-w) + (root.grid-col-w - self.width) / 2);
@@ -487,13 +436,114 @@ export component AppSurface inherits Rectangle {
             border-color: Theme.primary;
         }
 
+        // Lawnchair-style Edit Mode Cell Grid Dots
+        if root.is-editing || root.is-dragging-app: Rectangle {
+            x: root.is-landscape ? 16px : root.grid-side-pad;
+            y: root.is-landscape ? 44px : 52px;
+            width: root.grid-cols * root.grid-col-w;
+            height: root.grid-rows * root.grid-row-h;
+            for cell-idx in (root.grid-cols * root.grid-rows): Rectangle {
+                property <int> c: Math.mod(cell-idx, root.grid-cols);
+                property <int> r: Math.floor(cell-idx / root.grid-cols);
+                x: self.c * root.grid-col-w + (root.grid-col-w - 4px) / 2;
+                y: self.r * root.grid-row-h + (root.grid-row-h - 4px) / 2;
+                width: 4px;
+                height: 4px;
+                border-radius: 2px;
+                background: #ffffff38;
+            }
+        }
+
+        // Homescreen Widgets Layer (multi-cell M3E cards + community Linux widgets)
+        for w in root.widgets: WidgetCard {
+            property <float> page-diff: (w.page * 1.0) - root.page-scroll;
+            visible: Math.abs(self.page-diff) < 1.25;
+            widget: w;
+            is-editing: root.is-editing;
+            grid-col-w: root.grid-col-w;
+            grid-row-h: root.grid-row-h;
+            max-cols: root.grid-cols;
+            max-rows: root.grid-rows;
+            x: (root.is-landscape
+                ? (16px + (self.page-diff * parent.width) + (w.x * root.grid-col-w) + 4px)
+                : (root.grid-side-pad + (self.page-diff * parent.width) + (w.x * root.grid-col-w) + 4px)) + self.drag-dx + self.resize-dx;
+            y: ((root.is-landscape ? 44px : 52px) + (w.y * root.grid-row-h) + 4px) + self.drag-dy + self.resize-dy;
+            width: Math.max(80px, Math.min(root.grid-cols - w.x, Math.max(1, w.cols)) * root.grid-col-w - 8px + self.resize-dw);
+            height: Math.max(64px, Math.min(root.grid-rows - w.y, Math.max(1, w.rows)) * root.grid-row-h - 8px + self.resize-dh);
+            clicked => { root.widget-clicked(w.id); }
+            remove-clicked => { root.remove-widget(w.id); }
+            moved(nx, ny) => { root.move-widget(w.id, nx, ny); }
+            rect-changed(nx, ny, nc, nr) => { root.resize-widget(w.id, nx, ny, nc, nr); }
+        }
+
+        // Lawnchair-style Edit Mode Top Pill Bar (Done + Add Widget)
+        if root.is-editing: Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: 48px;
+            width: edit-row.preferred-width + 16px;
+            height: 40px;
+            border-radius: 20px;
+            background: Theme.surface-container-high.with-alpha(0.95);
+            border-width: 1px;
+            border-color: Theme.specular-rim-active;
+            z: 85;
+
+            edit-row := HorizontalLayout {
+                padding-left: 10px;
+                padding-right: 10px;
+                spacing: 8px;
+
+                Rectangle {
+                    y: (parent.height - self.height) / 2;
+                    height: 30px;
+                    width: add-w-txt.preferred-width + 18px;
+                    border-radius: 15px;
+                    background: Theme.secondary-container;
+                    add-w-txt := Text {
+                        text: @tr("+ Widget");
+                        font-size: 12px;
+                        font-weight: 700;
+                        color: Theme.on-secondary-container;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                    TouchArea {
+                        clicked => {
+                            root.show-widget-picker = true;
+                        }
+                    }
+                }
+
+                Rectangle {
+                    y: (parent.height - self.height) / 2;
+                    height: 30px;
+                    width: done-w-txt.preferred-width + 18px;
+                    border-radius: 15px;
+                    background: Theme.primary;
+                    done-w-txt := Text {
+                        text: @tr("Done");
+                        font-size: 12px;
+                        font-weight: 700;
+                        color: Theme.on-primary;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                    TouchArea {
+                        clicked => {
+                            root.is-editing = false;
+                        }
+                    }
+                }
+            }
+        }
+
         // Dynamic Grid Shortcuts with Continuous Multi-Page Sliding Animation
         // In landscape, always rotate portrait (x, y) -> (y, 3 - x) so top-right becomes top-left and dock stays on the right.
         for item[idx] in root.homescreen-items: Rectangle {
             property <float> page-diff: (item.page * 1.0) - root.page-scroll;
             property <int> land-col: item.y;
             property <int> land-row: 3 - item.x;
-            property <bool> is-drag-hovered: root.is-dragging-app && !root.is-folder-open && root.dragging-app-item.id != item.id && item.page == root.current-page && Math.abs(root.drag-x - (self.x + self.width / 2)) < 30px && Math.abs(root.drag-y - (self.y + 30px)) < 32px;
+            property <bool> is-drag-hovered: root.is-dragging-app && !root.is-folder-open && root.dragging-app-item.id != item.id && item.page == root.current-page && Math.abs(root.drag-x - (self.x + self.width / 2)) < 36px && Math.abs(root.drag-y - (self.y + 35px)) < 40px;
             // Render when within visible viewport or adjacent transitioning range
             visible: Math.abs(self.page-diff) < 1.25;
             opacity: (root.is-dragging-app && root.dragging-app-item.id == item.id) ? 0.0 : 1.0;
@@ -726,8 +776,6 @@ export component AppSurface inherits Rectangle {
                 if (root.is-landscape ? (sx >= root.width - 104px) : (sy >= root.dock-drop-y)) {
                     root.drag-preview-cleared();
                     root.app-reordered-in-dock(id, root.is-landscape ? sy : sx);
-                } else if (!root.is-landscape && root.current-page == 0 && sy / 1px < 145.0) {
-                    root.app-dropped-on-homescreen(id, root.current-page, sx, 151px);
                 } else {
                     root.app-dropped-on-homescreen(id, root.current-page, sx, sy);
                 }
@@ -752,15 +800,15 @@ export component AppSurface inherits Rectangle {
             }
         }
 
-        // Folder Card (Material 3 Expressive 32px rounded sheet)
+        // Folder Card (Lawnchair-inspired M3E rounded sheet with adaptive height)
         Rectangle {
-            x: 36px;
-            y: root.is-folder-open ? 180px : 220px;
-            width: parent.width - 72px;
-            height: 380px;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: Math.min(parent.width - 32px, 344px);
+            height: Math.min(460px, 126px + Math.max(1, Math.ceil(root.open-folder-apps.length / 3)) * 102px);
             border-radius: Theme.radius-card;
-            background: root.is-folder-open ? Theme.surface-container-high : transparent;
-            border-width: root.is-folder-open ? 1.5px : 0px;
+            background: root.is-folder-open ? Theme.surface-container-high.with-alpha(0.96) : transparent;
+            border-width: root.is-folder-open ? 1px : 0px;
             border-color: root.is-folder-open ? Theme.specular-rim-active : transparent;
             drop-shadow-blur: root.is-folder-open ? 32px : 0px;
             drop-shadow-color: root.is-folder-open ? #000000CC : transparent;
@@ -776,18 +824,38 @@ export component AppSurface inherits Rectangle {
                 spacing: 16px;
                 alignment: start;
 
-                // Folder Title Header (Editable)
+                // Folder Title Header (Editable pill + app count)
                 HorizontalLayout {
+                    spacing: 10px;
                     alignment: space-between;
 
-                    folder-name-input := TextInput {
-                        text: root.open-folder-name;
-                        font-size: 20px;
-                        font-weight: 700;
-                        color: Theme.on-surface;
-                        vertical-alignment: center;
-                        accepted => {
-                            root.folder-renamed(root.open-folder-id, self.text);
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        height: 42px;
+                        border-radius: 21px;
+                        background: Theme.surface-container-highest.with-alpha(0.75);
+                        HorizontalLayout {
+                            padding-left: 14px;
+                            padding-right: 12px;
+                            spacing: 8px;
+                            folder-name-input := TextInput {
+                                horizontal-stretch: 1;
+                                text: root.open-folder-name;
+                                font-size: 18px;
+                                font-weight: 700;
+                                color: Theme.on-surface;
+                                vertical-alignment: center;
+                                accepted => {
+                                    root.folder-renamed(root.open-folder-id, self.text);
+                                }
+                            }
+                            Text {
+                                text: root.open-folder-apps.length;
+                                font-size: 12px;
+                                font-weight: 700;
+                                color: Theme.on-surface-variant;
+                                vertical-alignment: center;
+                            }
                         }
                     }
 
@@ -951,13 +1019,16 @@ export component AppSurface inherits Rectangle {
             }
         }
 
-        // Floating App/Folder Icon under pointer
+        // Floating App/Folder Icon under pointer (Lawnchair 1.12x lift scale)
         Rectangle {
-            x: Math.clamp(root.drag-x - 32px, 0px, parent.width - 64px);
-            y: Math.clamp(root.drag-y - 32px, 0px, parent.height - 64px);
-            width: 64px;
-            height: 64px;
-            border-radius: 18px;
+            x: Math.clamp(root.drag-x - 36px, 0px, parent.width - 72px);
+            y: Math.clamp(root.drag-y - 36px, 0px, parent.height - 72px);
+            width: 72px;
+            height: 72px;
+            border-radius: 20px;
+            drop-shadow-blur: 18px;
+            drop-shadow-offset-y: 6px;
+            drop-shadow-color: #00000077;
             background: root.dragging-is-folder ? Theme.surface-container-high : Theme.surface-bright;
             border-width: 2px;
             border-color: Theme.primary;
@@ -1000,11 +1071,27 @@ export component AppSurface inherits Rectangle {
         wallpaper-clicked => {
             root.show-wallpaper-picker = true;
         }
+        widgets-clicked => {
+            root.show-widget-picker = true;
+        }
         edit-clicked => {
             root.is-editing = true;
         }
         close => {
             root.show-context-menu = false;
+        }
+    }
+
+    WidgetPicker {
+        width: 100%;
+        height: 100%;
+        is-open <=> root.show-widget-picker;
+        templates: root.widget-templates;
+        add-widget(pid) => {
+            root.add-widget(pid);
+        }
+        close => {
+            root.show-widget-picker = false;
         }
     }
 
