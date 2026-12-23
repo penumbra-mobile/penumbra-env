@@ -56,6 +56,104 @@ impl ActiveOskConfig {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InputLanguageMeta {
+    pub code: &'static str,
+    pub name: &'static str,
+    pub native_name: &'static str,
+}
+
+pub const AVAILABLE_INPUT_LANGUAGES: &[InputLanguageMeta] = &[
+    InputLanguageMeta { code: "en", name: "English (US)", native_name: "English" },
+    InputLanguageMeta { code: "ar", name: "Arabic", native_name: "العربية" },
+    InputLanguageMeta { code: "ru", name: "Russian", native_name: "Русский" },
+    InputLanguageMeta { code: "de", name: "German", native_name: "Deutsch" },
+    InputLanguageMeta { code: "fr", name: "French", native_name: "Français" },
+    InputLanguageMeta { code: "ro", name: "Romanian", native_name: "Română" },
+    InputLanguageMeta { code: "es", name: "Spanish", native_name: "Español" },
+    InputLanguageMeta { code: "it", name: "Italian", native_name: "Italiano" },
+];
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct InputLanguageConfig {
+    pub enabled: Vec<String>,
+    pub active: String,
+}
+
+impl Default for InputLanguageConfig {
+    fn default() -> Self {
+        Self {
+            enabled: vec!["en".to_string()],
+            active: "en".to_string(),
+        }
+    }
+}
+
+impl InputLanguageConfig {
+    pub fn config_path() -> PathBuf {
+        if let Ok(cfg_dir) = std::env::var("XDG_CONFIG_HOME") {
+            PathBuf::from(cfg_dir).join("penumbra/input_languages.json")
+        } else if let Ok(home) = std::env::var("HOME") {
+            PathBuf::from(home).join(".config/penumbra/input_languages.json")
+        } else {
+            PathBuf::from("/tmp/penumbra-input-languages.json")
+        }
+    }
+
+    pub fn load() -> Self {
+        let mut cfg = fs::read_to_string(Self::config_path())
+            .ok()
+            .and_then(|s| serde_json::from_str::<Self>(&s).ok())
+            .unwrap_or_default();
+        if cfg.enabled.is_empty() {
+            cfg.enabled.push("en".to_string());
+        }
+        if !cfg.enabled.iter().any(|c| c == &cfg.active) {
+            cfg.active = cfg.enabled[0].clone();
+        }
+        cfg
+    }
+
+    pub fn save(&self) {
+        let path = Self::config_path();
+        if let Some(dir) = path.parent() {
+            let _ = fs::create_dir_all(dir);
+        }
+        if let Ok(json) = serde_json::to_string_pretty(self) {
+            let _ = fs::write(path, json);
+        }
+    }
+
+    pub fn set_enabled(&mut self, code: &str, enable: bool) {
+        if enable {
+            if !self.enabled.iter().any(|c| c == code) {
+                self.enabled.push(code.to_string());
+            }
+        } else if self.enabled.len() > 1 {
+            self.enabled.retain(|c| c != code);
+            if !self.enabled.iter().any(|c| c == &self.active) {
+                self.active = self.enabled[0].clone();
+            }
+        }
+        self.save();
+    }
+
+    pub fn cycle_active(&mut self) -> String {
+        if self.enabled.is_empty() {
+            self.enabled.push("en".to_string());
+        }
+        let cur_idx = self
+            .enabled
+            .iter()
+            .position(|c| c == &self.active)
+            .unwrap_or(0);
+        let next_idx = (cur_idx + 1) % self.enabled.len();
+        self.active = self.enabled[next_idx].clone();
+        self.save();
+        self.active.clone()
+    }
+}
+
 fn runtime_path(name: &str) -> PathBuf {
     let dir = std::env::var("XDG_RUNTIME_DIR").unwrap_or_else(|_| "/tmp".to_string());
     PathBuf::from(dir).join(name)

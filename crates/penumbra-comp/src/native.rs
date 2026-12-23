@@ -2265,6 +2265,7 @@ pub fn run(_compositor: &mut PenumbraCompositor) -> Result<(), Box<dyn Error>> {
         qs_backdrop_pipeline: crate::render::QuickSettingsBackdropPipeline::new(),
         app_drawer_progress: 0.0,
         incoming_call_active: false,
+        alarm_alert_active: false,
         boot_splash: crate::boot_splash::BootSplash::new(),
         primary_dirty: true,
         external_dirty: true,

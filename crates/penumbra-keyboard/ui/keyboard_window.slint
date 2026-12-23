@@ -126,6 +126,49 @@ export component KeyboardWindow inherits Window {
     in-out property <bool> ctrl-active: false;
     in-out property <bool> alt-active: false;
     in-out property <bool> super-active: false;
+    in-out property <string> active-language: "en";
+    in-out property <bool> has-multiple-languages: false;
+
+    property <bool> is-upper: root.layout-mode == 1 || root.layout-mode == 2;
+    property <string> space-label:
+        root.active-language == "ar" ? "العربية"
+        : root.active-language == "ru" ? "Русский"
+        : root.active-language == "de" ? "Deutsch"
+        : root.active-language == "fr" ? "Français"
+        : root.active-language == "ro" ? "Română"
+        : root.active-language == "es" ? "Español"
+        : root.active-language == "it" ? "Italiano"
+        : "English";
+
+    property <[string]> row1-keys:
+        root.active-language == "ar" ? ["ض", "ص", "ث", "ق", "ف", "غ", "ع", "ه", "خ", "ح", "ج"]
+        : root.active-language == "ru" ? (root.is-upper ? ["Й", "Ц", "У", "К", "Е", "Н", "Г", "Ш", "Щ", "З", "Х"] : ["й", "ц", "у", "к", "е", "н", "г", "ш", "щ", "з", "х"])
+        : root.active-language == "de" ? (root.is-upper ? ["Q", "W", "E", "R", "T", "Z", "U", "I", "O", "P", "Ü"] : ["q", "w", "e", "r", "t", "z", "u", "i", "o", "p", "ü"])
+        : root.active-language == "fr" ? (root.is-upper ? ["A", "Z", "E", "R", "T", "Y", "U", "I", "O", "P"] : ["a", "z", "e", "r", "t", "y", "u", "i", "o", "p"])
+        : root.active-language == "ro" ? (root.is-upper ? ["Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "Ă"] : ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p", "ă"])
+        : root.active-language == "es" ? (root.is-upper ? ["Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P"] : ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"])
+        : root.active-language == "it" ? (root.is-upper ? ["Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P"] : ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"])
+        : (root.is-upper ? ["Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P"] : ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"]);
+
+    property <[string]> row2-keys:
+        root.active-language == "ar" ? ["ش", "س", "ي", "ب", "ل", "ا", "ت", "ن", "م", "ك", "ط"]
+        : root.active-language == "ru" ? (root.is-upper ? ["Ф", "Ы", "В", "А", "П", "Р", "О", "Л", "Д", "Ж", "Э"] : ["ф", "ы", "в", "а", "п", "р", "о", "л", "д", "ж", "э"])
+        : root.active-language == "de" ? (root.is-upper ? ["A", "S", "D", "F", "G", "H", "J", "K", "L", "Ö", "Ä"] : ["a", "s", "d", "f", "g", "h", "j", "k", "l", "ö", "ä"])
+        : root.active-language == "fr" ? (root.is-upper ? ["Q", "S", "D", "F", "G", "H", "J", "K", "L", "M"] : ["q", "s", "d", "f", "g", "h", "j", "k", "l", "m"])
+        : root.active-language == "ro" ? (root.is-upper ? ["A", "S", "D", "F", "G", "H", "J", "K", "L", "Ș", "Ț"] : ["a", "s", "d", "f", "g", "h", "j", "k", "l", "ș", "ț"])
+        : root.active-language == "es" ? (root.is-upper ? ["A", "S", "D", "F", "G", "H", "J", "K", "L", "Ñ"] : ["a", "s", "d", "f", "g", "h", "j", "k", "l", "ñ"])
+        : root.active-language == "it" ? (root.is-upper ? ["A", "S", "D", "F", "G", "H", "J", "K", "L", "À"] : ["a", "s", "d", "f", "g", "h", "j", "k", "l", "à"])
+        : (root.is-upper ? ["A", "S", "D", "F", "G", "H", "J", "K", "L"] : ["a", "s", "d", "f", "g", "h", "j", "k", "l"]);
+
+    property <[string]> row3-keys:
+        root.active-language == "ar" ? ["ئ", "ء", "ؤ", "ر", "لا", "ى", "ة", "و", "ز", "ظ"]
+        : root.active-language == "ru" ? (root.is-upper ? ["Я", "Ч", "С", "М", "И", "Т", "Ь", "Б", "Ю"] : ["я", "ч", "с", "м", "и", "т", "ь", "б", "ю"])
+        : root.active-language == "de" ? (root.is-upper ? ["Y", "X", "C", "V", "B", "N", "M", "ß"] : ["y", "x", "c", "v", "b", "n", "m", "ß"])
+        : root.active-language == "fr" ? (root.is-upper ? ["W", "X", "C", "V", "B", "N", "É", "È", "Ç"] : ["w", "x", "c", "v", "b", "n", "é", "è", "ç"])
+        : root.active-language == "ro" ? (root.is-upper ? ["Z", "X", "C", "V", "B", "N", "M", "Î", "Â"] : ["z", "x", "c", "v", "b", "n", "m", "î", "â"])
+        : root.active-language == "es" ? (root.is-upper ? ["Z", "X", "C", "V", "B", "N", "M", "Á", "É"] : ["z", "x", "c", "v", "b", "n", "m", "á", "é"])
+        : root.active-language == "it" ? (root.is-upper ? ["Z", "X", "C", "V", "B", "N", "M", "È", "É"] : ["z", "x", "c", "v", "b", "n", "m", "è", "é"])
+        : (root.is-upper ? ["Z", "X", "C", "V", "B", "N", "M"] : ["z", "x", "c", "v", "b", "n", "m"]);
 
     property <bool> effectively-open: root.is-open && !root.physical-keyboard-connected;
     out property <int> content-height-px:
@@ -143,6 +186,7 @@ export component KeyboardWindow inherits Window {
     callback space-clicked();
     callback enter-clicked();
     callback toggle-hide();
+    callback cycle-language();
     callback layout-height-changed(int);
 
     Rectangle {
@@ -295,19 +339,17 @@ export component KeyboardWindow inherits Window {
 
                 // Key Row 1
                 HorizontalLayout {
-                    spacing: 5px;
+                    spacing: 4px;
                     height: 48px;
 
-                    if root.layout-mode <= 2: KeyButton { text: root.layout-mode == 0 ? "q" : "Q"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode <= 2: KeyButton { text: root.layout-mode == 0 ? "w" : "W"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode <= 2: KeyButton { text: root.layout-mode == 0 ? "e" : "E"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode <= 2: KeyButton { text: root.layout-mode == 0 ? "r" : "R"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode <= 2: KeyButton { text: root.layout-mode == 0 ? "t" : "T"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode <= 2: KeyButton { text: root.layout-mode == 0 ? "y" : "Y"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode <= 2: KeyButton { text: root.layout-mode == 0 ? "u" : "U"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode <= 2: KeyButton { text: root.layout-mode == 0 ? "i" : "I"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode <= 2: KeyButton { text: root.layout-mode == 0 ? "o" : "O"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode <= 2: KeyButton { text: root.layout-mode == 0 ? "p" : "P"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
+                    for k in (root.layout-mode <= 2 ? root.row1-keys : []): KeyButton {
+                        text: k;
+                        horizontal-stretch: 1;
+                        clicked => {
+                            root.key-clicked(self.text);
+                            if root.layout-mode == 1 { root.layout-mode = 0; }
+                        }
+                    }
 
                     if root.layout-mode == 3: KeyButton { text: "1"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
                     if root.layout-mode == 3: KeyButton { text: "2"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
@@ -334,20 +376,19 @@ export component KeyboardWindow inherits Window {
 
                 // Key Row 2
                 HorizontalLayout {
-                    spacing: 5px;
+                    spacing: 4px;
                     height: 48px;
 
-                    Rectangle { width: 14px; background: transparent; }
+                    if root.active-language == "en": Rectangle { width: 14px; background: transparent; }
 
-                    if root.layout-mode <= 2: KeyButton { text: root.layout-mode == 0 ? "a" : "A"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode <= 2: KeyButton { text: root.layout-mode == 0 ? "s" : "S"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode <= 2: KeyButton { text: root.layout-mode == 0 ? "d" : "D"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode <= 2: KeyButton { text: root.layout-mode == 0 ? "f" : "F"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode <= 2: KeyButton { text: root.layout-mode == 0 ? "g" : "G"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode <= 2: KeyButton { text: root.layout-mode == 0 ? "h" : "H"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode <= 2: KeyButton { text: root.layout-mode == 0 ? "j" : "J"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode <= 2: KeyButton { text: root.layout-mode == 0 ? "k" : "K"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode <= 2: KeyButton { text: root.layout-mode == 0 ? "l" : "L"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
+                    for k in (root.layout-mode <= 2 ? root.row2-keys : []): KeyButton {
+                        text: k;
+                        horizontal-stretch: 1;
+                        clicked => {
+                            root.key-clicked(self.text);
+                            if root.layout-mode == 1 { root.layout-mode = 0; }
+                        }
+                    }
 
                     if root.layout-mode == 3: KeyButton { text: "@"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
                     if root.layout-mode == 3: KeyButton { text: "#"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
@@ -369,7 +410,7 @@ export component KeyboardWindow inherits Window {
                     if root.layout-mode == 4: KeyButton { text: "/"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
                     if root.layout-mode == 4: KeyButton { text: "_"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
 
-                    Rectangle { width: 14px; background: transparent; }
+                    if root.active-language == "en": Rectangle { width: 14px; background: transparent; }
                 }
 
                 // Key Row 3
@@ -409,13 +450,14 @@ export component KeyboardWindow inherits Window {
                         clicked => { root.layout-mode = 3; }
                     }
 
-                    if root.layout-mode <= 2: KeyButton { text: root.layout-mode == 0 ? "z" : "Z"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); if root.layout-mode == 1 { root.layout-mode = 0; } } }
-                    if root.layout-mode <= 2: KeyButton { text: root.layout-mode == 0 ? "x" : "X"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); if root.layout-mode == 1 { root.layout-mode = 0; } } }
-                    if root.layout-mode <= 2: KeyButton { text: root.layout-mode == 0 ? "c" : "C"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); if root.layout-mode == 1 { root.layout-mode = 0; } } }
-                    if root.layout-mode <= 2: KeyButton { text: root.layout-mode == 0 ? "v" : "V"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); if root.layout-mode == 1 { root.layout-mode = 0; } } }
-                    if root.layout-mode <= 2: KeyButton { text: root.layout-mode == 0 ? "b" : "B"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); if root.layout-mode == 1 { root.layout-mode = 0; } } }
-                    if root.layout-mode <= 2: KeyButton { text: root.layout-mode == 0 ? "n" : "N"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); if root.layout-mode == 1 { root.layout-mode = 0; } } }
-                    if root.layout-mode <= 2: KeyButton { text: root.layout-mode == 0 ? "m" : "M"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); if root.layout-mode == 1 { root.layout-mode = 0; } } }
+                    for k in (root.layout-mode <= 2 ? root.row3-keys : []): KeyButton {
+                        text: k;
+                        horizontal-stretch: 1;
+                        clicked => {
+                            root.key-clicked(self.text);
+                            if root.layout-mode == 1 { root.layout-mode = 0; }
+                        }
+                    }
 
                     if root.layout-mode == 3: KeyButton { text: "*"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
                     if root.layout-mode == 3: KeyButton { text: "\""; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
@@ -460,16 +502,32 @@ export component KeyboardWindow inherits Window {
                         }
                     }
 
+                    if root.has-multiple-languages: KeyButton {
+                        text: root.active-language == "ar" ? "ع"
+                            : root.active-language == "ru" ? "RU"
+                            : root.active-language == "de" ? "DE"
+                            : root.active-language == "fr" ? "FR"
+                            : root.active-language == "ro" ? "RO"
+                            : root.active-language == "es" ? "ES"
+                            : root.active-language == "it" ? "IT"
+                            : "EN";
+                        is-functional: true;
+                        horizontal-stretch: 1.1;
+                        custom-font-size: 13px;
+                        clicked => { root.cycle-language(); }
+                    }
+
                     KeyButton {
                         text: ",";
-                        horizontal-stretch: 1;
+                        horizontal-stretch: 0.9;
                         custom-font-size: 18px;
                         clicked => { root.key-clicked(","); }
                     }
 
                     KeyButton {
-                        text: "";
-                        horizontal-stretch: 4.6;
+                        text: root.layout-mode <= 2 ? root.space-label : "";
+                        horizontal-stretch: root.has-multiple-languages ? 3.8 : 4.6;
+                        custom-font-size: 12px;
                         clicked => { root.space-clicked(); }
                     }
 

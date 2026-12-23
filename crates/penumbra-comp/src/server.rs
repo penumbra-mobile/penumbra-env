@@ -221,6 +221,7 @@ pub struct PenumbraServerState {
     /// App drawer slide/blur progress (0.0 closed .. 1.0 open), synced from penumbra-homescreen.
     pub app_drawer_progress: f64,
     pub incoming_call_active: bool,
+    pub alarm_alert_active: bool,
     pub boot_splash: crate::boot_splash::BootSplash,
     pub primary_dirty: bool,
     pub external_dirty: bool,
@@ -290,6 +291,12 @@ impl PhoneTask {
         let aid = self.app_id().to_lowercase();
         let ttl = self.title().to_lowercase();
         aid.contains("calls") || ttl.contains("calls") || ttl == "phone"
+    }
+
+    pub fn is_clock_app(&self) -> bool {
+        let aid = self.app_id().to_lowercase();
+        let ttl = self.title().to_lowercase();
+        aid.contains("clock") || ttl.contains("clock") || ttl.contains("alarm")
     }
 }
 
@@ -1835,15 +1842,27 @@ impl PenumbraServerState {
             return;
         };
         let mut events = Vec::new();
-        let mut buf = [0u8; 64];
+        let mut utf8_commits: Vec<String> = Vec::new();
+        let mut buf = [0u8; 256];
         while let Ok((n, _)) = sock.recv_from(&mut buf) {
             if let Ok(s) = std::str::from_utf8(&buf[..n]) {
-                if let Some((code_str, val_str)) = s.trim().split_once(':') {
+                let trimmed = s.trim_end_matches(&['\r', '\n'][..]);
+                if let Some(text) = trimmed.strip_prefix("utf8:") {
+                    if !text.is_empty() {
+                        utf8_commits.push(text.to_string());
+                    }
+                } else if let Some((code_str, val_str)) = trimmed.trim().split_once(':') {
                     if let (Ok(code), Ok(val)) = (code_str.parse::<u32>(), val_str.parse::<i32>()) {
                         events.push((code, val));
                     }
                 }
             }
+        }
+        for text in utf8_commits {
+            self.seat.text_input().with_active_text_input(|ti, _| {
+                ti.commit_string(Some(text.clone()));
+                ti.done(0);
+            });
         }
         if events.is_empty() {
             return;
@@ -1947,12 +1966,14 @@ impl PenumbraServerState {
     }
 
     pub fn call_overrides_lockscreen(&self) -> bool {
-        self.incoming_call_active
-            && self.shell_state.mode == PhoneMode::App
-            && self
-                .phone_tasks
-                .first()
-                .is_some_and(|t| t.is_calls_app())
+        if self.shell_state.mode != PhoneMode::App {
+            return false;
+        }
+        let Some(first) = self.phone_tasks.first() else {
+            return false;
+        };
+        (self.incoming_call_active && first.is_calls_app())
+            || (self.alarm_alert_active && first.is_clock_app())
     }
 
     pub fn focus_task_by_id(&mut self, id: u32) {
@@ -2090,6 +2111,27 @@ impl PenumbraServerState {
                         .phone_tasks
                         .iter()
                         .find(|t| t.is_calls_app())
+                        .map(|t| t.id)
+                    {
+                        self.focus_task_by_id(id);
+                    }
+                }
+                self.primary_dirty = true;
+            }
+            ShellCommand::AlarmAlert(active) => {
+                self.alarm_alert_active = active;
+                if active {
+                    if self.screen_blanked {
+                        self.toggle_screen_blanking();
+                    }
+                    self.shell_state.drawer_open = false;
+                    self.shell_state.drawer_progress = 0.0;
+                    self.shell_state.power_dialog_open = false;
+                    self.app_drawer_progress = 0.0;
+                    if let Some(id) = self
+                        .phone_tasks
+                        .iter()
+                        .find(|t| t.is_clock_app())
                         .map(|t| t.id)
                     {
                         self.focus_task_by_id(id);
@@ -3325,6 +3367,7 @@ impl PenumbraCompositor {
             qs_backdrop_pipeline: crate::render::QuickSettingsBackdropPipeline::new(),
             app_drawer_progress: 0.0,
             incoming_call_active: false,
+            alarm_alert_active: false,
             boot_splash: crate::boot_splash::BootSplash::new(),
             primary_dirty: true,
             external_dirty: true,

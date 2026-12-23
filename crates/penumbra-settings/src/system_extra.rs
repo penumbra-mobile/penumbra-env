@@ -93,9 +93,20 @@ pub fn list_storage_mounts() -> Vec<StorageMountInfo> {
     results
 }
 
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct DateTimePrefs {
     pub use_24h: bool,
+    #[serde(default)]
+    pub auto_timezone: bool,
+}
+
+impl Default for DateTimePrefs {
+    fn default() -> Self {
+        Self {
+            use_24h: true,
+            auto_timezone: false,
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -103,7 +114,9 @@ pub struct DateTimeState {
     pub current_time: String,
     pub current_date: String,
     pub timezone: String,
+    pub dst_label: String,
     pub ntp_enabled: bool,
+    pub auto_timezone: bool,
     pub use_24h: bool,
 }
 
@@ -120,7 +133,7 @@ pub fn load_datetime_prefs() -> DateTimePrefs {
     fs::read_to_string(datetime_prefs_path())
         .ok()
         .and_then(|s| serde_json::from_str(&s).ok())
-        .unwrap_or(DateTimePrefs { use_24h: true })
+        .unwrap_or_default()
 }
 
 pub fn save_datetime_prefs(prefs: &DateTimePrefs) {
@@ -192,11 +205,22 @@ pub fn read_datetime_state() -> DateTimeState {
         }
     }
 
+    let dst_label = Command::new("date")
+        .arg("+%Z %:z")
+        .output()
+        .ok()
+        .filter(|o| o.status.success())
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "UTC +00:00".to_string());
+
     DateTimeState {
         current_time,
         current_date,
         timezone,
+        dst_label,
         ntp_enabled,
+        auto_timezone: prefs.auto_timezone,
         use_24h: prefs.use_24h,
     }
 }
@@ -212,6 +236,106 @@ pub fn set_ntp_enabled(enabled: bool) {
             let _ = proxy.call::<_, _, ()>("SetNTP", &(enabled, false));
         }
     }
+}
+
+pub fn set_timezone(tz: &str) {
+    let tz = tz.trim();
+    if tz.is_empty() {
+        return;
+    }
+    let mut set_ok = false;
+    if let Ok(conn) = zbus::blocking::Connection::system() {
+        if let Ok(proxy) = zbus::blocking::Proxy::new(
+            &conn,
+            "org.freedesktop.timedate1",
+            "/org/freedesktop/timedate1",
+            "org.freedesktop.timedate1",
+        ) {
+            if proxy.call::<_, _, ()>("SetTimezone", &(tz, false)).is_ok() {
+                set_ok = true;
+            }
+        }
+    }
+    if !set_ok {
+        let _ = Command::new("timedatectl")
+            .args(["set-timezone", tz])
+            .status();
+    }
+}
+
+/// Detects the current IANA timezone via IP geolocation and applies it.
+pub fn detect_and_apply_timezone() -> Option<String> {
+    for url in [
+        "https://ipapi.co/timezone",
+        "http://ip-api.com/line/?fields=timezone",
+    ] {
+        if let Ok(out) = Command::new("curl")
+            .args(["-fsSL", "--max-time", "4", url])
+            .output()
+        {
+            if out.status.success() {
+                let tz = String::from_utf8_lossy(&out.stdout).trim().to_string();
+                if !tz.is_empty()
+                    && !tz.contains('<')
+                    && PathBuf::from("/usr/share/zoneinfo").join(&tz).exists()
+                {
+                    set_timezone(&tz);
+                    return Some(tz);
+                }
+            }
+        }
+    }
+    None
+}
+
+pub fn list_available_timezones(query: &str) -> Vec<String> {
+    let mut zones: Vec<String> = if let Ok(raw) = fs::read_to_string("/usr/share/zoneinfo/zone1970.tab") {
+        raw.lines()
+            .filter(|l| !l.trim_start().starts_with('#') && !l.trim().is_empty())
+            .filter_map(|l| l.split('\t').nth(2).map(|z| z.trim().to_string()))
+            .collect()
+    } else {
+        vec![
+            "UTC",
+            "Europe/London",
+            "Europe/Paris",
+            "Europe/Berlin",
+            "Europe/Rome",
+            "Europe/Madrid",
+            "Europe/Bucharest",
+            "Europe/Athens",
+            "Europe/Istanbul",
+            "Europe/Moscow",
+            "Africa/Cairo",
+            "Africa/Casablanca",
+            "Asia/Riyadh",
+            "Asia/Dubai",
+            "Asia/Jerusalem",
+            "Asia/Kolkata",
+            "Asia/Bangkok",
+            "Asia/Singapore",
+            "Asia/Tokyo",
+            "Asia/Seoul",
+            "Australia/Sydney",
+            "America/New_York",
+            "America/Chicago",
+            "America/Denver",
+            "America/Los_Angeles",
+            "America/Toronto",
+            "America/Sao_Paulo",
+        ]
+        .into_iter()
+        .map(String::from)
+        .collect()
+    };
+    zones.sort();
+    zones.dedup();
+    let q = query.trim().to_lowercase();
+    if !q.is_empty() {
+        zones.retain(|z| z.to_lowercase().contains(&q));
+    }
+    zones.truncate(60);
+    zones
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]

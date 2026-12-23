@@ -436,6 +436,15 @@ impl UInputKeyboard {
                 '|' => self.click_shifted_key(KEY_BACKSLASH),
 
                 other => {
+                    let runtime_dir = std::env::var("XDG_RUNTIME_DIR")
+                        .unwrap_or_else(|_| "/tmp".to_string());
+                    let sock_path = std::path::Path::new(&runtime_dir).join("penumbra-vkbd.sock");
+                    if let Ok(sock) = std::os::unix::net::UnixDatagram::unbound() {
+                        let msg = format!("utf8:{other}");
+                        if sock.send_to(msg.as_bytes(), &sock_path).is_ok() {
+                            continue;
+                        }
+                    }
                     info!("Unsupported direct scancode for character: '{}'", other);
                 }
             }

@@ -259,19 +259,51 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         keyboard_window.set_physical_keyboard_name("".into());
     }
     keyboard_window.set_is_open(false);
+    let initial_lang_cfg = penumbra_services::osk::InputLanguageConfig::load();
+    keyboard_window.set_active_language(initial_lang_cfg.active.clone().into());
+    keyboard_window.set_has_multiple_languages(initial_lang_cfg.enabled.len() > 1);
     sync_keyboard_state(&keyboard_window);
+
+    {
+        let ui_weak_lang = ui_weak.clone();
+        keyboard_window.on_cycle_language(move || {
+            let mut cfg = penumbra_services::osk::InputLanguageConfig::load();
+            let next = cfg.cycle_active();
+            if let Some(ui) = ui_weak_lang.upgrade() {
+                ui.set_active_language(next.into());
+                ui.set_has_multiple_languages(cfg.enabled.len() > 1);
+                ui.set_layout_mode(0);
+            }
+        });
+    }
 
     let poll_timer = Timer::default();
     let last_known_physical = Rc::new(std::cell::RefCell::new(initial_physical));
+    let lang_cfg_path = penumbra_services::osk::InputLanguageConfig::config_path();
+    let last_lang_mtime = Rc::new(std::cell::RefCell::new(
+        std::fs::metadata(&lang_cfg_path).and_then(|m| m.modified()).ok(),
+    ));
 
     {
         let ui_weak = ui_weak.clone();
         let last_known = Rc::clone(&last_known_physical);
+        let lang_cfg_path = lang_cfg_path.clone();
+        let last_lang_mtime = Rc::clone(&last_lang_mtime);
 
         poll_timer.start(TimerMode::Repeated, Duration::from_millis(200), move || {
             let Some(ui) = ui_weak.upgrade() else {
                 return;
             };
+
+            let cur_lang_mtime = std::fs::metadata(&lang_cfg_path)
+                .and_then(|m| m.modified())
+                .ok();
+            if cur_lang_mtime != *last_lang_mtime.borrow() {
+                *last_lang_mtime.borrow_mut() = cur_lang_mtime;
+                let cfg = penumbra_services::osk::InputLanguageConfig::load();
+                ui.set_active_language(cfg.active.into());
+                ui.set_has_multiple_languages(cfg.enabled.len() > 1);
+            }
 
             if ipc::is_drawer_or_dialog_open() && ui.get_is_open() {
                 ui.set_is_open(false);

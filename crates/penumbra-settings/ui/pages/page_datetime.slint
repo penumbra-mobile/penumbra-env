@@ -1,3 +1,4 @@
+import { LineEdit } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
 import { Icon } from "../icon.slint";
 import { SettingsTile } from "../components/settings_tile.slint";
@@ -7,11 +8,19 @@ export component PageDateTime inherits Flickable {
     in property <string> current-time: "--:--";
     in property <string> current-date: "Today";
     in property <string> timezone: "UTC";
+    in property <string> dst-label: "UTC +00:00";
     in-out property <bool> ntp-enabled: true;
+    in-out property <bool> auto-timezone: false;
     in-out property <bool> use-24h: true;
     in-out property <string> current-language: "en";
+    in property <[string]> available-timezones: [];
+    in-out property <bool> show-tz-picker: false;
+    in-out property <string> tz-search: "";
 
     callback toggle-ntp(bool);
+    callback toggle-auto-timezone(bool);
+    callback timezone-selected(string);
+    callback search-timezones(string);
     callback toggle-24h(bool);
     callback language-changed(string);
 
@@ -54,7 +63,7 @@ export component PageDateTime inherits Flickable {
                             color: Theme.on-surface;
                         }
                         Text {
-                            text: root.current-date + " • " + root.timezone;
+                            text: root.current-date + " • " + root.timezone + " (" + root.dst-label + ")";
                             font-size: Theme.font-caption;
                             color: Theme.on-surface-variant;
                             overflow: elide;
@@ -78,12 +87,44 @@ export component PageDateTime inherits Flickable {
                     icon-bg: #80cbc4;
                     icon-tint: #003731;
                     title: @tr("Set time automatically");
-                    subtitle: root.ntp-enabled ? @tr("Synced via NTP") : @tr("Manual time");
+                    subtitle: root.ntp-enabled ? @tr("Synced via NTP (automatic summer/winter DST)") : @tr("Manual time");
                     is-switch: true;
                     switch-checked <=> root.ntp-enabled;
                     is-first: true;
                     is-last: false;
                     toggled(v) => { root.toggle-ntp(v); }
+                }
+
+                SettingsTile {
+                    icon-name: "globe";
+                    icon-bg: #a8c7fa;
+                    icon-tint: #042b59;
+                    title: @tr("Set time zone automatically");
+                    subtitle: root.auto-timezone ? @tr("Detecting from network") : @tr("Manual time zone selection");
+                    is-switch: true;
+                    switch-checked <=> root.auto-timezone;
+                    is-first: false;
+                    is-last: false;
+                    toggled(v) => {
+                        root.toggle-auto-timezone(v);
+                        if (v) { root.show-tz-picker = false; }
+                    }
+                }
+
+                SettingsTile {
+                    icon-name: "globe";
+                    icon-bg: #f9ab00;
+                    icon-tint: #3b2400;
+                    title: @tr("Time zone");
+                    subtitle: root.timezone + " (" + root.dst-label + ")";
+                    is-first: false;
+                    is-last: false;
+                    clicked => {
+                        root.show-tz-picker = !root.show-tz-picker;
+                        if (root.show-tz-picker) {
+                            root.search-timezones(root.tz-search);
+                        }
+                    }
                 }
 
                 SettingsTile {
@@ -98,6 +139,65 @@ export component PageDateTime inherits Flickable {
                     is-last: true;
                     show-divider: false;
                     toggled(v) => { root.toggle-24h(v); }
+                }
+            }
+        }
+
+        if root.show-tz-picker: SettingsSectionCard {
+            VerticalLayout {
+                padding: 14px;
+                spacing: 10px;
+
+                Text {
+                    text: @tr("Select time zone");
+                    font-size: Theme.font-body;
+                    font-weight: 700;
+                    color: Theme.on-surface;
+                }
+
+                LineEdit {
+                    height: 44px;
+                    text <=> root.tz-search;
+                    placeholder-text: @tr("Search city or region (e.g. Bucharest, Cairo, London)");
+                    edited(q) => { root.search-timezones(q); }
+                }
+
+                VerticalLayout {
+                    spacing: 6px;
+                    for tz in root.available-timezones: Rectangle {
+                        height: 44px;
+                        border-radius: 14px;
+                        background: root.timezone == tz ? Theme.primary-container : Theme.surface-low;
+                        border-width: root.timezone == tz ? 1.5px : 1px;
+                        border-color: root.timezone == tz ? Theme.primary : #ffffff14;
+
+                        HorizontalLayout {
+                            padding-left: 14px;
+                            padding-right: 14px;
+                            alignment: space-between;
+                            Text {
+                                text: tz;
+                                font-size: 13px;
+                                font-weight: root.timezone == tz ? 700 : 500;
+                                color: root.timezone == tz ? Theme.on-primary-container : Theme.on-surface;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+                            if root.timezone == tz: Icon {
+                                name: "check";
+                                icon-size: 16px;
+                                icon-color: Theme.primary;
+                                y: (parent.height - self.height) / 2;
+                            }
+                        }
+
+                        TouchArea {
+                            clicked => {
+                                root.timezone-selected(tz);
+                                root.show-tz-picker = false;
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -134,8 +234,9 @@ export component PageDateTime inherits Flickable {
                         { code: "fr", label: @tr("Français (French)") },
                         { code: "es", label: @tr("Español (Spanish)") },
                         { code: "it", label: @tr("Italiano (Italian)") },
+                        { code: "ar", label: @tr("العربية (Arabic)") },
                     ]: Rectangle {
-                        height: 40px;
+                        height: 44px;
                         border-radius: 14px;
                         background: root.current-language == lang.code ? Theme.primary-container : Theme.surface-low;
                         border-width: root.current-language == lang.code ? 1.5px : 1px;

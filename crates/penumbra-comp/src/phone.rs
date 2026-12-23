@@ -439,6 +439,7 @@ pub enum ShellCommand {
     PowerDialog,
     ScreenToggle,
     IncomingCall(bool),
+    AlarmAlert(bool),
 }
 
 pub fn parse_commands(text: &str) -> Vec<ShellCommand> {
@@ -455,6 +456,8 @@ pub fn parse_commands(text: &str) -> Vec<ShellCommand> {
                 ("screen-toggle", _) => Some(ShellCommand::ScreenToggle),
                 ("incoming-call", Some("on" | "1" | "true")) => Some(ShellCommand::IncomingCall(true)),
                 ("incoming-call", Some("off" | "0" | "false")) => Some(ShellCommand::IncomingCall(false)),
+                ("alarm-alert", Some("on" | "1" | "true")) => Some(ShellCommand::AlarmAlert(true)),
+                ("alarm-alert", Some("off" | "0" | "false")) => Some(ShellCommand::AlarmAlert(false)),
                 _ => None,
             }
         })
