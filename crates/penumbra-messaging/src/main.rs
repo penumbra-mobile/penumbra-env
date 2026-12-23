@@ -3048,6 +3048,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     });
 
+    let lang_timer = slint::Timer::default();
+    {
+        let mut last_lang = lang;
+        lang_timer.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(1500), move || {
+            let cur = platform::active_lang_code();
+            if cur != last_lang {
+                let _ = slint::select_bundled_translation(if cur == "en" { "" } else { &cur });
+                last_lang = cur;
+            }
+        });
+    }
+
     ui.run()?;
     Ok(())
 }

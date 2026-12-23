@@ -314,6 +314,18 @@ fn run_alert_window() -> Result<(), Box<dyn std::error::Error>> {
         }
     });
 
+    let lang_timer = slint::Timer::default();
+    {
+        let mut last_lang = penumbra_services::i18n::active_lang_code();
+        lang_timer.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(1500), move || {
+            let cur = penumbra_services::i18n::active_lang_code();
+            if cur != last_lang {
+                let _ = slint::select_bundled_translation(if cur == "en" { "" } else { &cur });
+                last_lang = cur;
+            }
+        });
+    }
+
     ui.run()?;
     Ok(())
 }
@@ -667,6 +679,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     *st.borrow_mut() = ClockState::load();
                 }
                 sync_state_to_ui(&w, &st.borrow());
+            }
+        });
+    }
+
+    let lang_timer = slint::Timer::default();
+    {
+        let mut last_lang = penumbra_services::i18n::active_lang_code();
+        lang_timer.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(1500), move || {
+            let cur = penumbra_services::i18n::active_lang_code();
+            if cur != last_lang {
+                let _ = slint::select_bundled_translation(if cur == "en" { "" } else { &cur });
+                last_lang = cur;
             }
         });
     }
