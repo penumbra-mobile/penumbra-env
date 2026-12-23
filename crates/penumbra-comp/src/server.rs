@@ -1817,7 +1817,46 @@ impl PenumbraServerState {
         if active != self.last_text_input_active {
             self.last_text_input_active = active;
             penumbra_services::osk::set_configured_osk_visible(Some(active));
-            info!(active, "Text input active state changed -> notified configured OSK");
+            let focused_app = self
+                .seat
+                .get_keyboard()
+                .and_then(|k| k.current_focus())
+                .map(|surf| {
+                    smithay::wayland::compositor::with_states(&surf, |states| {
+                        states
+                            .data_map
+                            .get::<smithay::wayland::shell::xdg::XdgToplevelSurfaceData>()
+                            .and_then(|d| d.lock().ok())
+                            .and_then(|d| d.app_id.clone())
+                            .unwrap_or_default()
+                    })
+                    .to_ascii_lowercase()
+                })
+                .unwrap_or_default();
+            let purpose = if focused_app.contains("foot")
+                || focused_app.contains("terminal")
+                || focused_app.contains("alacritty")
+                || focused_app.contains("kitty")
+                || focused_app.contains("wezterm")
+                || focused_app.contains("console")
+            {
+                "terminal"
+            } else if focused_app.contains("firefox")
+                || focused_app.contains("chromium")
+                || focused_app.contains("browser")
+            {
+                "url"
+            } else if focused_app.contains("calls") {
+                "phone"
+            } else {
+                "normal"
+            };
+            let ctx_path = runtime_path("penumbra-keyboard-context");
+            let _ = std::fs::write(
+                ctx_path,
+                format!("purpose={purpose}\ntext_input_active={active}\napp_id={focused_app}\n"),
+            );
+            info!(active, purpose, "Text input active state changed -> notified configured OSK");
         }
     }
 
@@ -1859,10 +1898,49 @@ impl PenumbraServerState {
             }
         }
         for text in utf8_commits {
+            let mut committed = false;
             self.seat.text_input().with_active_text_input(|ti, _| {
                 ti.commit_string(Some(text.clone()));
-                ti.done(0);
+                committed = true;
             });
+            if committed {
+                self.seat.text_input().done(false);
+            } else if let Some(keyboard) = self.seat.get_keyboard() {
+                // Fallback for clients without text-input-v3 (e.g. foot terminal):
+                // ISO 14755 Ctrl+Shift+U <hex> Enter
+                for ch in text.chars() {
+                    let hex = format!("{:x}", ch as u32);
+                    let mut seq: Vec<(u32, i32)> = vec![(29, 1), (42, 1), (22, 1), (22, 0), (42, 0), (29, 0)];
+                    for h in hex.chars() {
+                        let code = match h {
+                            '0' => 11, '1' => 2, '2' => 3, '3' => 4, '4' => 5,
+                            '5' => 6, '6' => 7, '7' => 8, '8' => 9, '9' => 10,
+                            'a' => 30, 'b' => 48, 'c' => 46, 'd' => 32, 'e' => 18, 'f' => 33,
+                            _ => continue,
+                        };
+                        seq.push((code, 1));
+                        seq.push((code, 0));
+                    }
+                    seq.push((28, 1));
+                    seq.push((28, 0));
+                    for (code, val) in seq {
+                        let state = if val == 0 {
+                            smithay::backend::input::KeyState::Released
+                        } else {
+                            smithay::backend::input::KeyState::Pressed
+                        };
+                        let serial = smithay::utils::SERIAL_COUNTER.next_serial();
+                        keyboard.input::<(), _>(
+                            self,
+                            smithay::input::keyboard::Keycode::new(code + 8),
+                            state,
+                            serial,
+                            0,
+                            |_, _, _| FilterResult::Forward,
+                        );
+                    }
+                }
+            }
         }
         if events.is_empty() {
             return;

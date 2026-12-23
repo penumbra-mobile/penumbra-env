@@ -19,6 +19,7 @@
 //!    - Running `penumbra-keyboard --toggle`, `--show`, or `--hide` sends commands to
 //!      the active session daemon via `$XDG_RUNTIME_DIR/penumbra-keyboard-cmd`.
 
+pub mod features;
 pub mod ipc;
 pub mod physical_detector;
 pub mod uinput;
@@ -35,8 +36,9 @@ use layer_shell_slint::{Anchor, KeyboardInteractivity, Layer, LayerConfig};
 use physical_detector::detect_active_physical_keyboard;
 use uinput::{
     UInputKeyboard, KEY_A, KEY_BACKSPACE, KEY_C, KEY_DELETE, KEY_DOWN, KEY_END, KEY_ENTER,
-    KEY_ESC, KEY_HOME, KEY_LEFT, KEY_PAGEDOWN, KEY_PAGEUP, KEY_RIGHT, KEY_SPACE, KEY_TAB, KEY_UP,
-    KEY_V, KEY_Z,
+    KEY_ESC, KEY_F1, KEY_F10, KEY_F11, KEY_F12, KEY_F2, KEY_F3, KEY_F4, KEY_F5, KEY_F6, KEY_F7,
+    KEY_F8, KEY_F9, KEY_HOME, KEY_INSERT, KEY_LEFT, KEY_MENU, KEY_PAGEDOWN, KEY_PAGEUP,
+    KEY_PAUSE, KEY_RIGHT, KEY_SPACE, KEY_TAB, KEY_UP, KEY_V, KEY_Z,
 };
 
 slint::include_modules!();
@@ -109,6 +111,35 @@ fn send_key_with_ui_modifiers(
     }
 }
 
+fn parse_hex_color(hex: &str, fallback: slint::Color) -> slint::Color {
+    let h = hex.trim().trim_start_matches('#');
+    if h.len() == 6 {
+        if let (Ok(r), Ok(g), Ok(b)) = (
+            u8::from_str_radix(&h[0..2], 16),
+            u8::from_str_radix(&h[2..4], 16),
+            u8::from_str_radix(&h[4..6], 16),
+        ) {
+            return slint::Color::from_rgb_u8(r, g, b);
+        }
+    }
+    fallback
+}
+
+fn apply_ktheme(ui: &KeyboardWindow) {
+    let pal = penumbra_services::theme::MonetPalette::load_current_with_system_mode();
+    let kt = ui.global::<KTheme>();
+    kt.set_surface_bg(parse_hex_color(&pal.surface_container_lowest, kt.get_surface_bg()));
+    kt.set_console_bg(parse_hex_color(&pal.surface_container_low, kt.get_console_bg()));
+    kt.set_func_bg(parse_hex_color(&pal.surface_container, kt.get_func_bg()));
+    kt.set_key_bg(parse_hex_color(&pal.surface_container_high, kt.get_key_bg()));
+    kt.set_key_pressed_bg(parse_hex_color(&pal.surface_container_highest, kt.get_key_pressed_bg()));
+    kt.set_popup_bg(parse_hex_color(&pal.surface_container_highest, kt.get_popup_bg()));
+    kt.set_accent_bg(parse_hex_color(&pal.primary, kt.get_accent_bg()));
+    kt.set_on_accent(parse_hex_color(&pal.on_primary, kt.get_on_accent()));
+    kt.set_on_surface(parse_hex_color(&pal.on_surface, kt.get_on_surface()));
+    kt.set_hint_color(parse_hex_color(&pal.on_surface_variant, kt.get_hint_color()));
+}
+
 fn sync_keyboard_state(ui: &KeyboardWindow) {
     let eff_open = ui.get_is_open() && !ui.get_physical_keyboard_connected();
     ipc::write_keyboard_state(eff_open, ui.get_content_height_px());
@@ -140,16 +171,46 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let keyboard_window = KeyboardWindow::new()?;
     let ui_weak = keyboard_window.as_weak();
     let uinput = Arc::new(UInputKeyboard::new());
+    let word_engine = Rc::new(features::WordEngine::new());
+    let current_word = Rc::new(std::cell::RefCell::new(String::new()));
+    let clipboard_history = Rc::new(std::cell::RefCell::new(features::ClipboardHistory::new(12)));
+
+    let update_suggestions = {
+        let word_engine = Rc::clone(&word_engine);
+        move |ui: &KeyboardWindow, word: &str| {
+            let list: Vec<slint::SharedString> = word_engine
+                .suggest_prefix(word)
+                .into_iter()
+                .map(slint::SharedString::from)
+                .collect();
+            ui.set_suggestions(slint::ModelRc::new(slint::VecModel::from(list)));
+        }
+    };
+
+    keyboard_window.on_key_haptic(|| {
+        features::trigger_haptic_pulse();
+    });
 
     {
         let uinput = Arc::clone(&uinput);
         let ui_weak_k = ui_weak.clone();
+        let current_word = Rc::clone(&current_word);
+        let update_suggestions = update_suggestions.clone();
         keyboard_window.on_key_clicked(move |text| {
+            let s = text.as_str();
             if let Some(ui) = ui_weak_k.upgrade() {
                 let ctrl = ui.get_ctrl_active();
                 let alt = ui.get_alt_active();
                 let meta = ui.get_super_active();
-                uinput.send_text_with_modifiers(text.as_str(), ctrl, alt, meta);
+                uinput.send_text_with_modifiers(s, ctrl, alt, meta);
+                if !ctrl && !alt && !meta && s.chars().all(|c| c.is_alphabetic()) {
+                    let mut cw = current_word.borrow_mut();
+                    cw.push_str(s);
+                    update_suggestions(&ui, &cw);
+                } else {
+                    current_word.borrow_mut().clear();
+                    update_suggestions(&ui, "");
+                }
                 if ctrl {
                     ui.set_ctrl_active(false);
                 }
@@ -163,8 +224,34 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     ui.set_layout_mode(0);
                 }
             } else {
-                uinput.send_text(text.as_str());
+                uinput.send_text(s);
             }
+        });
+    }
+
+    {
+        let uinput = Arc::clone(&uinput);
+        let ui_weak_sg = ui_weak.clone();
+        let current_word = Rc::clone(&current_word);
+        let update_suggestions = update_suggestions.clone();
+        keyboard_window.on_suggestion_clicked(move |word| {
+            let prefix_len = current_word.borrow().chars().count();
+            for _ in 0..prefix_len {
+                uinput.click_key(KEY_BACKSPACE);
+            }
+            uinput.send_text(word.as_str());
+            uinput.click_key(KEY_SPACE);
+            current_word.borrow_mut().clear();
+            if let Some(ui) = ui_weak_sg.upgrade() {
+                update_suggestions(&ui, "");
+            }
+        });
+    }
+
+    {
+        let uinput = Arc::clone(&uinput);
+        keyboard_window.on_paste_clipboard_item(move |item| {
+            uinput.send_text(item.as_str());
         });
     }
 
@@ -183,7 +270,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 "end" => KEY_END,
                 "pgup" => KEY_PAGEUP,
                 "pgdn" => KEY_PAGEDOWN,
+                "ins" => KEY_INSERT,
                 "del" => KEY_DELETE,
+                "menu" => KEY_MENU,
+                "pause" => KEY_PAUSE,
+                "f1" => KEY_F1,
+                "f2" => KEY_F2,
+                "f3" => KEY_F3,
+                "f4" => KEY_F4,
+                "f5" => KEY_F5,
+                "f6" => KEY_F6,
+                "f7" => KEY_F7,
+                "f8" => KEY_F8,
+                "f9" => KEY_F9,
+                "f10" => KEY_F10,
+                "f11" => KEY_F11,
+                "f12" => KEY_F12,
                 _ => return,
             };
             send_key_with_ui_modifiers(&uinput, &ui_weak_s, code);
@@ -207,24 +309,65 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     {
         let uinput = Arc::clone(&uinput);
         let ui_weak_b = ui_weak.clone();
+        let current_word = Rc::clone(&current_word);
+        let update_suggestions = update_suggestions.clone();
         keyboard_window.on_backspace_clicked(move || {
             send_key_with_ui_modifiers(&uinput, &ui_weak_b, KEY_BACKSPACE);
+            let mut cw = current_word.borrow_mut();
+            cw.pop();
+            if let Some(ui) = ui_weak_b.upgrade() {
+                update_suggestions(&ui, &cw);
+            }
+        });
+    }
+
+    {
+        let uinput = Arc::clone(&uinput);
+        let ui_weak_wb = ui_weak.clone();
+        let current_word = Rc::clone(&current_word);
+        let update_suggestions = update_suggestions.clone();
+        keyboard_window.on_word_backspace_clicked(move || {
+            uinput.click_with_modifiers(KEY_BACKSPACE, true, false, false, false);
+            current_word.borrow_mut().clear();
+            if let Some(ui) = ui_weak_wb.upgrade() {
+                update_suggestions(&ui, "");
+            }
+        });
+    }
+
+    {
+        let uinput = Arc::clone(&uinput);
+        keyboard_window.on_cursor_slide(move |dir| {
+            let code = if dir < 0 { KEY_LEFT } else { KEY_RIGHT };
+            uinput.click_key(code);
         });
     }
 
     {
         let uinput = Arc::clone(&uinput);
         let ui_weak_sp = ui_weak.clone();
+        let current_word = Rc::clone(&current_word);
+        let update_suggestions = update_suggestions.clone();
         keyboard_window.on_space_clicked(move || {
             send_key_with_ui_modifiers(&uinput, &ui_weak_sp, KEY_SPACE);
+            current_word.borrow_mut().clear();
+            if let Some(ui) = ui_weak_sp.upgrade() {
+                update_suggestions(&ui, "");
+            }
         });
     }
 
     {
         let uinput = Arc::clone(&uinput);
         let ui_weak_e = ui_weak.clone();
+        let current_word = Rc::clone(&current_word);
+        let update_suggestions = update_suggestions.clone();
         keyboard_window.on_enter_clicked(move || {
             send_key_with_ui_modifiers(&uinput, &ui_weak_e, KEY_ENTER);
+            current_word.borrow_mut().clear();
+            if let Some(ui) = ui_weak_e.upgrade() {
+                update_suggestions(&ui, "");
+            }
         });
     }
 
@@ -259,6 +402,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         keyboard_window.set_physical_keyboard_name("".into());
     }
     keyboard_window.set_is_open(false);
+    apply_ktheme(&keyboard_window);
     let initial_lang_cfg = penumbra_services::osk::InputLanguageConfig::load();
     keyboard_window.set_active_language(initial_lang_cfg.active.clone().into());
     keyboard_window.set_has_multiple_languages(initial_lang_cfg.enabled.len() > 1);
@@ -283,17 +427,74 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let last_lang_mtime = Rc::new(std::cell::RefCell::new(
         std::fs::metadata(&lang_cfg_path).and_then(|m| m.modified()).ok(),
     ));
+    let theme_cfg_path = penumbra_services::theme::MonetPalette::default_ipc_path();
+    let last_theme_mtime = Rc::new(std::cell::RefCell::new(
+        std::fs::metadata(&theme_cfg_path).and_then(|m| m.modified()).ok(),
+    ));
+    let ctx_path = ipc::runtime_path("penumbra-keyboard-context");
+    let last_ctx_mtime = Rc::new(std::cell::RefCell::new(
+        std::fs::metadata(&ctx_path).and_then(|m| m.modified()).ok(),
+    ));
+    let poll_tick = Rc::new(std::cell::Cell::new(0u32));
 
     {
         let ui_weak = ui_weak.clone();
         let last_known = Rc::clone(&last_known_physical);
         let lang_cfg_path = lang_cfg_path.clone();
         let last_lang_mtime = Rc::clone(&last_lang_mtime);
+        let theme_cfg_path = theme_cfg_path.clone();
+        let last_theme_mtime = Rc::clone(&last_theme_mtime);
+        let ctx_path = ctx_path.clone();
+        let last_ctx_mtime = Rc::clone(&last_ctx_mtime);
+        let clipboard_history = Rc::clone(&clipboard_history);
+        let poll_tick = Rc::clone(&poll_tick);
 
         poll_timer.start(TimerMode::Repeated, Duration::from_millis(200), move || {
             let Some(ui) = ui_weak.upgrade() else {
                 return;
             };
+
+            let tick = poll_tick.get().wrapping_add(1);
+            poll_tick.set(tick);
+            if tick % 5 == 0 && clipboard_history.borrow_mut().poll() {
+                let items: Vec<slint::SharedString> = clipboard_history
+                    .borrow()
+                    .items()
+                    .into_iter()
+                    .map(slint::SharedString::from)
+                    .collect();
+                ui.set_clipboard_items(slint::ModelRc::new(slint::VecModel::from(items)));
+            }
+
+            let cur_ctx_mtime = std::fs::metadata(&ctx_path).and_then(|m| m.modified()).ok();
+            if cur_ctx_mtime != *last_ctx_mtime.borrow() {
+                *last_ctx_mtime.borrow_mut() = cur_ctx_mtime;
+                if let Ok(text) = std::fs::read_to_string(&ctx_path) {
+                    for line in text.lines() {
+                        if let Some(p) = line.strip_prefix("purpose=") {
+                            let purpose = p.trim();
+                            ui.set_input_purpose(purpose.into());
+                            match purpose {
+                                "terminal" => ui.set_terminal_bar_visible(true),
+                                "phone" | "number" => ui.set_layout_mode(6),
+                                _ => {
+                                    if ui.get_layout_mode() == 6 {
+                                        ui.set_layout_mode(0);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            let cur_theme_mtime = std::fs::metadata(&theme_cfg_path)
+                .and_then(|m| m.modified())
+                .ok();
+            if cur_theme_mtime != *last_theme_mtime.borrow() {
+                *last_theme_mtime.borrow_mut() = cur_theme_mtime;
+                apply_ktheme(&ui);
+            }
 
             let cur_lang_mtime = std::fs::metadata(&lang_cfg_path)
                 .and_then(|m| m.modified())

@@ -91,6 +91,18 @@ pub const KEY_RIGHTSHIFT: u16 = 54;
 pub const KEY_LEFTALT: u16 = 56;
 pub const KEY_SPACE: u16 = 57;
 pub const KEY_CAPSLOCK: u16 = 58;
+pub const KEY_F1: u16 = 59;
+pub const KEY_F2: u16 = 60;
+pub const KEY_F3: u16 = 61;
+pub const KEY_F4: u16 = 62;
+pub const KEY_F5: u16 = 63;
+pub const KEY_F6: u16 = 64;
+pub const KEY_F7: u16 = 65;
+pub const KEY_F8: u16 = 66;
+pub const KEY_F9: u16 = 67;
+pub const KEY_F10: u16 = 68;
+pub const KEY_F11: u16 = 87;
+pub const KEY_F12: u16 = 88;
 pub const KEY_HOME: u16 = 102;
 pub const KEY_UP: u16 = 103;
 pub const KEY_PAGEUP: u16 = 104;
@@ -99,8 +111,11 @@ pub const KEY_RIGHT: u16 = 106;
 pub const KEY_END: u16 = 107;
 pub const KEY_DOWN: u16 = 108;
 pub const KEY_PAGEDOWN: u16 = 109;
+pub const KEY_INSERT: u16 = 110;
 pub const KEY_DELETE: u16 = 111;
+pub const KEY_PAUSE: u16 = 119;
 pub const KEY_LEFTMETA: u16 = 125;
+pub const KEY_MENU: u16 = 139;
 
 #[repr(C)]
 struct InputId {
@@ -169,8 +184,8 @@ impl UInputKeyboard {
                 return Err("ioctl UI_SET_EVBIT EV_KEY failed".into());
             }
 
-            // Register standard key range
-            for code in 1..=128 {
+            // Register standard key range (including F1-F12, Nav, and Menu)
+            for code in 1..=140 {
                 libc::ioctl(fd, UI_SET_KEYBIT as _, code as libc::c_int);
             }
 

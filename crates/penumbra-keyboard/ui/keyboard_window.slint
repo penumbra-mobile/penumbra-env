@@ -1,7 +1,35 @@
 // Penumbra Keyboard: Wayland layer-shell on-screen keyboard.
+// Hybrid architecture: FUTO Android Keyboard tactile UX (key press preview, long-press
+// more-keys popup, number hints, spacebar cursor-slide, backspace hold-repeat & swipe-word-delete)
+// + Squeekboard Linux features (sticky Ctrl/Alt/Super, terminal strip, F1-F12 & Nav pad).
+
+export global KTheme {
+    in-out property <color> surface-bg: #141218;
+    in-out property <color> key-bg: #2c2a33;
+    in-out property <color> key-pressed-bg: #4a4852;
+    in-out property <color> func-bg: #383542;
+    in-out property <color> console-bg: #1d1b23;
+    in-out property <color> accent-bg: #a8c7fa;
+    in-out property <color> on-accent: #042b59;
+    in-out property <color> on-surface: #e6e1e5;
+    in-out property <color> hint-color: #938f99;
+    in-out property <color> popup-bg: #36343b;
+    in-out property <color> rim-color: #ffffff1a;
+}
+
+export struct KeySpec {
+    label: string,
+    hint: string,
+    alt1: string,
+    alt2: string,
+    alt3: string,
+    alt4: string,
+}
 
 component KeyButton inherits Rectangle {
     in property <string> text: "";
+    in property <string> hint: "";
+    in property <[string]> more-keys: [];
     in property <bool> is-accent: false;
     in property <bool> is-functional: false;
     in property <bool> is-console: false;
@@ -10,29 +38,47 @@ component KeyButton inherits Rectangle {
     in property <string> icon-name: "";
 
     callback clicked();
+    callback pressed-preview(string, length, length, length);
+    callback released-preview();
+    callback long-pressed(string, [string], length, length, length);
+    callback slide-more(length);
+    callback commit-more();
+    callback haptic-tap();
+
+    private property <bool> held-long: false;
 
     border-radius: root.is-console ? 9px : 10px;
     background: touch.pressed
-        ? (root.is-accent ? #8ab4f8 : (root.is-console ? #34313d : #4a4852))
+        ? (root.is-accent ? KTheme.accent-bg.darker(0.12) : (root.is-console ? KTheme.func-bg : KTheme.key-pressed-bg))
         : (root.is-active
-            ? #a8c7fa
+            ? KTheme.accent-bg
             : (root.is-accent
-                ? #a8c7fa
+                ? KTheme.accent-bg
                 : (root.is-console
-                    ? #1d1b23
-                    : (root.is-functional ? #383542 : #2c2a33))));
+                    ? KTheme.console-bg
+                    : (root.is-functional ? KTheme.func-bg : KTheme.key-bg))));
     border-width: root.is-console && !root.is-active ? 1px : 0px;
-    border-color: #ffffff1c;
+    border-color: KTheme.rim-color;
 
-    animate background { duration: 80ms; easing: ease-out; }
+    animate background { duration: 75ms; easing: ease-out; }
+
+    // Subtle top-right FUTO-style hint label (e.g. number or secondary symbol)
+    if root.hint != "" && root.icon-name == "": Text {
+        x: parent.width - self.width - 4px;
+        y: 2px;
+        text: root.hint;
+        font-size: 9px;
+        font-weight: 600;
+        color: root.is-active || root.is-accent ? KTheme.on-accent : KTheme.hint-color;
+    }
 
     if root.icon-name == "": HorizontalLayout {
         alignment: center;
         Text {
             text: root.text;
             color: root.is-active || (root.is-accent && !touch.pressed)
-                ? #042b59
-                : #e6e1e5;
+                ? KTheme.on-accent
+                : KTheme.on-surface;
             font-size: root.custom-font-size;
             font-weight: root.is-accent || root.is-functional || root.is-console ? 600 : 400;
             vertical-alignment: center;
@@ -56,15 +102,66 @@ component KeyButton inherits Rectangle {
                 : root.icon-name == "up" ? "M6 15 L12 9 L18 15"
                 : root.icon-name == "down" ? "M6 9 L12 15 L18 9"
                 : "";
-        stroke: root.is-active || (root.is-accent && !touch.pressed) ? #042b59 : #e6e1e5;
+        stroke: root.is-active || (root.is-accent && !touch.pressed) ? KTheme.on-accent : KTheme.on-surface;
         stroke-width: 2px;
         stroke-line-cap: round;
         stroke-line-join: round;
         fill: transparent;
     }
 
+    hold-timer := Timer {
+        interval: 280ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            if touch.pressed && root.more-keys.length > 0 {
+                root.held-long = true;
+                root.long-pressed(
+                    root.text,
+                    root.more-keys,
+                    root.absolute-position.x,
+                    root.absolute-position.y,
+                    root.width
+                );
+            }
+        }
+    }
+
     touch := TouchArea {
-        clicked => { root.clicked(); }
+        pointer-event(ev) => {
+            if ev.kind == PointerEventKind.down {
+                root.held-long = false;
+                root.haptic-tap();
+                if root.icon-name == "" && !root.is-functional && !root.is-console && root.text != "" {
+                    root.pressed-preview(
+                        root.text,
+                        root.absolute-position.x,
+                        root.absolute-position.y,
+                        root.width
+                    );
+                }
+                if root.more-keys.length > 0 {
+                    hold-timer.running = true;
+                }
+            } else if ev.kind == PointerEventKind.up || ev.kind == PointerEventKind.cancel {
+                hold-timer.running = false;
+                root.released-preview();
+                if root.held-long {
+                    root.commit-more();
+                }
+            }
+        }
+        moved => {
+            if root.held-long {
+                root.slide-more(root.absolute-position.x + self.mouse-x);
+            }
+        }
+        clicked => {
+            if !root.held-long {
+                root.clicked();
+            }
+            root.held-long = false;
+        }
     }
 }
 
@@ -83,12 +180,12 @@ component ToolbarChip inherits Rectangle {
         height: 36px;
         border-radius: 10px;
         background: chip-touch.pressed
-            ? #3c3947
-            : (root.active ? #a8c7fa : #24222b);
+            ? KTheme.key-pressed-bg
+            : (root.active ? KTheme.accent-bg : KTheme.console-bg);
         border-width: root.active ? 0px : 1px;
-        border-color: #ffffff14;
+        border-color: KTheme.rim-color;
 
-        animate background { duration: 80ms; }
+        animate background { duration: 75ms; }
 
         Text {
             width: 100%;
@@ -96,7 +193,7 @@ component ToolbarChip inherits Rectangle {
             text: root.label;
             font-size: 12px;
             font-weight: 600;
-            color: root.active ? #042b59 : (root.accent-text ? #a8c7fa : #e6e1e5);
+            color: root.active ? KTheme.on-accent : (root.accent-text ? KTheme.accent-bg : KTheme.on-surface);
             horizontal-alignment: center;
             vertical-alignment: center;
         }
@@ -119,7 +216,8 @@ export component KeyboardWindow inherits Window {
     in-out property <bool> is-open: true;
     in-out property <bool> physical-keyboard-connected: false;
     in-out property <string> physical-keyboard-name: "";
-    // 0 = Lowercase, 1 = Shift, 2 = CapsLock, 3 = Symbols, 4 = More Symbols
+    // 0 = Lowercase, 1 = Shift, 2 = CapsLock, 3 = Symbols, 4 = More Symbols,
+    // 5 = Linux Fn/Actions, 6 = Numpad, 7 = Emoji, 8 = Clipboard
     in-out property <int> layout-mode: 0;
     in-out property <bool> terminal-bar-visible: true;
     in-out property <bool> number-row-visible: false;
@@ -128,6 +226,37 @@ export component KeyboardWindow inherits Window {
     in-out property <bool> super-active: false;
     in-out property <string> active-language: "en";
     in-out property <bool> has-multiple-languages: false;
+    in-out property <string> input-purpose: "normal";
+    in-out property <bool> haptics-enabled: true;
+    // 0 = Full width, 1 = Left one-handed, 2 = Right one-handed
+    in-out property <int> one-handed-mode: 0;
+    in property <[string]> suggestions: [];
+    in property <[string]> clipboard-items: [];
+
+    property <bool> is-landscape: root.width > 550px;
+    property <bool> is-password: root.input-purpose == "password";
+    property <bool> suggestions-visible: root.suggestions.length > 0 && !root.is-password && root.layout-mode <= 2;
+
+    // Floating key-press preview & long-press more-keys popup state
+    private property <bool> preview-visible: false;
+    private property <string> preview-text: "";
+    private property <length> preview-x: 0px;
+    private property <length> preview-y: 0px;
+
+    private property <bool> more-visible: false;
+    private property <[string]> more-items: [];
+    private property <int> more-selected-idx: 0;
+    private property <length> more-x: 0px;
+    private property <length> more-y: 0px;
+
+    // Spacebar cursor-slide tracking
+    private property <length> space-drag-start-x: 0px;
+    private property <length> space-last-step-x: 0px;
+    private property <bool> space-did-slide: false;
+
+    // Backspace swipe-word-delete tracking
+    private property <length> bs-drag-start-x: 0px;
+    private property <bool> bs-did-word-delete: false;
 
     property <bool> is-upper: root.layout-mode == 1 || root.layout-mode == 2;
     property <string> space-label:
@@ -140,86 +269,422 @@ export component KeyboardWindow inherits Window {
         : root.active-language == "it" ? "Italiano"
         : "English";
 
-    property <[string]> row1-keys:
-        root.active-language == "ar" ? ["ض", "ص", "ث", "ق", "ف", "غ", "ع", "ه", "خ", "ح", "ج"]
-        : root.active-language == "ru" ? (root.is-upper ? ["Й", "Ц", "У", "К", "Е", "Н", "Г", "Ш", "Щ", "З", "Х"] : ["й", "ц", "у", "к", "е", "н", "г", "ш", "щ", "з", "х"])
-        : root.active-language == "de" ? (root.is-upper ? ["Q", "W", "E", "R", "T", "Z", "U", "I", "O", "P", "Ü"] : ["q", "w", "e", "r", "t", "z", "u", "i", "o", "p", "ü"])
-        : root.active-language == "fr" ? (root.is-upper ? ["A", "Z", "E", "R", "T", "Y", "U", "I", "O", "P"] : ["a", "z", "e", "r", "t", "y", "u", "i", "o", "p"])
-        : root.active-language == "ro" ? (root.is-upper ? ["Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "Ă"] : ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p", "ă"])
-        : root.active-language == "es" ? (root.is-upper ? ["Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P"] : ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"])
-        : root.active-language == "it" ? (root.is-upper ? ["Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P"] : ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"])
-        : (root.is-upper ? ["Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P"] : ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"]);
+    // Row 1 keys with number hints (1..0) and common accents
+    property <[KeySpec]> row1-specs:
+        root.active-language == "ar" ? [
+            { label: "ض", hint: "1", alt1: "1", alt2: "َ", alt3: "", alt4: "" },
+            { label: "ص", hint: "2", alt1: "2", alt2: "ً", alt3: "", alt4: "" },
+            { label: "ث", hint: "3", alt1: "3", alt2: "ُ", alt3: "", alt4: "" },
+            { label: "ق", hint: "4", alt1: "4", alt2: "ٌ", alt3: "", alt4: "" },
+            { label: "ف", hint: "5", alt1: "5", alt2: "ِ", alt3: "", alt4: "" },
+            { label: "غ", hint: "6", alt1: "6", alt2: "ٍ", alt3: "", alt4: "" },
+            { label: "ع", hint: "7", alt1: "7", alt2: "ْ", alt3: "", alt4: "" },
+            { label: "ه", hint: "8", alt1: "8", alt2: "ّ", alt3: "", alt4: "" },
+            { label: "خ", hint: "9", alt1: "9", alt2: "", alt3: "", alt4: "" },
+            { label: "ح", hint: "0", alt1: "0", alt2: "", alt3: "", alt4: "" },
+            { label: "ج", hint: "", alt1: "چ", alt2: "", alt3: "", alt4: "" },
+        ]
+        : root.active-language == "ru" ? [
+            { label: root.is-upper ? "Й" : "й", hint: "1", alt1: "1", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "Ц" : "ц", hint: "2", alt1: "2", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "У" : "у", hint: "3", alt1: "3", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "К" : "к", hint: "4", alt1: "4", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "Е" : "е", hint: "5", alt1: "5", alt2: root.is-upper ? "Ё" : "ё", alt3: "", alt4: "" },
+            { label: root.is-upper ? "Н" : "н", hint: "6", alt1: "6", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "Г" : "г", hint: "7", alt1: "7", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "Ш" : "ш", hint: "8", alt1: "8", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "Щ" : "щ", hint: "9", alt1: "9", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "З" : "з", hint: "0", alt1: "0", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "Х" : "х", hint: "", alt1: "ъ", alt2: "", alt3: "", alt4: "" },
+        ]
+        : root.active-language == "de" ? [
+            { label: root.is-upper ? "Q" : "q", hint: "1", alt1: "1", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "W" : "w", hint: "2", alt1: "2", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "E" : "e", hint: "3", alt1: "3", alt2: "é", alt3: "è", alt4: "€" },
+            { label: root.is-upper ? "R" : "r", hint: "4", alt1: "4", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "T" : "t", hint: "5", alt1: "5", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "Z" : "z", hint: "6", alt1: "6", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "U" : "u", hint: "7", alt1: "7", alt2: "ü", alt3: "û", alt4: "" },
+            { label: root.is-upper ? "I" : "i", hint: "8", alt1: "8", alt2: "î", alt3: "ï", alt4: "" },
+            { label: root.is-upper ? "O" : "o", hint: "9", alt1: "9", alt2: "ö", alt3: "ô", alt4: "" },
+            { label: root.is-upper ? "P" : "p", hint: "0", alt1: "0", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "Ü" : "ü", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+        ]
+        : root.active-language == "fr" ? [
+            { label: root.is-upper ? "A" : "a", hint: "1", alt1: "1", alt2: "à", alt3: "â", alt4: "æ" },
+            { label: root.is-upper ? "Z" : "z", hint: "2", alt1: "2", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "E" : "e", hint: "3", alt1: "3", alt2: "é", alt3: "è", alt4: "ê" },
+            { label: root.is-upper ? "R" : "r", hint: "4", alt1: "4", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "T" : "t", hint: "5", alt1: "5", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "Y" : "y", hint: "6", alt1: "6", alt2: "ÿ", alt3: "", alt4: "" },
+            { label: root.is-upper ? "U" : "u", hint: "7", alt1: "7", alt2: "ù", alt3: "û", alt4: "ü" },
+            { label: root.is-upper ? "I" : "i", hint: "8", alt1: "8", alt2: "î", alt3: "ï", alt4: "" },
+            { label: root.is-upper ? "O" : "o", hint: "9", alt1: "9", alt2: "ô", alt3: "œ", alt4: "" },
+            { label: root.is-upper ? "P" : "p", hint: "0", alt1: "0", alt2: "", alt3: "", alt4: "" },
+        ]
+        : root.active-language == "ro" ? [
+            { label: root.is-upper ? "Q" : "q", hint: "1", alt1: "1", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "W" : "w", hint: "2", alt1: "2", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "E" : "e", hint: "3", alt1: "3", alt2: "é", alt3: "è", alt4: "" },
+            { label: root.is-upper ? "R" : "r", hint: "4", alt1: "4", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "T" : "t", hint: "5", alt1: "5", alt2: "ț", alt3: "", alt4: "" },
+            { label: root.is-upper ? "Y" : "y", hint: "6", alt1: "6", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "U" : "u", hint: "7", alt1: "7", alt2: "û", alt3: "", alt4: "" },
+            { label: root.is-upper ? "I" : "i", hint: "8", alt1: "8", alt2: "î", alt3: "", alt4: "" },
+            { label: root.is-upper ? "O" : "o", hint: "9", alt1: "9", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "P" : "p", hint: "0", alt1: "0", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "Ă" : "ă", hint: "", alt1: "â", alt2: "", alt3: "", alt4: "" },
+        ]
+        : [
+            { label: root.is-upper ? "Q" : "q", hint: "1", alt1: "1", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "W" : "w", hint: "2", alt1: "2", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "E" : "e", hint: "3", alt1: "3", alt2: "é", alt3: "è", alt4: "ê" },
+            { label: root.is-upper ? "R" : "r", hint: "4", alt1: "4", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "T" : "t", hint: "5", alt1: "5", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "Y" : "y", hint: "6", alt1: "6", alt2: "ÿ", alt3: "", alt4: "" },
+            { label: root.is-upper ? "U" : "u", hint: "7", alt1: "7", alt2: "ú", alt3: "ü", alt4: "ù" },
+            { label: root.is-upper ? "I" : "i", hint: "8", alt1: "8", alt2: "í", alt3: "î", alt4: "ï" },
+            { label: root.is-upper ? "O" : "o", hint: "9", alt1: "9", alt2: "ó", alt3: "ô", alt4: "ö" },
+            { label: root.is-upper ? "P" : "p", hint: "0", alt1: "0", alt2: "", alt3: "", alt4: "" },
+        ];
 
-    property <[string]> row2-keys:
-        root.active-language == "ar" ? ["ش", "س", "ي", "ب", "ل", "ا", "ت", "ن", "م", "ك", "ط"]
-        : root.active-language == "ru" ? (root.is-upper ? ["Ф", "Ы", "В", "А", "П", "Р", "О", "Л", "Д", "Ж", "Э"] : ["ф", "ы", "в", "а", "п", "р", "о", "л", "д", "ж", "э"])
-        : root.active-language == "de" ? (root.is-upper ? ["A", "S", "D", "F", "G", "H", "J", "K", "L", "Ö", "Ä"] : ["a", "s", "d", "f", "g", "h", "j", "k", "l", "ö", "ä"])
-        : root.active-language == "fr" ? (root.is-upper ? ["Q", "S", "D", "F", "G", "H", "J", "K", "L", "M"] : ["q", "s", "d", "f", "g", "h", "j", "k", "l", "m"])
-        : root.active-language == "ro" ? (root.is-upper ? ["A", "S", "D", "F", "G", "H", "J", "K", "L", "Ș", "Ț"] : ["a", "s", "d", "f", "g", "h", "j", "k", "l", "ș", "ț"])
-        : root.active-language == "es" ? (root.is-upper ? ["A", "S", "D", "F", "G", "H", "J", "K", "L", "Ñ"] : ["a", "s", "d", "f", "g", "h", "j", "k", "l", "ñ"])
-        : root.active-language == "it" ? (root.is-upper ? ["A", "S", "D", "F", "G", "H", "J", "K", "L", "À"] : ["a", "s", "d", "f", "g", "h", "j", "k", "l", "à"])
-        : (root.is-upper ? ["A", "S", "D", "F", "G", "H", "J", "K", "L"] : ["a", "s", "d", "f", "g", "h", "j", "k", "l"]);
+    property <[KeySpec]> row2-specs:
+        root.active-language == "ar" ? [
+            { label: "ش", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: "س", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: "ي", hint: "", alt1: "ى", alt2: "ئ", alt3: "", alt4: "" },
+            { label: "ب", hint: "", alt1: "پ", alt2: "", alt3: "", alt4: "" },
+            { label: "ل", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: "ا", hint: "أ", alt1: "أ", alt2: "إ", alt3: "آ", alt4: "ى" },
+            { label: "ت", hint: "", alt1: "ة", alt2: "", alt3: "", alt4: "" },
+            { label: "ن", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: "م", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: "ك", hint: "", alt1: "گ", alt2: "", alt3: "", alt4: "" },
+            { label: "ط", hint: "", alt1: "ظ", alt2: "", alt3: "", alt4: "" },
+        ]
+        : root.active-language == "ru" ? [
+            { label: root.is-upper ? "Ф" : "ф", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "Ы" : "ы", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "В" : "в", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "А" : "а", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "П" : "п", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "Р" : "р", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "О" : "о", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "Л" : "л", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "Д" : "д", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "Ж" : "ж", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "Э" : "э", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+        ]
+        : root.active-language == "de" ? [
+            { label: root.is-upper ? "A" : "a", hint: "", alt1: "ä", alt2: "à", alt3: "á", alt4: "" },
+            { label: root.is-upper ? "S" : "s", hint: "", alt1: "ß", alt2: "ś", alt3: "", alt4: "" },
+            { label: root.is-upper ? "D" : "d", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "F" : "f", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "G" : "g", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "H" : "h", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "J" : "j", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "K" : "k", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "L" : "l", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "Ö" : "ö", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "Ä" : "ä", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+        ]
+        : root.active-language == "fr" ? [
+            { label: root.is-upper ? "Q" : "q", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "S" : "s", hint: "", alt1: "ß", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "D" : "d", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "F" : "f", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "G" : "g", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "H" : "h", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "J" : "j", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "K" : "k", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "L" : "l", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "M" : "m", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+        ]
+        : root.active-language == "ro" ? [
+            { label: root.is-upper ? "A" : "a", hint: "ă", alt1: "ă", alt2: "â", alt3: "á", alt4: "" },
+            { label: root.is-upper ? "S" : "s", hint: "ș", alt1: "ș", alt2: "ş", alt3: "", alt4: "" },
+            { label: root.is-upper ? "D" : "d", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "F" : "f", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "G" : "g", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "H" : "h", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "J" : "j", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "K" : "k", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "L" : "l", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "Ș" : "ș", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "Ț" : "ț", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+        ]
+        : root.active-language == "es" ? [
+            { label: root.is-upper ? "A" : "a", hint: "", alt1: "á", alt2: "à", alt3: "ä", alt4: "" },
+            { label: root.is-upper ? "S" : "s", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "D" : "d", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "F" : "f", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "G" : "g", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "H" : "h", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "J" : "j", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "K" : "k", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "L" : "l", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "Ñ" : "ñ", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+        ]
+        : root.active-language == "it" ? [
+            { label: root.is-upper ? "A" : "a", hint: "", alt1: "à", alt2: "á", alt3: "", alt4: "" },
+            { label: root.is-upper ? "S" : "s", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "D" : "d", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "F" : "f", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "G" : "g", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "H" : "h", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "J" : "j", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "K" : "k", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "L" : "l", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "À" : "à", hint: "", alt1: "è", alt2: "ì", alt3: "ò", alt4: "ù" },
+        ]
+        : [
+            { label: root.is-upper ? "A" : "a", hint: "@", alt1: "@", alt2: "à", alt3: "á", alt4: "â" },
+            { label: root.is-upper ? "S" : "s", hint: "", alt1: "ß", alt2: "ś", alt3: "š", alt4: "" },
+            { label: root.is-upper ? "D" : "d", hint: "", alt1: "ð", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "F" : "f", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "G" : "g", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "H" : "h", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "J" : "j", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "K" : "k", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "L" : "l", hint: "", alt1: "ł", alt2: "", alt3: "", alt4: "" },
+        ];
 
-    property <[string]> row3-keys:
-        root.active-language == "ar" ? ["ئ", "ء", "ؤ", "ر", "لا", "ى", "ة", "و", "ز", "ظ"]
-        : root.active-language == "ru" ? (root.is-upper ? ["Я", "Ч", "С", "М", "И", "Т", "Ь", "Б", "Ю"] : ["я", "ч", "с", "м", "и", "т", "ь", "б", "ю"])
-        : root.active-language == "de" ? (root.is-upper ? ["Y", "X", "C", "V", "B", "N", "M", "ß"] : ["y", "x", "c", "v", "b", "n", "m", "ß"])
-        : root.active-language == "fr" ? (root.is-upper ? ["W", "X", "C", "V", "B", "N", "É", "È", "Ç"] : ["w", "x", "c", "v", "b", "n", "é", "è", "ç"])
-        : root.active-language == "ro" ? (root.is-upper ? ["Z", "X", "C", "V", "B", "N", "M", "Î", "Â"] : ["z", "x", "c", "v", "b", "n", "m", "î", "â"])
-        : root.active-language == "es" ? (root.is-upper ? ["Z", "X", "C", "V", "B", "N", "M", "Á", "É"] : ["z", "x", "c", "v", "b", "n", "m", "á", "é"])
-        : root.active-language == "it" ? (root.is-upper ? ["Z", "X", "C", "V", "B", "N", "M", "È", "É"] : ["z", "x", "c", "v", "b", "n", "m", "è", "é"])
-        : (root.is-upper ? ["Z", "X", "C", "V", "B", "N", "M"] : ["z", "x", "c", "v", "b", "n", "m"]);
+    property <[KeySpec]> row3-specs:
+        root.active-language == "ar" ? [
+            { label: "ئ", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: "ء", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: "ؤ", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: "ر", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: "لا", hint: "", alt1: "لأ", alt2: "لإ", alt3: "لآ", alt4: "" },
+            { label: "ى", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: "ة", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: "و", hint: "", alt1: "ؤ", alt2: "", alt3: "", alt4: "" },
+            { label: "ز", hint: "", alt1: "ذ", alt2: "", alt3: "", alt4: "" },
+            { label: "ظ", hint: "", alt1: "ض", alt2: "", alt3: "", alt4: "" },
+        ]
+        : root.active-language == "ru" ? [
+            { label: root.is-upper ? "Я" : "я", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "Ч" : "ч", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "С" : "с", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "М" : "м", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "И" : "и", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "Т" : "т", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "Ь" : "ь", hint: "", alt1: "ъ", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "Б" : "б", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "Ю" : "ю", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+        ]
+        : root.active-language == "de" ? [
+            { label: root.is-upper ? "Y" : "y", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "X" : "x", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "C" : "c", hint: "", alt1: "ç", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "V" : "v", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "B" : "b", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "N" : "n", hint: "", alt1: "ñ", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "M" : "m", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: "ß", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+        ]
+        : root.active-language == "fr" ? [
+            { label: root.is-upper ? "W" : "w", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "X" : "x", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "C" : "c", hint: "ç", alt1: "ç", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "V" : "v", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "B" : "b", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "N" : "n", hint: "", alt1: "ñ", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "É" : "é", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "È" : "è", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "Ç" : "ç", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+        ]
+        : root.active-language == "ro" ? [
+            { label: root.is-upper ? "Z" : "z", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "X" : "x", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "C" : "c", hint: "", alt1: "ç", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "V" : "v", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "B" : "b", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "N" : "n", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "M" : "m", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "Î" : "î", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "Â" : "â", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+        ]
+        : [
+            { label: root.is-upper ? "Z" : "z", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "X" : "x", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "C" : "c", hint: "", alt1: "ç", alt2: "ć", alt3: "č", alt4: "" },
+            { label: root.is-upper ? "V" : "v", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "B" : "b", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+            { label: root.is-upper ? "N" : "n", hint: "", alt1: "ñ", alt2: "ń", alt3: "", alt4: "" },
+            { label: root.is-upper ? "M" : "m", hint: "", alt1: "", alt2: "", alt3: "", alt4: "" },
+        ];
 
     property <bool> effectively-open: root.is-open && !root.physical-keyboard-connected;
     out property <int> content-height-px:
         14
         + 44
-        + (root.terminal-bar-visible ? 50 : 0)
-        + (root.number-row-visible ? 50 : 0)
-        + (4 * 48)
+        + (root.suggestions-visible ? 40 : 0)
+        + (root.input-purpose == "url" && root.layout-mode <= 2 ? 40 : 0)
+        + (root.terminal-bar-visible && root.layout-mode <= 5 ? 50 : 0)
+        + (root.number-row-visible && root.layout-mode <= 2 ? 50 : 0)
+        + (4 * (root.is-landscape ? 52 : 48))
         + (3 * 6);
 
     callback key-clicked(string);
     callback special-key-clicked(string);
     callback shortcut-clicked(string);
+    callback cursor-slide(int);
+    callback word-backspace-clicked();
     callback backspace-clicked();
     callback space-clicked();
     callback enter-clicked();
     callback toggle-hide();
     callback cycle-language();
     callback layout-height-changed(int);
+    callback suggestion-clicked(string);
+    callback paste-clipboard-item(string);
+    callback key-haptic();
+
+    function show-preview(txt: string, ax: length, ay: length, kw: length) {
+        if !root.is-password {
+            root.preview-text = txt;
+            root.preview-x = Math.clamp(ax + (kw - 46px) / 2, 4px, root.width - 50px);
+            root.preview-y = Math.max(2px, ay - 54px);
+            root.preview-visible = true;
+        }
+    }
+
+    function open-more(items: [string], ax: length, ay: length, kw: length) {
+        root.preview-visible = false;
+        root.more-items = items;
+        root.more-selected-idx = 0;
+        root.more-x = Math.clamp(ax + kw / 2 - (items.length * 38px + 12px) / 2, 6px, root.width - (items.length * 38px + 18px));
+        root.more-y = Math.max(2px, ay - 54px);
+        root.more-visible = true;
+    }
+
+    function update-more-slide(abs-x: length) {
+        if root.more-visible && root.more-items.length > 0 {
+            root.more-selected-idx = Math.clamp(
+                Math.floor((abs-x - root.more-x - 6px) / 38px),
+                0,
+                root.more-items.length - 1
+            );
+        }
+    }
+
+    function commit-more-selection() {
+        if root.more-visible && root.more-items.length > 0 {
+            root.key-clicked(root.more-items[Math.clamp(root.more-selected-idx, 0, root.more-items.length - 1)]);
+            root.more-visible = false;
+            if root.layout-mode == 1 { root.layout-mode = 0; }
+        }
+    }
+
+    backspace-repeat-delay := Timer {
+        interval: 320ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            backspace-repeat-tick.running = true;
+            root.backspace-clicked();
+        }
+    }
+
+    backspace-repeat-tick := Timer {
+        interval: 55ms;
+        running: false;
+        triggered => {
+            root.backspace-clicked();
+        }
+    }
 
     Rectangle {
         width: 100%;
         height: 100%;
-        clip: true;
+        clip: false;
 
         keyboard-sheet := Rectangle {
-            width: 100%;
+            width: root.one-handed-mode == 0 ? parent.width : parent.width * 0.84;
+            x: root.one-handed-mode == 2 ? (parent.width - self.width) : 0px;
             height: root.content-height-px * 1px;
             y: root.effectively-open ? (parent.height - self.height) : parent.height;
-            background: #141218;
+            background: KTheme.surface-bg;
             border-top-left-radius: 20px;
             border-top-right-radius: 20px;
             border-width: 1px;
-            border-color: #ffffff1a;
+            border-color: KTheme.rim-color;
+            clip: false;
 
-            animate y, height { duration: 190ms; easing: cubic-bezier(0.05, 0.7, 0.1, 1.0); }
+            animate y, height, width, x { duration: 190ms; easing: cubic-bezier(0.05, 0.7, 0.1, 1.0); }
 
             VerticalLayout {
-                padding-left: 6px;
-                padding-right: 6px;
+                padding-left: root.is-landscape ? 16px : 6px;
+                padding-right: root.is-landscape ? 16px : 6px;
                 padding-top: 6px;
                 padding-bottom: 8px;
                 spacing: 6px;
 
-                // Utility & Editing Strip
-                HorizontalLayout {
-                    height: 44px;
+                // FUTO Suggestion Strip (offline predictions & swipe candidates)
+                if root.suggestions-visible: HorizontalLayout {
+                    height: 34px;
                     spacing: 6px;
 
+                    for sg in root.suggestions: Rectangle {
+                        horizontal-stretch: 1;
+                        border-radius: 10px;
+                        background: sg-touch.pressed ? KTheme.accent-bg : KTheme.console-bg;
+                        border-width: 1px;
+                        border-color: KTheme.rim-color;
+
+                        Text {
+                            width: 100%;
+                            height: 100%;
+                            text: sg;
+                            font-size: 13px;
+                            font-weight: 500;
+                            color: sg-touch.pressed ? KTheme.on-accent : KTheme.on-surface;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+
+                        sg-touch := TouchArea {
+                            clicked => {
+                                if root.haptics-enabled { root.key-haptic(); }
+                                root.suggestion-clicked(sg);
+                            }
+                        }
+                    }
+                }
+
+                // URL Quick-Bar when browser / address bar is focused
+                if root.input-purpose == "url" && root.layout-mode <= 2: HorizontalLayout {
+                    height: 34px;
+                    spacing: 5px;
+                    for tok in ["https://", "www.", ".com", ".org", "/"]: Rectangle {
+                        horizontal-stretch: 1;
+                        border-radius: 9px;
+                        background: url-touch.pressed ? KTheme.key-pressed-bg : KTheme.console-bg;
+                        border-width: 1px;
+                        border-color: KTheme.rim-color;
+                        Text {
+                            width: 100%; height: 100%;
+                            text: tok; font-size: 12px; font-weight: 600; color: KTheme.accent-bg;
+                            horizontal-alignment: center; vertical-alignment: center;
+                        }
+                        url-touch := TouchArea {
+                            clicked => {
+                                if root.haptics-enabled { root.key-haptic(); }
+                                root.key-clicked(tok);
+                            }
+                        }
+                    }
+                }
+
+                // FUTO + Squeekboard Action Strip
+                HorizontalLayout {
+                    height: 44px;
+                    spacing: 4px;
+
                     ToolbarChip {
-                        width: 48px;
+                        width: 36px;
                         label: ">_";
                         active: root.terminal-bar-visible;
                         clicked => {
@@ -229,7 +694,7 @@ export component KeyboardWindow inherits Window {
                     }
 
                     ToolbarChip {
-                        width: 48px;
+                        width: 36px;
                         label: "123";
                         active: root.number-row-visible;
                         clicked => {
@@ -239,15 +704,45 @@ export component KeyboardWindow inherits Window {
                     }
 
                     ToolbarChip {
-                        horizontal-stretch: 1;
-                        label: @tr("Undo");
-                        clicked => { root.shortcut-clicked("undo"); }
+                        width: 34px;
+                        label: "Fn";
+                        active: root.layout-mode == 5;
+                        clicked => {
+                            root.layout-mode = root.layout-mode == 5 ? 0 : 5;
+                        }
+                    }
+
+                    ToolbarChip {
+                        width: 34px;
+                        label: "☺";
+                        active: root.layout-mode == 7;
+                        clicked => {
+                            root.layout-mode = root.layout-mode == 7 ? 0 : 7;
+                        }
+                    }
+
+                    ToolbarChip {
+                        width: 34px;
+                        label: "⎘";
+                        active: root.layout-mode == 8;
+                        clicked => {
+                            root.layout-mode = root.layout-mode == 8 ? 0 : 8;
+                        }
+                    }
+
+                    ToolbarChip {
+                        width: 34px;
+                        label: root.one-handed-mode == 0 ? "⇤" : (root.one-handed-mode == 1 ? "⇥" : "⤢");
+                        active: root.one-handed-mode != 0;
+                        clicked => {
+                            root.one-handed-mode = root.one-handed-mode == 0 ? 2 : (root.one-handed-mode == 2 ? 1 : 0);
+                        }
                     }
 
                     ToolbarChip {
                         horizontal-stretch: 1;
-                        label: @tr("All");
-                        clicked => { root.shortcut-clicked("select_all"); }
+                        label: @tr("Undo");
+                        clicked => { root.shortcut-clicked("undo"); }
                     }
 
                     ToolbarChip {
@@ -263,18 +758,18 @@ export component KeyboardWindow inherits Window {
                     }
 
                     Rectangle {
-                        width: 44px;
+                        width: 42px;
                         height: 44px;
                         background: transparent;
 
                         Rectangle {
                             y: 4px;
-                            width: 44px;
+                            width: 42px;
                             height: 36px;
                             border-radius: 10px;
-                            background: hide-touch.pressed ? #3c3947 : #24222b;
+                            background: hide-touch.pressed ? KTheme.key-pressed-bg : KTheme.console-bg;
                             border-width: 1px;
-                            border-color: #ffffff14;
+                            border-color: KTheme.rim-color;
 
                             Path {
                                 width: 16px;
@@ -284,7 +779,7 @@ export component KeyboardWindow inherits Window {
                                 viewbox-width: 24;
                                 viewbox-height: 24;
                                 commands: "M6 9 L12 15 L18 9";
-                                stroke: #e6e1e5;
+                                stroke: KTheme.on-surface;
                                 stroke-width: 2.2px;
                                 stroke-line-cap: round;
                                 stroke-line-join: round;
@@ -301,15 +796,15 @@ export component KeyboardWindow inherits Window {
                     }
                 }
 
-                // Console / Terminal Key Row
-                if root.terminal-bar-visible: HorizontalLayout {
+                // Squeekboard Linux Terminal Quick-Strip
+                if root.terminal-bar-visible && root.layout-mode <= 5: HorizontalLayout {
                     spacing: 4px;
                     height: 44px;
 
-                    KeyButton { text: "Esc"; is-console: true; horizontal-stretch: 1.15; custom-font-size: 11px; clicked => { root.special-key-clicked("esc"); } }
-                    KeyButton { text: "Tab"; is-console: true; horizontal-stretch: 1.15; custom-font-size: 11px; clicked => { root.special-key-clicked("tab"); } }
-                    KeyButton { text: "Ctrl"; is-console: true; is-active: root.ctrl-active; horizontal-stretch: 1.25; custom-font-size: 11px; clicked => { root.ctrl-active = !root.ctrl-active; } }
-                    KeyButton { text: "Alt"; is-console: true; is-active: root.alt-active; horizontal-stretch: 1.05; custom-font-size: 11px; clicked => { root.alt-active = !root.alt-active; } }
+                    KeyButton { text: "Esc"; is-console: true; horizontal-stretch: 1.1; custom-font-size: 11px; clicked => { root.special-key-clicked("esc"); } }
+                    KeyButton { text: "Tab"; is-console: true; horizontal-stretch: 1.1; custom-font-size: 11px; clicked => { root.special-key-clicked("tab"); } }
+                    KeyButton { text: "Ctrl"; is-console: true; is-active: root.ctrl-active; horizontal-stretch: 1.2; custom-font-size: 11px; clicked => { root.ctrl-active = !root.ctrl-active; } }
+                    KeyButton { text: "Alt"; is-console: true; is-active: root.alt-active; horizontal-stretch: 1.0; custom-font-size: 11px; clicked => { root.alt-active = !root.alt-active; } }
                     KeyButton { text: "/"; is-console: true; horizontal-stretch: 0.85; custom-font-size: 14px; clicked => { root.key-clicked("/"); } }
                     KeyButton { text: "|"; is-console: true; horizontal-stretch: 0.85; custom-font-size: 14px; clicked => { root.key-clicked("|"); } }
                     KeyButton { text: "~"; is-console: true; horizontal-stretch: 0.85; custom-font-size: 14px; clicked => { root.key-clicked("~"); } }
@@ -321,100 +816,259 @@ export component KeyboardWindow inherits Window {
                 }
 
                 // Optional Dedicated Number Row
-                if root.number-row-visible: HorizontalLayout {
+                if root.number-row-visible && root.layout-mode <= 2: HorizontalLayout {
                     spacing: 5px;
                     height: 44px;
 
-                    KeyButton { text: "1"; horizontal-stretch: 1; custom-font-size: 17px; clicked => { root.key-clicked("1"); } }
-                    KeyButton { text: "2"; horizontal-stretch: 1; custom-font-size: 17px; clicked => { root.key-clicked("2"); } }
-                    KeyButton { text: "3"; horizontal-stretch: 1; custom-font-size: 17px; clicked => { root.key-clicked("3"); } }
-                    KeyButton { text: "4"; horizontal-stretch: 1; custom-font-size: 17px; clicked => { root.key-clicked("4"); } }
-                    KeyButton { text: "5"; horizontal-stretch: 1; custom-font-size: 17px; clicked => { root.key-clicked("5"); } }
-                    KeyButton { text: "6"; horizontal-stretch: 1; custom-font-size: 17px; clicked => { root.key-clicked("6"); } }
-                    KeyButton { text: "7"; horizontal-stretch: 1; custom-font-size: 17px; clicked => { root.key-clicked("7"); } }
-                    KeyButton { text: "8"; horizontal-stretch: 1; custom-font-size: 17px; clicked => { root.key-clicked("8"); } }
-                    KeyButton { text: "9"; horizontal-stretch: 1; custom-font-size: 17px; clicked => { root.key-clicked("9"); } }
-                    KeyButton { text: "0"; horizontal-stretch: 1; custom-font-size: 17px; clicked => { root.key-clicked("0"); } }
+                    for n in ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"]: KeyButton {
+                        text: n;
+                        horizontal-stretch: 1;
+                        custom-font-size: 17px;
+                        clicked => { root.key-clicked(self.text); }
+                        pressed-preview(t, ax, ay, kw) => { root.show-preview(t, ax, ay, kw); }
+                        released-preview => { root.preview-visible = false; }
+                    }
+                }
+
+                // Dedicated Numpad (Phone / Number content purpose)
+                if root.layout-mode == 6: VerticalLayout {
+                    spacing: 6px;
+                    for row in [
+                        ["1", "2", "3", "-"],
+                        ["4", "5", "6", "Space"],
+                        ["7", "8", "9", "⌫"],
+                        ["*", "0", "#", "↵"],
+                    ]: HorizontalLayout {
+                        spacing: 6px;
+                        height: 48px;
+                        for k in row: KeyButton {
+                            text: k == "Space" ? "␣" : k;
+                            is-accent: k == "↵";
+                            is-functional: k == "⌫" || k == "-" || k == "Space";
+                            horizontal-stretch: 1;
+                            custom-font-size: 20px;
+                            haptic-tap => { if root.haptics-enabled { root.key-haptic(); } }
+                            clicked => {
+                                if k == "⌫" { root.backspace-clicked(); }
+                                else if k == "↵" { root.enter-clicked(); }
+                                else if k == "Space" { root.space-clicked(); }
+                                else { root.key-clicked(k); }
+                            }
+                        }
+                    }
+                }
+
+                // Emoji Picker View
+                if root.layout-mode == 7: VerticalLayout {
+                    spacing: 6px;
+                    for erow in [
+                        ["😀", "😂", "🥰", "😎", "🤔", "😭", "🙏", "👍"],
+                        ["❤️", "🔥", "✨", "🎉", "👏", "🤝", "💯", "🚀"],
+                        ["😊", "😅", "😉", "😴", "🤯", "🥳", "👌", "👎"],
+                    ]: HorizontalLayout {
+                        spacing: 4px;
+                        height: 48px;
+                        for em in erow: KeyButton {
+                            text: em;
+                            horizontal-stretch: 1;
+                            custom-font-size: 22px;
+                            haptic-tap => { if root.haptics-enabled { root.key-haptic(); } }
+                            clicked => { root.key-clicked(em); }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        height: 48px;
+                        KeyButton {
+                            text: "ABC"; is-functional: true; horizontal-stretch: 1.5; custom-font-size: 14px;
+                            clicked => { root.layout-mode = 0; }
+                        }
+                        KeyButton {
+                            text: " "; horizontal-stretch: 3.5;
+                            clicked => { root.space-clicked(); }
+                        }
+                        KeyButton {
+                            icon-name: "backspace"; is-functional: true; horizontal-stretch: 1.4;
+                            clicked => { root.backspace-clicked(); }
+                        }
+                        KeyButton {
+                            icon-name: "enter"; is-accent: true; horizontal-stretch: 1.6;
+                            clicked => { root.enter-clicked(); }
+                        }
+                    }
+                }
+
+                // Clipboard History View
+                if root.layout-mode == 8: VerticalLayout {
+                    spacing: 6px;
+                    height: 210px;
+
+                    if root.clipboard-items.length == 0: Rectangle {
+                        height: 150px;
+                        Text {
+                            width: 100%; height: 100%;
+                            text: @tr("Clipboard history is empty");
+                            font-size: 13px;
+                            color: KTheme.hint-color;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    if root.clipboard-items.length > 0: Flickable {
+                        height: 150px;
+                        content-height: root.clipboard-items.length * 44px;
+                        VerticalLayout {
+                            spacing: 4px;
+                            for item in root.clipboard-items: Rectangle {
+                                height: 40px;
+                                border-radius: 10px;
+                                background: clip-touch.pressed ? KTheme.accent-bg : KTheme.console-bg;
+                                border-width: 1px;
+                                border-color: KTheme.rim-color;
+                                Text {
+                                    x: 12px;
+                                    width: parent.width - 24px;
+                                    height: 100%;
+                                    text: item;
+                                    font-size: 13px;
+                                    color: clip-touch.pressed ? KTheme.on-accent : KTheme.on-surface;
+                                    vertical-alignment: center;
+                                    overflow: elide;
+                                }
+                                clip-touch := TouchArea {
+                                    clicked => {
+                                        if root.haptics-enabled { root.key-haptic(); }
+                                        root.paste-clipboard-item(item);
+                                        root.layout-mode = 0;
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    HorizontalLayout {
+                        spacing: 6px;
+                        height: 48px;
+                        KeyButton {
+                            text: "ABC"; is-functional: true; horizontal-stretch: 1.5; custom-font-size: 14px;
+                            clicked => { root.layout-mode = 0; }
+                        }
+                        KeyButton {
+                            icon-name: "backspace"; is-functional: true; horizontal-stretch: 1.5;
+                            clicked => { root.backspace-clicked(); }
+                        }
+                        KeyButton {
+                            icon-name: "enter"; is-accent: true; horizontal-stretch: 2.0;
+                            clicked => { root.enter-clicked(); }
+                        }
+                    }
                 }
 
                 // Key Row 1
-                HorizontalLayout {
+                if root.layout-mode <= 5: HorizontalLayout {
                     spacing: 4px;
                     height: 48px;
 
-                    for k in (root.layout-mode <= 2 ? root.row1-keys : []): KeyButton {
-                        text: k;
+                    for spec in (root.layout-mode <= 2 ? root.row1-specs : []): KeyButton {
+                        text: spec.label;
+                        hint: spec.hint;
+                        more-keys: spec.alt4 != "" ? [spec.alt1, spec.alt2, spec.alt3, spec.alt4]
+                            : spec.alt3 != "" ? [spec.alt1, spec.alt2, spec.alt3]
+                            : spec.alt2 != "" ? [spec.alt1, spec.alt2]
+                            : spec.alt1 != "" ? [spec.alt1]
+                            : [];
                         horizontal-stretch: 1;
                         clicked => {
                             root.key-clicked(self.text);
                             if root.layout-mode == 1 { root.layout-mode = 0; }
                         }
+                        pressed-preview(t, ax, ay, kw) => { root.show-preview(t, ax, ay, kw); }
+                        released-preview => { root.preview-visible = false; }
+                        long-pressed(_t, items, ax, ay, kw) => { root.open-more(items, ax, ay, kw); }
+                        slide-more(ax) => { root.update-more-slide(ax); }
+                        commit-more => { root.commit-more-selection(); }
+                        haptic-tap => { if root.haptics-enabled { root.key-haptic(); } }
                     }
 
-                    if root.layout-mode == 3: KeyButton { text: "1"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode == 3: KeyButton { text: "2"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode == 3: KeyButton { text: "3"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode == 3: KeyButton { text: "4"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode == 3: KeyButton { text: "5"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode == 3: KeyButton { text: "6"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode == 3: KeyButton { text: "7"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode == 3: KeyButton { text: "8"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode == 3: KeyButton { text: "9"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode == 3: KeyButton { text: "0"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
+                    for s in (root.layout-mode == 3 ? ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"] : []): KeyButton {
+                        text: s; horizontal-stretch: 1;
+                        clicked => { root.key-clicked(self.text); }
+                        pressed-preview(t, ax, ay, kw) => { root.show-preview(t, ax, ay, kw); }
+                        released-preview => { root.preview-visible = false; }
+                    }
 
-                    if root.layout-mode == 4: KeyButton { text: "~"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode == 4: KeyButton { text: "`"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode == 4: KeyButton { text: "|"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode == 4: KeyButton { text: "^"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode == 4: KeyButton { text: "="; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode == 4: KeyButton { text: "{"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode == 4: KeyButton { text: "}"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode == 4: KeyButton { text: "["; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode == 4: KeyButton { text: "]"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode == 4: KeyButton { text: "\\"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
+                    for s in (root.layout-mode == 4 ? ["~", "`", "|", "^", "=", "{", "}", "[", "]", "\\"] : []): KeyButton {
+                        text: s; horizontal-stretch: 1;
+                        clicked => { root.key-clicked(self.text); }
+                        pressed-preview(t, ax, ay, kw) => { root.show-preview(t, ax, ay, kw); }
+                        released-preview => { root.preview-visible = false; }
+                    }
+
+                    for f in (root.layout-mode == 5 ? [
+                        { lbl: "F1", cmd: "f1" }, { lbl: "F2", cmd: "f2" }, { lbl: "F3", cmd: "f3" },
+                        { lbl: "F4", cmd: "f4" }, { lbl: "F5", cmd: "f5" }, { lbl: "F6", cmd: "f6" },
+                    ] : []): KeyButton {
+                        text: f.lbl; is-console: true; custom-font-size: 13px; horizontal-stretch: 1;
+                        clicked => { root.special-key-clicked(f.cmd); }
+                    }
                 }
 
                 // Key Row 2
-                HorizontalLayout {
+                if root.layout-mode <= 5: HorizontalLayout {
                     spacing: 4px;
                     height: 48px;
 
-                    if root.active-language == "en": Rectangle { width: 14px; background: transparent; }
+                    if root.layout-mode <= 2 && root.active-language == "en": Rectangle { width: 14px; background: transparent; }
 
-                    for k in (root.layout-mode <= 2 ? root.row2-keys : []): KeyButton {
-                        text: k;
+                    for spec in (root.layout-mode <= 2 ? root.row2-specs : []): KeyButton {
+                        text: spec.label;
+                        hint: spec.hint;
+                        more-keys: spec.alt4 != "" ? [spec.alt1, spec.alt2, spec.alt3, spec.alt4]
+                            : spec.alt3 != "" ? [spec.alt1, spec.alt2, spec.alt3]
+                            : spec.alt2 != "" ? [spec.alt1, spec.alt2]
+                            : spec.alt1 != "" ? [spec.alt1]
+                            : [];
                         horizontal-stretch: 1;
                         clicked => {
                             root.key-clicked(self.text);
                             if root.layout-mode == 1 { root.layout-mode = 0; }
                         }
+                        pressed-preview(t, ax, ay, kw) => { root.show-preview(t, ax, ay, kw); }
+                        released-preview => { root.preview-visible = false; }
+                        long-pressed(_t, items, ax, ay, kw) => { root.open-more(items, ax, ay, kw); }
+                        slide-more(ax) => { root.update-more-slide(ax); }
+                        commit-more => { root.commit-more-selection(); }
+                        haptic-tap => { if root.haptics-enabled { root.key-haptic(); } }
                     }
 
-                    if root.layout-mode == 3: KeyButton { text: "@"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode == 3: KeyButton { text: "#"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode == 3: KeyButton { text: "$"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode == 3: KeyButton { text: "%"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode == 3: KeyButton { text: "&"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode == 3: KeyButton { text: "-"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode == 3: KeyButton { text: "+"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode == 3: KeyButton { text: "("; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode == 3: KeyButton { text: ")"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
+                    for s in (root.layout-mode == 3 ? ["@", "#", "$", "%", "&", "-", "+", "(", ")"] : []): KeyButton {
+                        text: s; horizontal-stretch: 1;
+                        clicked => { root.key-clicked(self.text); }
+                        pressed-preview(t, ax, ay, kw) => { root.show-preview(t, ax, ay, kw); }
+                        released-preview => { root.preview-visible = false; }
+                    }
 
-                    if root.layout-mode == 4: KeyButton { text: "<"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode == 4: KeyButton { text: ">"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode == 4: KeyButton { text: "*"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode == 4: KeyButton { text: "\""; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode == 4: KeyButton { text: "'"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode == 4: KeyButton { text: ":"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode == 4: KeyButton { text: ";"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode == 4: KeyButton { text: "/"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode == 4: KeyButton { text: "_"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
+                    for s in (root.layout-mode == 4 ? ["<", ">", "*", "\"", "'", ":", ";", "/", "_"] : []): KeyButton {
+                        text: s; horizontal-stretch: 1;
+                        clicked => { root.key-clicked(self.text); }
+                        pressed-preview(t, ax, ay, kw) => { root.show-preview(t, ax, ay, kw); }
+                        released-preview => { root.preview-visible = false; }
+                    }
 
-                    if root.active-language == "en": Rectangle { width: 14px; background: transparent; }
+                    for f in (root.layout-mode == 5 ? [
+                        { lbl: "F7", cmd: "f7" }, { lbl: "F8", cmd: "f8" }, { lbl: "F9", cmd: "f9" },
+                        { lbl: "F10", cmd: "f10" }, { lbl: "F11", cmd: "f11" }, { lbl: "F12", cmd: "f12" },
+                    ] : []): KeyButton {
+                        text: f.lbl; is-console: true; custom-font-size: 13px; horizontal-stretch: 1;
+                        clicked => { root.special-key-clicked(f.cmd); }
+                    }
+
+                    if root.layout-mode <= 2 && root.active-language == "en": Rectangle { width: 14px; background: transparent; }
                 }
 
                 // Key Row 3
-                HorizontalLayout {
+                if root.layout-mode <= 5: HorizontalLayout {
                     spacing: 5px;
                     height: 48px;
 
@@ -450,41 +1104,101 @@ export component KeyboardWindow inherits Window {
                         clicked => { root.layout-mode = 3; }
                     }
 
-                    for k in (root.layout-mode <= 2 ? root.row3-keys : []): KeyButton {
-                        text: k;
+                    for spec in (root.layout-mode <= 2 ? root.row3-specs : []): KeyButton {
+                        text: spec.label;
+                        hint: spec.hint;
+                        more-keys: spec.alt4 != "" ? [spec.alt1, spec.alt2, spec.alt3, spec.alt4]
+                            : spec.alt3 != "" ? [spec.alt1, spec.alt2, spec.alt3]
+                            : spec.alt2 != "" ? [spec.alt1, spec.alt2]
+                            : spec.alt1 != "" ? [spec.alt1]
+                            : [];
                         horizontal-stretch: 1;
                         clicked => {
                             root.key-clicked(self.text);
                             if root.layout-mode == 1 { root.layout-mode = 0; }
                         }
+                        pressed-preview(t, ax, ay, kw) => { root.show-preview(t, ax, ay, kw); }
+                        released-preview => { root.preview-visible = false; }
+                        long-pressed(_t, items, ax, ay, kw) => { root.open-more(items, ax, ay, kw); }
+                        slide-more(ax) => { root.update-more-slide(ax); }
+                        commit-more => { root.commit-more-selection(); }
+                        haptic-tap => { if root.haptics-enabled { root.key-haptic(); } }
                     }
 
-                    if root.layout-mode == 3: KeyButton { text: "*"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode == 3: KeyButton { text: "\""; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode == 3: KeyButton { text: "'"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode == 3: KeyButton { text: ":"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode == 3: KeyButton { text: ";"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode == 3: KeyButton { text: "!"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode == 3: KeyButton { text: "?"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
+                    for s in (root.layout-mode == 3 ? ["*", "\"", "'", ":", ";", "!", "?"] : []): KeyButton {
+                        text: s; horizontal-stretch: 1;
+                        clicked => { root.key-clicked(self.text); }
+                        pressed-preview(t, ax, ay, kw) => { root.show-preview(t, ax, ay, kw); }
+                        released-preview => { root.preview-visible = false; }
+                    }
 
-                    if root.layout-mode == 4: KeyButton { text: "!"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode == 4: KeyButton { text: "?"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode == 4: KeyButton { text: "$"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode == 4: KeyButton { text: "%"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode == 4: KeyButton { text: "^"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode == 4: KeyButton { text: "&"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
-                    if root.layout-mode == 4: KeyButton { text: "€"; horizontal-stretch: 1; clicked => { root.key-clicked(self.text); } }
+                    for s in (root.layout-mode == 4 ? ["!", "?", "$", "%", "^", "&", "€"] : []): KeyButton {
+                        text: s; horizontal-stretch: 1;
+                        clicked => { root.key-clicked(self.text); }
+                        pressed-preview(t, ax, ay, kw) => { root.show-preview(t, ax, ay, kw); }
+                        released-preview => { root.preview-visible = false; }
+                    }
 
-                    KeyButton {
-                        icon-name: "backspace";
-                        is-functional: true;
+                    for nav in (root.layout-mode == 5 ? [
+                        { lbl: "Ins", cmd: "ins" }, { lbl: "Del", cmd: "del" }, { lbl: "Home", cmd: "home" },
+                        { lbl: "End", cmd: "end" }, { lbl: "PgUp", cmd: "pgup" }, { lbl: "PgDn", cmd: "pgdn" },
+                    ] : []): KeyButton {
+                        text: nav.lbl; is-console: true; custom-font-size: 12px; horizontal-stretch: 1;
+                        clicked => { root.special-key-clicked(nav.cmd); }
+                    }
+
+                    // FUTO-style Backspace: tap, hold-to-repeat, swipe-left for word-delete
+                    if root.layout-mode != 5: Rectangle {
                         horizontal-stretch: 1.4;
-                        clicked => { root.backspace-clicked(); }
+                        border-radius: 10px;
+                        background: bs-touch.pressed ? KTheme.key-pressed-bg : KTheme.func-bg;
+                        animate background { duration: 75ms; }
+
+                        Path {
+                            width: 20px;
+                            height: 20px;
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                            viewbox-width: 24;
+                            viewbox-height: 24;
+                            commands: "M21 6 H9 L3 12 L9 18 H21 Z M12 9 L17 15 M17 9 L12 15";
+                            stroke: KTheme.on-surface;
+                            stroke-width: 2px;
+                            stroke-line-cap: round;
+                            stroke-line-join: round;
+                            fill: transparent;
+                        }
+
+                        bs-touch := TouchArea {
+                            pointer-event(ev) => {
+                                if ev.kind == PointerEventKind.down {
+                                    root.bs-drag-start-x = self.mouse-x;
+                                    root.bs-did-word-delete = false;
+                                    backspace-repeat-delay.running = true;
+                                } else if ev.kind == PointerEventKind.up || ev.kind == PointerEventKind.cancel {
+                                    backspace-repeat-delay.running = false;
+                                    backspace-repeat-tick.running = false;
+                                }
+                            }
+                            moved => {
+                                if !root.bs-did-word-delete && (root.bs-drag-start-x - self.mouse-x) > 26px {
+                                    root.bs-did-word-delete = true;
+                                    backspace-repeat-delay.running = false;
+                                    backspace-repeat-tick.running = false;
+                                    root.word-backspace-clicked();
+                                }
+                            }
+                            clicked => {
+                                if !root.bs-did-word-delete {
+                                    root.backspace-clicked();
+                                }
+                            }
+                        }
                     }
                 }
 
                 // Key Row 4
-                HorizontalLayout {
+                if root.layout-mode <= 5: HorizontalLayout {
                     spacing: 5px;
                     height: 48px;
 
@@ -502,7 +1216,46 @@ export component KeyboardWindow inherits Window {
                         }
                     }
 
-                    if root.has-multiple-languages: KeyButton {
+                    if root.layout-mode == 5: KeyButton {
+                        text: "Super";
+                        is-console: true;
+                        is-active: root.super-active;
+                        horizontal-stretch: 1.3;
+                        custom-font-size: 11px;
+                        clicked => { root.super-active = !root.super-active; }
+                    }
+                    if root.layout-mode == 5: KeyButton {
+                        text: "Menu";
+                        is-console: true;
+                        horizontal-stretch: 1.1;
+                        custom-font-size: 11px;
+                        clicked => { root.special-key-clicked("menu"); }
+                    }
+                    if root.layout-mode == 5: KeyButton {
+                        text: "Pause";
+                        is-console: true;
+                        horizontal-stretch: 1.1;
+                        custom-font-size: 11px;
+                        clicked => { root.special-key-clicked("pause"); }
+                    }
+                    if root.layout-mode == 5: KeyButton {
+                        icon-name: "left"; is-console: true; horizontal-stretch: 0.9;
+                        clicked => { root.special-key-clicked("left"); }
+                    }
+                    if root.layout-mode == 5: KeyButton {
+                        icon-name: "down"; is-console: true; horizontal-stretch: 0.9;
+                        clicked => { root.special-key-clicked("down"); }
+                    }
+                    if root.layout-mode == 5: KeyButton {
+                        icon-name: "up"; is-console: true; horizontal-stretch: 0.9;
+                        clicked => { root.special-key-clicked("up"); }
+                    }
+                    if root.layout-mode == 5: KeyButton {
+                        icon-name: "right"; is-console: true; horizontal-stretch: 0.9;
+                        clicked => { root.special-key-clicked("right"); }
+                    }
+
+                    if root.layout-mode != 5 && root.has-multiple-languages: KeyButton {
                         text: root.active-language == "ar" ? "ع"
                             : root.active-language == "ru" ? "RU"
                             : root.active-language == "de" ? "DE"
@@ -517,32 +1270,146 @@ export component KeyboardWindow inherits Window {
                         clicked => { root.cycle-language(); }
                     }
 
-                    KeyButton {
+                    if root.layout-mode != 5: KeyButton {
                         text: ",";
                         horizontal-stretch: 0.9;
                         custom-font-size: 18px;
                         clicked => { root.key-clicked(","); }
                     }
 
-                    KeyButton {
-                        text: root.layout-mode <= 2 ? root.space-label : "";
+                    // FUTO Spacebar with horizontal cursor-slide gesture
+                    if root.layout-mode != 5: Rectangle {
                         horizontal-stretch: root.has-multiple-languages ? 3.8 : 4.6;
-                        custom-font-size: 12px;
-                        clicked => { root.space-clicked(); }
+                        border-radius: 10px;
+                        background: space-touch.pressed ? KTheme.key-pressed-bg : KTheme.key-bg;
+                        animate background { duration: 75ms; }
+
+                        Text {
+                            width: 100%;
+                            height: 100%;
+                            text: root.layout-mode <= 2 ? root.space-label : "";
+                            font-size: 12px;
+                            color: KTheme.hint-color;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+
+                        space-touch := TouchArea {
+                            pointer-event(ev) => {
+                                if ev.kind == PointerEventKind.down {
+                                    root.space-drag-start-x = self.mouse-x;
+                                    root.space-last-step-x = self.mouse-x;
+                                    root.space-did-slide = false;
+                                }
+                            }
+                            moved => {
+                                if Math.abs(self.mouse-x - root.space-drag-start-x) > 10px {
+                                    root.space-did-slide = true;
+                                }
+                                if (self.mouse-x - root.space-last-step-x) >= 14px {
+                                    root.space-last-step-x += 14px;
+                                    root.cursor-slide(1);
+                                } else if (root.space-last-step-x - self.mouse-x) >= 14px {
+                                    root.space-last-step-x -= 14px;
+                                    root.cursor-slide(-1);
+                                }
+                            }
+                            clicked => {
+                                if !root.space-did-slide {
+                                    root.space-clicked();
+                                }
+                            }
+                        }
                     }
 
-                    KeyButton {
+                    if root.layout-mode != 5: KeyButton {
                         text: ".";
                         horizontal-stretch: 1;
                         custom-font-size: 18px;
                         clicked => { root.key-clicked("."); }
                     }
 
-                    KeyButton {
+                    if root.layout-mode != 5: KeyButton {
                         icon-name: "enter";
                         is-accent: true;
                         horizontal-stretch: 1.8;
                         clicked => { root.enter-clicked(); }
+                    }
+                }
+            }
+        }
+
+        // FUTO Key Press Preview Bubble
+        if root.preview-visible && !root.more-visible: Rectangle {
+            x: root.preview-x;
+            y: root.preview-y;
+            width: 46px;
+            height: 52px;
+            border-radius: 14px;
+            background: KTheme.popup-bg;
+            border-width: 1px;
+            border-color: KTheme.rim-color;
+            drop-shadow-blur: 10px;
+            drop-shadow-color: #00000080;
+
+            Text {
+                width: 100%;
+                height: 100%;
+                text: root.preview-text;
+                font-size: 24px;
+                font-weight: 600;
+                color: KTheme.on-surface;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+
+        // FUTO Long-Press More-Keys Popup Strip (supports continuous slide-to-select)
+        if root.more-visible: TouchArea {
+            width: 100%;
+            height: 100%;
+            clicked => { root.more-visible = false; }
+
+            Rectangle {
+                x: root.more-x;
+                y: root.more-y;
+                width: root.more-items.length * 38px + 12px;
+                height: 48px;
+                border-radius: 14px;
+                background: KTheme.popup-bg;
+                border-width: 1px;
+                border-color: KTheme.accent-bg;
+                drop-shadow-blur: 14px;
+                drop-shadow-color: #000000aa;
+
+                HorizontalLayout {
+                    padding: 6px;
+                    spacing: 2px;
+
+                    for alt[idx] in root.more-items: Rectangle {
+                        width: 36px;
+                        height: 36px;
+                        border-radius: 10px;
+                        background: (alt-touch.pressed || idx == root.more-selected-idx) ? KTheme.accent-bg : transparent;
+
+                        Text {
+                            width: 100%;
+                            height: 100%;
+                            text: alt;
+                            font-size: 18px;
+                            font-weight: 500;
+                            color: (alt-touch.pressed || idx == root.more-selected-idx) ? KTheme.on-accent : KTheme.on-surface;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+
+                        alt-touch := TouchArea {
+                            clicked => {
+                                root.key-clicked(alt);
+                                root.more-visible = false;
+                                if root.layout-mode == 1 { root.layout-mode = 0; }
+                            }
+                        }
                     }
                 }
             }
