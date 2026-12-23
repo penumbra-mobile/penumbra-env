@@ -281,6 +281,7 @@ id greeter >/dev/null
 for group in video input; do
     usermod -aG "$group" greeter
 done
+install -d -o greeter -g greeter /var/lib/penumbra-greeter
 install -d /etc/greetd
 cat > /etc/greetd/config.toml <<'GREETD_CONF'
 [terminal]

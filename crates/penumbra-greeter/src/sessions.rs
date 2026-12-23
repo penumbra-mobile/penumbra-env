@@ -64,22 +64,67 @@ pub fn get_available_sessions() -> Vec<WaylandSession> {
         }
     }
 
-    // Ensure default Penumbra Mobile session is prioritized
-    let default_penumbra = WaylandSession {
-        id: "penumbra".to_string(),
-        name: "Penumbra Mobile".to_string(),
-        comment: "Adaptive Mobile Wayland Compositor".to_string(),
-        exec: vec!["/usr/local/bin/penumbra-native-session".to_string()],
-    };
+    // Ensure deterministic ordering: GPU-accelerated Penumbra Mobile first,
+    // explicit software fallback second, then other sessions alphabetically.
+    sessions.sort_by(|a, b| {
+        let rank = |id: &str| -> u8 {
+            match id {
+                "penumbra" => 0,
+                "penumbra-software" => 1,
+                _ => 2,
+            }
+        };
+        rank(&a.id)
+            .cmp(&rank(&b.id))
+            .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+    });
 
-    if let Some(pos) = sessions.iter().position(|s| s.id.to_lowercase().contains("penumbra")) {
-        let s = sessions.remove(pos);
-        sessions.insert(0, s);
-    } else {
+    if !sessions.iter().any(|s| s.id == "penumbra") {
+        let default_penumbra = WaylandSession {
+            id: "penumbra".to_string(),
+            name: "Penumbra Mobile".to_string(),
+            comment: "Adaptive Mobile Wayland Compositor".to_string(),
+            exec: vec!["/usr/local/bin/penumbra-native-session".to_string()],
+        };
         sessions.insert(0, default_penumbra);
     }
 
     sessions
+}
+
+fn greeter_state_file() -> std::path::PathBuf {
+    let sys_dir = Path::new("/var/lib/penumbra-greeter");
+    if sys_dir.is_dir() {
+        return sys_dir.join("last_session");
+    }
+    if let Ok(state) = std::env::var("XDG_STATE_HOME") {
+        if !state.is_empty() {
+            return Path::new(&state).join("penumbra-greeter").join("last_session");
+        }
+    }
+    if let Ok(home) = std::env::var("HOME") {
+        if !home.is_empty() {
+            return Path::new(&home)
+                .join(".local/state/penumbra-greeter/last_session");
+        }
+    }
+    Path::new("/tmp/penumbra-greeter-last-session").to_path_buf()
+}
+
+pub fn load_last_session() -> Option<String> {
+    let path = greeter_state_file();
+    fs::read_to_string(path)
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+}
+
+pub fn save_last_session(session_id: &str) {
+    let path = greeter_state_file();
+    if let Some(parent) = path.parent() {
+        let _ = fs::create_dir_all(parent);
+    }
+    let _ = fs::write(path, session_id);
 }
 
 fn shlex_split(input: &str) -> Vec<String> {

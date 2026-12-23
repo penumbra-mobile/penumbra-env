@@ -300,6 +300,7 @@ for group in video input; do
     fi
 done
 
+install -d -o "$greeter_user" -g "$greeter_user" /var/lib/penumbra-greeter
 install -d /etc/greetd
 cat > /etc/greetd/config.toml <<GREETD_CONF
 [terminal]

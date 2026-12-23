@@ -9,9 +9,9 @@ component DialpadButton inherits Rectangle {
     in property <color> action-color: Theme.primary;
     callback clicked();
 
-    width: 58px;
-    height: 58px;
-    border-radius: 29px;
+    width: 68px;
+    height: 68px;
+    border-radius: 34px;
     background: touch.pressed ? Theme.surface-bright : (root.is-action && root.action-icon == "check" ? Theme.primary : Theme.surface-container-high.with-alpha(0.82));
     border-width: 1px;
     border-color: root.is-action && root.action-icon == "check" ? transparent : Theme.specular-rim;
@@ -26,7 +26,7 @@ component DialpadButton inherits Rectangle {
 
     if root.action-icon != "": Icon {
         name: root.action-icon;
-        icon-size: 24px;
+        icon-size: 26px;
         icon-color: root.is-action && root.action-icon == "check" ? Theme.on-primary : Theme.on-surface;
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
@@ -38,7 +38,7 @@ component DialpadButton inherits Rectangle {
 
         Text {
             text: root.number;
-            font-size: 22px;
+            font-size: 26px;
             font-weight: 500;
             color: Theme.on-surface;
             horizontal-alignment: center;
@@ -125,16 +125,16 @@ export component VirtualKeyboard inherits Rectangle {
 
         // Top Keyboard Bar (Mode switcher & Close)
         HorizontalLayout {
-            height: 36px;
+            height: 44px;
             alignment: space-between;
             padding-left: 6px;
             padding-right: 6px;
 
             // Switch between PIN dialer and QWERTY
             Rectangle {
-                width: 100px;
-                height: 36px;
-                border-radius: 18px;
+                width: 108px;
+                height: 40px;
+                border-radius: 20px;
                 background: switch-touch.pressed ? Theme.surface-container-highest : Theme.surface-container;
                 border-width: 1px;
                 border-color: Theme.outline-variant;
@@ -168,9 +168,9 @@ export component VirtualKeyboard inherits Rectangle {
 
             // Dismiss Keyboard button
             Rectangle {
-                width: 36px;
-                height: 36px;
-                border-radius: 18px;
+                width: 44px;
+                height: 44px;
+                border-radius: 22px;
                 background: close-touch.pressed ? Theme.surface-container-highest : transparent;
 
                 Icon {
@@ -192,11 +192,11 @@ export component VirtualKeyboard inherits Rectangle {
         // MODE A: Numeric PIN Dialer (3x4)
         if root.mode == "pin": VerticalLayout {
             alignment: center;
-            spacing: 7px;
+            spacing: 10px;
 
             // Row 1
             HorizontalLayout {
-                spacing: 20px;
+                spacing: 24px;
                 alignment: center;
                 DialpadButton { number: "1"; clicked => { root.key-pressed("1"); } }
                 DialpadButton { number: "2"; clicked => { root.key-pressed("2"); } }
@@ -205,7 +205,7 @@ export component VirtualKeyboard inherits Rectangle {
 
             // Row 2
             HorizontalLayout {
-                spacing: 20px;
+                spacing: 24px;
                 alignment: center;
                 DialpadButton { number: "4"; clicked => { root.key-pressed("4"); } }
                 DialpadButton { number: "5"; clicked => { root.key-pressed("5"); } }
@@ -214,7 +214,7 @@ export component VirtualKeyboard inherits Rectangle {
 
             // Row 3
             HorizontalLayout {
-                spacing: 20px;
+                spacing: 24px;
                 alignment: center;
                 DialpadButton { number: "7"; clicked => { root.key-pressed("7"); } }
                 DialpadButton { number: "8"; clicked => { root.key-pressed("8"); } }
@@ -223,7 +223,7 @@ export component VirtualKeyboard inherits Rectangle {
 
             // Row 4
             HorizontalLayout {
-                spacing: 20px;
+                spacing: 24px;
                 alignment: center;
                 DialpadButton { is-action: true; action-icon: "backspace"; clicked => { root.backspace-pressed(); } }
                 DialpadButton { number: "0"; clicked => { root.key-pressed("0"); } }

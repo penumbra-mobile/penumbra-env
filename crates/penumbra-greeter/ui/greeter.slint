@@ -263,8 +263,11 @@ export component GreeterWindow inherits Window {
             property <length> phone-clock-h: (root.is-compact-h && root.is-keyboard-visible) ? 0px
                 : (root.is-keyboard-visible || root.is-compact-h ? 58px : 88px);
             property <length> phone-gap: (root.is-compact-h && root.is-keyboard-visible) ? 0px
-                : (root.is-keyboard-visible ? 10px : 24px);
-            property <length> phone-top: Math.max(8px, (parent.height - self.phone-clock-h - self.phone-gap - auth-card.height) * 0.42);
+                : (root.is-keyboard-visible ? 10px : 20px);
+            property <length> phone-top: Math.max(
+                root.is-keyboard-visible ? 8px : 20px,
+                (parent.height - self.phone-clock-h - self.phone-gap - auth-card.height) * (root.is-keyboard-visible ? 0.16 : 0.24)
+            );
 
             // Phone Clock Header (mathematically stacked above auth-card, never overlapping)
             if !root.is-wide && !(root.is-compact-h && root.is-keyboard-visible): VerticalLayout {
@@ -318,8 +321,8 @@ export component GreeterWindow inherits Window {
                     spacing: root.is-keyboard-visible || root.is-compact-h ? 10px : 14px;
                     alignment: center;
 
-                    // User Avatar
-                    HorizontalLayout {
+                    // User Avatar (collapsed on mobile when OSK is open to keep login card centered above keyboard)
+                    if !root.is-keyboard-visible || root.is-wide: HorizontalLayout {
                         alignment: center;
                         Rectangle {
                             width: root.is-keyboard-visible || root.is-compact-h ? 52px : 72px;
@@ -688,8 +691,8 @@ export component GreeterWindow inherits Window {
                         }
                     }
 
-                    // Touch Keyboard Toggle (hidden when a hardware keyboard is attached)
-                    if !root.has-hardware-keyboard: HorizontalLayout {
+                    // Touch Keyboard Toggle (hidden when keyboard is open or hardware keyboard is attached)
+                    if !root.has-hardware-keyboard && !root.is-keyboard-visible: HorizontalLayout {
                         alignment: center;
                         Rectangle {
                             height: 44px;

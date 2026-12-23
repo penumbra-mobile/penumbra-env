@@ -382,6 +382,7 @@ fi
 if [ "$gdm_active" = false ] && id greetd >/dev/null 2>&1; then
     addgroup greetd video 2>/dev/null || usermod -aG video greetd 2>/dev/null || true
     addgroup greetd input 2>/dev/null || usermod -aG input greetd 2>/dev/null || true
+    install -d -o greetd -g greetd /var/lib/penumbra-greeter
     mkdir -p /etc/greetd
     cat > /etc/greetd/config.toml <<'GREETD_CONF'
 [terminal]

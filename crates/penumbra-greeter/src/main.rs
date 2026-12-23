@@ -200,9 +200,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .collect();
     ui.set_sessions(slint::ModelRc::new(slint::VecModel::from(session_models)));
 
-    if let Some(first_sess) = available_sessions.first() {
-        ui.set_current_session_name(first_sess.name.clone().into());
-        ui.set_selected_session_index(0);
+    let initial_idx = sessions::load_last_session()
+        .and_then(|last_id| available_sessions.iter().position(|s| s.id == last_id))
+        .unwrap_or(0);
+    if let Some(sess) = available_sessions.get(initial_idx) {
+        ui.set_current_session_name(sess.name.clone().into());
+        ui.set_selected_session_index(initial_idx as i32);
     }
 
     // Dynamic wallpaper resolution
@@ -473,6 +476,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if let Some(sess) = sess_for_select.get(idx as usize) {
                 ui.set_selected_session_index(idx);
                 ui.set_current_session_name(sess.name.clone().into());
+                sessions::save_last_session(&sess.id);
             }
         }
     });
@@ -506,13 +510,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let password = password.to_string();
         let selected_sess_idx = ui_handle.get_selected_session_index() as usize;
 
-        let sess_cmd = {
+        let (sess_id, sess_cmd) = {
             let sessions = sessions_for_login.lock().unwrap();
             sessions
                 .get(selected_sess_idx)
-                .map(|s| s.exec.clone())
-                .unwrap_or_else(|| vec!["/usr/local/bin/penumbra-session".to_string()])
+                .map(|s| (s.id.clone(), s.exec.clone()))
+                .unwrap_or_else(|| {
+                    (
+                        "penumbra".to_string(),
+                        vec!["/usr/local/bin/penumbra-session".to_string()],
+                    )
+                })
         };
+        sessions::save_last_session(&sess_id);
 
         let ui_for_thread = ui_weak.clone();
         let greetd_sock = env::var("GREETD_SOCK").ok();
