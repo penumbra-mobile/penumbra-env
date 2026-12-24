@@ -122,7 +122,10 @@ pub(crate) struct InputState {
     pub shade_tracker: Option<ShadeTouchTracker>,
     pub power_press_time: Option<std::time::Instant>,
     pub power_dialog_triggered: bool,
+    pub volume_up_pressed: bool,
     pub volume_down_pressed: bool,
+    pub volume_hold_start: Option<std::time::Instant>,
+    pub volume_last_repeat: Option<std::time::Instant>,
     pub last_tap_time: Option<std::time::Instant>,
     pub last_tap_pos: Option<Point<f64, Logical>>,
 }
@@ -153,7 +156,10 @@ impl InputState {
             shade_tracker: None,
             power_press_time: None,
             power_dialog_triggered: false,
+            volume_up_pressed: false,
             volume_down_pressed: false,
+            volume_hold_start: None,
+            volume_last_repeat: None,
             last_tap_time: None,
             last_tap_pos: None,
         }
@@ -341,20 +347,41 @@ fn handle_keyboard(
         },
         KEY_VOLUMEUP_RAW | KEY_VOLUMEUP_XKB => {
             if state == KeyState::Pressed {
-                tracing::info!("Hardware Volume Up button pressed (+5%)");
-                server.adjust_volume(0.05);
+                if !input.volume_up_pressed {
+                    input.volume_up_pressed = true;
+                    input.volume_hold_start = Some(std::time::Instant::now());
+                    input.volume_last_repeat = None;
+                    tracing::info!("Hardware Volume Up button pressed (+5%)");
+                    server.adjust_volume(0.05);
+                }
+            } else {
+                input.volume_up_pressed = false;
+                if !input.volume_down_pressed {
+                    input.volume_hold_start = None;
+                    input.volume_last_repeat = None;
+                }
             }
         }
         KEY_VOLUMEDOWN_RAW | KEY_VOLUMEDOWN_XKB => {
-            input.volume_down_pressed = state == KeyState::Pressed;
             if state == KeyState::Pressed {
-                if input.power_press_time.is_some() {
-                    tracing::info!("Power + Volume Down -> Capturing mobile screenshot");
-                    input.power_dialog_triggered = true;
-                    server.pending_phone_screenshot = true;
-                } else {
-                    tracing::info!("Hardware Volume Down button pressed (-5%)");
-                    server.adjust_volume(-0.05);
+                if !input.volume_down_pressed {
+                    input.volume_down_pressed = true;
+                    input.volume_hold_start = Some(std::time::Instant::now());
+                    input.volume_last_repeat = None;
+                    if input.power_press_time.is_some() {
+                        tracing::info!("Power + Volume Down -> Capturing mobile screenshot");
+                        input.power_dialog_triggered = true;
+                        server.pending_phone_screenshot = true;
+                    } else {
+                        tracing::info!("Hardware Volume Down button pressed (-5%)");
+                        server.adjust_volume(-0.05);
+                    }
+                }
+            } else {
+                input.volume_down_pressed = false;
+                if !input.volume_up_pressed {
+                    input.volume_hold_start = None;
+                    input.volume_last_repeat = None;
                 }
             }
         }
@@ -1699,4 +1726,28 @@ pub(crate) fn tick_long_press(server: &mut PenumbraServerState, input: &mut Inpu
         },
     );
     input.pointer.frame(server);
+}
+
+/// Continuously repeats volume adjustment while hardware Volume Up/Down is held.
+pub(crate) fn tick_volume_repeat(server: &mut PenumbraServerState, input: &mut InputState) {
+    let delta = if input.volume_up_pressed && !input.volume_down_pressed {
+        0.05
+    } else if input.volume_down_pressed && !input.volume_up_pressed && input.power_press_time.is_none() {
+        -0.05
+    } else {
+        return;
+    };
+    let Some(hold_start) = input.volume_hold_start else {
+        return;
+    };
+    if hold_start.elapsed() < std::time::Duration::from_millis(350) {
+        return;
+    }
+    let should_repeat = input
+        .volume_last_repeat
+        .map_or(true, |last| last.elapsed() >= std::time::Duration::from_millis(85));
+    if should_repeat {
+        input.volume_last_repeat = Some(std::time::Instant::now());
+        server.adjust_volume(delta);
+    }
 }

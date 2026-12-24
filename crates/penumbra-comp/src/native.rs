@@ -2401,6 +2401,8 @@ pub fn run(_compositor: &mut PenumbraCompositor) -> Result<(), Box<dyn Error>> {
     loop {
         let has_hold_timer = (state.input.power_press_time.is_some()
             && !state.input.power_dialog_triggered)
+            || state.input.volume_up_pressed
+            || state.input.volume_down_pressed
             || state.input.has_pending_long_press();
         let is_animating_or_dragging = state.server.nav_gesture_active
             || state.server.nav_switch_active
@@ -2477,6 +2479,7 @@ pub fn run(_compositor: &mut PenumbraCompositor) -> Result<(), Box<dyn Error>> {
             }
         }
         native_input::tick_long_press(&mut state.server, &mut state.input);
+        native_input::tick_volume_repeat(&mut state.server, &mut state.input);
 
         if let Err(error) = state.display.flush_clients() {
             tracing::error!(?error, "Wayland client flush failed");
