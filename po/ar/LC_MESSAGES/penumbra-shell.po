@@ -252,3 +252,36 @@ msgstr "الأدوات"
 
 msgid "now"
 msgstr "الآن"
+
+msgid "Gallery"
+msgstr "المعرض"
+
+msgid "Scan folders"
+msgstr "مجلدات المسح"
+
+msgid "Active wallpaper"
+msgstr "الخلفية النشطة"
+
+msgid "Default theme backdrop"
+msgstr "خلفية السمة الافتراضية"
+
+msgid "Dynamic Monet palette"
+msgstr "لوحة ألوان Monet الديناميكية"
+
+msgid "Pick"
+msgstr "اختيار"
+
+msgid "No wallpapers found in scan folders"
+msgstr "لم يتم العثور على خلفيات في مجلدات المسح"
+
+msgid "Add folder"
+msgstr "إضافة مجلد"
+
+msgid "Pick image, gallery & scan folders"
+msgstr "اختيار صورة والمعرض ومجلدات المسح"
+
+msgid "Clock, system & app widgets"
+msgstr "الساعة والنظام وأدوات التطبيقات"
+
+msgid "Move apps, resize widgets & folders"
+msgstr "نقل التطبيقات وتغيير حجم الأدوات والمجلدات"

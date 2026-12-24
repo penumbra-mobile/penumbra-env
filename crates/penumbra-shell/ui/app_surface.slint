@@ -4,8 +4,8 @@ import { AppItem, TaskItem, HomescreenItem, WidgetItem, WidgetTemplateItem } fro
 import { BottomDock } from "dock.slint";
 import { ShortcutTile } from "shortcut_tile.slint";
 import { AppDrawer } from "app_drawer.slint";
-import { WallpaperItem, FileEntry, FolderItem, HomescreenContextMenu, WallpaperPicker } from "wallpaper_picker.slint";
-import { WidgetCard, WidgetPicker } from "widget_layer.slint";
+import { WallpaperItem, FileEntry, FolderItem, HomescreenDrawerSheet } from "wallpaper_picker.slint";
+import { WidgetCard } from "widget_layer.slint";
 import { RecentsSwitcher, AppCardData } from "recents_switcher.slint";
 
 export { Theme, AppItem, TaskItem, HomescreenItem, WidgetItem, WidgetTemplateItem, WallpaperItem, FileEntry, FolderItem, RecentsSwitcher, AppCardData }
@@ -128,6 +128,7 @@ export component AppSurface inherits Rectangle {
     in property <bool> has-blurred-wallpaper: false;
     in property <image> wallpaper-blurred-image;
     in property <string> current-wallpaper-path: "";
+    in-out property <bool> clock-widget-container: true;
     in property <[WallpaperItem]> wallpapers: [];
     in property <[FolderItem]> wallpaper-folders: [];
     in property <[FileEntry]> file-entries: [];
@@ -135,6 +136,10 @@ export component AppSurface inherits Rectangle {
 
     in-out property <bool> show-context-menu: false;
     in-out property <bool> show-wallpaper-picker: false;
+    in-out property <int> sheet-menu-page: 0;
+
+    callback pick-wallpaper-via-portal();
+    callback add-folder-via-portal();
 
     // Multi-page sliding workspace state (Continuous physics)
     in-out property <float> page-scroll: root.current-page * 1.0;
@@ -160,6 +165,7 @@ export component AppSurface inherits Rectangle {
     callback add-scan-folder(string);
     callback remove-scan-folder(string);
     callback rescan-wallpapers();
+    callback toggle-clock-widget-container(bool);
 
     background: Theme.base-surface;
     clip: true;
@@ -252,12 +258,12 @@ export component AppSurface inherits Rectangle {
         running: root.is-dragging-app && !root.is-folder-open && (root.is-landscape ? (root.drag-x < root.width - 104px) : (root.drag-y < root.dock-drop-y));
         triggered => {
             let cur-col = root.is-landscape
-                ? Math.clamp(Math.floor((root.drag-x - 16px) / root.grid-col-w), 0, 5)
-                : Math.clamp(Math.floor((root.drag-x - root.grid-side-pad) / root.grid-col-w), 0, 3);
+                ? Math.clamp(Math.floor((root.drag-x - 16px) / root.grid-col-w), 0, root.grid-cols - 1)
+                : Math.clamp(Math.floor((root.drag-x - root.grid-side-pad) / root.grid-col-w), 0, root.grid-cols - 1);
             let min-r = (!root.is-landscape && root.current-page == 0) ? 1 : 0;
             let cur-row = root.is-landscape
-                ? Math.clamp(Math.floor((root.drag-y - 44px) / root.grid-row-h), 0, 3)
-                : Math.clamp(Math.floor((root.drag-y - 52px) / root.grid-row-h), min-r, 5);
+                ? Math.clamp(Math.floor((root.drag-y - 44px) / root.grid-row-h), 0, root.grid-rows - 1)
+                : Math.clamp(Math.floor((root.drag-y - 52px) / root.grid-row-h), min-r, root.grid-rows - 1);
             if (cur-col != root.reflow-dwell-col || cur-row != root.reflow-dwell-row || root.current-page != root.reflow-dwell-page) {
                 root.reflow-dwell-col = cur-col;
                 root.reflow-dwell-row = cur-row;
@@ -308,6 +314,7 @@ export component AppSurface inherits Rectangle {
                 triggered => {
                     if (is-down && !hold-triggered && drag-gesture == 0 && !root.is-dragging-app && root.active-mode == 0) {
                         hold-triggered = true;
+                        root.sheet-menu-page = 0;
                         root.show-context-menu = true;
                     }
                 }
@@ -459,6 +466,9 @@ export component AppSurface inherits Rectangle {
             property <float> page-diff: (w.page * 1.0) - root.page-scroll;
             visible: Math.abs(self.page-diff) < 1.25;
             widget: w;
+            time-text: root.time-text;
+            date-text: root.date-text;
+            clock-widget-container: root.clock-widget-container;
             is-editing: root.is-editing;
             grid-col-w: root.grid-col-w;
             grid-row-h: root.grid-row-h;
@@ -474,75 +484,15 @@ export component AppSurface inherits Rectangle {
             remove-clicked => { root.remove-widget(w.id); }
             moved(nx, ny) => { root.move-widget(w.id, nx, ny); }
             rect-changed(nx, ny, nc, nr) => { root.resize-widget(w.id, nx, ny, nc, nr); }
-        }
-
-        // Lawnchair-style Edit Mode Top Pill Bar (Done + Add Widget)
-        if root.is-editing: Rectangle {
-            x: (parent.width - self.width) / 2;
-            y: 48px;
-            width: edit-row.preferred-width + 16px;
-            height: 40px;
-            border-radius: 20px;
-            background: Theme.surface-container-high.with-alpha(0.95);
-            border-width: 1px;
-            border-color: Theme.specular-rim-active;
-            z: 85;
-
-            edit-row := HorizontalLayout {
-                padding-left: 10px;
-                padding-right: 10px;
-                spacing: 8px;
-
-                Rectangle {
-                    y: (parent.height - self.height) / 2;
-                    height: 30px;
-                    width: add-w-txt.preferred-width + 18px;
-                    border-radius: 15px;
-                    background: Theme.secondary-container;
-                    add-w-txt := Text {
-                        text: @tr("+ Widget");
-                        font-size: 12px;
-                        font-weight: 700;
-                        color: Theme.on-secondary-container;
-                        horizontal-alignment: center;
-                        vertical-alignment: center;
-                    }
-                    TouchArea {
-                        clicked => {
-                            root.show-widget-picker = true;
-                        }
-                    }
-                }
-
-                Rectangle {
-                    y: (parent.height - self.height) / 2;
-                    height: 30px;
-                    width: done-w-txt.preferred-width + 18px;
-                    border-radius: 15px;
-                    background: Theme.primary;
-                    done-w-txt := Text {
-                        text: @tr("Done");
-                        font-size: 12px;
-                        font-weight: 700;
-                        color: Theme.on-primary;
-                        horizontal-alignment: center;
-                        vertical-alignment: center;
-                    }
-                    TouchArea {
-                        clicked => {
-                            root.is-editing = false;
-                        }
-                    }
-                }
-            }
+            toggle-clock-container => { root.toggle-clock-widget-container(!root.clock-widget-container); }
         }
 
         // Dynamic Grid Shortcuts with Continuous Multi-Page Sliding Animation
         // In landscape, always rotate portrait (x, y) -> (y, 3 - x) so top-right becomes top-left and dock stays on the right.
         for item[idx] in root.homescreen-items: Rectangle {
             property <float> page-diff: (item.page * 1.0) - root.page-scroll;
-            property <int> land-col: item.y;
-            property <int> land-row: 3 - item.x;
+            property <int> land-col: item.x;
+            property <int> land-row: item.y;
             property <bool> is-drag-hovered: root.is-dragging-app && !root.is-folder-open && root.dragging-app-item.id != item.id && item.page == root.current-page && Math.abs(root.drag-x - (self.x + self.width / 2)) < 36px && Math.abs(root.drag-y - (self.y + 35px)) < 40px;
             // Render when within visible viewport or adjacent transitioning range
             visible: Math.abs(self.page-diff) < 1.25;
@@ -697,32 +647,6 @@ export component AppSurface inherits Rectangle {
                 height: 8px;
                 border-radius: Theme.radius-pill;
                 background: Theme.primary;
-            }
-        }
-
-        // Floating Edit Mode "Done" Pill (44px touch target)
-        if root.is-editing && !root.is-folder-open: Rectangle {
-            x: parent.width - 96px;
-            y: 54px;
-            width: 80px;
-            height: 44px;
-            border-radius: Theme.radius-pill;
-            background: Theme.primary;
-            z: 800;
-
-            Text {
-                text: @tr("Done");
-                font-size: 13px;
-                font-weight: 700;
-                color: Theme.on-primary;
-                horizontal-alignment: center;
-                vertical-alignment: center;
-            }
-
-            TouchArea {
-                clicked => {
-                    root.is-editing = false;
-                }
             }
         }
 
@@ -1063,62 +987,37 @@ export component AppSurface inherits Rectangle {
 
     // Overview (Mode 1) is rendered natively by the compositor on Layer 1 with 120Hz physics.
 
-    // Android Homescreen Long-Press Context Menu
-    HomescreenContextMenu {
+    // Unified Animated Material 3 Expressive Bottom Drawer Sheet
+    HomescreenDrawerSheet {
         width: 100%;
         height: 100%;
         is-open <=> root.show-context-menu;
-        wallpaper-clicked => {
-            root.show-wallpaper-picker = true;
-        }
-        widgets-clicked => {
-            root.show-widget-picker = true;
-        }
-        edit-clicked => {
-            root.is-editing = true;
-        }
-        close => {
-            root.show-context-menu = false;
-        }
-    }
-
-    WidgetPicker {
-        width: 100%;
-        height: 100%;
-        is-open <=> root.show-widget-picker;
-        templates: root.widget-templates;
-        add-widget(pid) => {
-            root.add-widget(pid);
-        }
-        close => {
-            root.show-widget-picker = false;
-        }
-    }
-
-    // Full Wallpaper & Style Picker modal
-    WallpaperPicker {
-        width: 100%;
-        height: 100%;
-        is-open <=> root.show-wallpaper-picker;
+        menu-page <=> root.sheet-menu-page;
         current-wallpaper-path: root.current-wallpaper-path;
         has-wallpaper: root.has-wallpaper;
         current-wallpaper-image: root.wallpaper-image;
+        clock-widget-container <=> root.clock-widget-container;
         wallpapers: root.wallpapers;
         folders: root.wallpaper-folders;
-        file-entries: root.file-entries;
-        current-browse-path: root.current-browse-path;
+        widget-templates: root.widget-templates;
 
+        edit-clicked => {
+            root.is-editing = true;
+        }
+        add-widget(pid) => {
+            root.add-widget(pid);
+        }
         select-wallpaper(p) => {
             root.select-wallpaper(p);
         }
         clear-wallpaper => {
             root.clear-wallpaper();
         }
-        browse-to(p) => {
-            root.browse-to(p);
+        pick-wallpaper-via-portal => {
+            root.pick-wallpaper-via-portal();
         }
-        add-scan-folder(p) => {
-            root.add-scan-folder(p);
+        add-folder-via-portal => {
+            root.add-folder-via-portal();
         }
         remove-scan-folder(p) => {
             root.remove-scan-folder(p);
@@ -1126,8 +1025,14 @@ export component AppSurface inherits Rectangle {
         rescan-wallpapers => {
             root.rescan-wallpapers();
         }
+        toggle-clock-widget-container(enabled) => {
+            root.toggle-clock-widget-container(enabled);
+        }
         close => {
+            root.sheet-menu-page = 0;
+            root.show-context-menu = false;
             root.show-wallpaper-picker = false;
+            root.show-widget-picker = false;
         }
     }
 }

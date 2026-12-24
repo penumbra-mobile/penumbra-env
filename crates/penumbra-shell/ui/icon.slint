@@ -60,6 +60,12 @@ export component Icon inherits Rectangle {
         : root.name == "skip-next" ? @image-url("../../../assets/icons/skip_next.svg")
         : root.name == "forward-10" ? @image-url("../../../assets/icons/forward_10.svg")
         : root.name == "replay-10" ? @image-url("../../../assets/icons/replay_10.svg")
+        : root.name == "palette" ? @image-url("../../../assets/icons/palette.svg")
+        : root.name == "apps" ? @image-url("../../../assets/icons/apps.svg")
+        : root.name == "delete" ? @image-url("../../../assets/icons/delete.svg")
+        : root.name == "image" ? @image-url("../../../assets/icons/image.svg")
+        : root.name == "refresh" ? @image-url("../../../assets/icons/refresh.svg")
+        : root.name == "create-folder" ? @image-url("../../../assets/icons/create_new_folder.svg")
         : @image-url("../../../assets/icons/apps.svg");
 
     width: root.icon-size;

@@ -28,6 +28,10 @@ fn default_pages() -> i32 {
     1
 }
 
+fn default_true() -> bool {
+    true
+}
+
 pub fn default_wallpaper_folders() -> Vec<String> {
     let mut folders = Vec::new();
     if PathBuf::from("/usr/share/penumbra/assets").exists() {
@@ -96,6 +100,8 @@ pub struct ShellLayoutConfig {
     pub wallpaper_path: String,
     #[serde(default = "default_wallpaper_folders")]
     pub wallpaper_folders: Vec<String>,
+    #[serde(default = "default_true")]
+    pub clock_widget_container: bool,
 }
 
 impl Default for ShellLayoutConfig {
@@ -112,6 +118,7 @@ impl Default for ShellLayoutConfig {
             num_pages: 1,
             wallpaper_path: String::new(),
             wallpaper_folders: default_wallpaper_folders(),
+            clock_widget_container: true,
         }
     }
 }
@@ -154,12 +161,10 @@ impl ShellLayoutConfig {
     ) -> (i32, i32, bool) {
         let (cols, rows, col_w, row_h) = Self::grid_dimensions_for_viewport(lw, lh, is_landscape);
         if is_landscape {
-            let land_col = (((sx - 16.0) / col_w).floor() as i32).clamp(0, cols - 1);
-            let land_row = (((sy - 44.0) / row_h).floor() as i32).clamp(0, rows - 1);
-            let col = ((rows - 1) - land_row).clamp(0, cols - 1);
-            let row = land_col.clamp(0, rows - 1);
-            let cx = 16.0 + (land_col as f32) * col_w + col_w * 0.5;
-            let cy = 44.0 + (land_row as f32) * row_h + 30.0;
+            let col = (((sx - 16.0) / col_w).floor() as i32).clamp(0, cols - 1);
+            let row = (((sy - 44.0) / row_h).floor() as i32).clamp(0, rows - 1);
+            let cx = 16.0 + (col as f32) * col_w + col_w * 0.5;
+            let cy = 44.0 + (row as f32) * row_h + 30.0;
             let is_merge_zone = (sx - cx).abs() < 36.0 && (sy - cy).abs() < 40.0;
             (col, row, is_merge_zone)
         } else {
@@ -570,6 +575,7 @@ pub fn create_default_layout(available_app_ids: &[String]) -> ShellLayoutConfig 
         num_pages: 1,
         wallpaper_path: String::new(),
         wallpaper_folders: default_wallpaper_folders(),
+        clock_widget_container: true,
     }
 }
 

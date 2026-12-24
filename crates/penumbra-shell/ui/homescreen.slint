@@ -59,6 +59,7 @@ export component HomescreenWindow inherits Window {
     in property <bool> has-blurred-wallpaper: false;
     in property <image> wallpaper-blurred-image;
     in property <string> current-wallpaper-path: "";
+    in-out property <bool> clock-widget-container: true;
     in property <[WallpaperItem]> wallpapers: [];
     in property <[FolderItem]> wallpaper-folders: [];
     in property <[FileEntry]> file-entries: [];
@@ -100,6 +101,9 @@ export component HomescreenWindow inherits Window {
     callback add-scan-folder(string);
     callback remove-scan-folder(string);
     callback rescan-wallpapers();
+    callback pick-wallpaper-via-portal();
+    callback add-folder-via-portal();
+    callback toggle-clock-widget-container(bool);
     in-out property <float> drawer-progress: 0.0;
     callback drawer-drag-delta(float);
     callback drawer-drag-released(float);
@@ -158,6 +162,7 @@ export component HomescreenWindow inherits Window {
         has-blurred-wallpaper: root.has-blurred-wallpaper;
         wallpaper-blurred-image: root.wallpaper-blurred-image;
         current-wallpaper-path: root.current-wallpaper-path;
+        clock-widget-container <=> root.clock-widget-container;
         wallpapers: root.wallpapers;
         wallpaper-folders: root.wallpaper-folders;
         file-entries: root.file-entries;
@@ -200,6 +205,9 @@ export component HomescreenWindow inherits Window {
         add-scan-folder(path) => { root.add-scan-folder(path); }
         remove-scan-folder(path) => { root.remove-scan-folder(path); }
         rescan-wallpapers() => { root.rescan-wallpapers(); }
+        pick-wallpaper-via-portal() => { root.pick-wallpaper-via-portal(); }
+        add-folder-via-portal() => { root.add-folder-via-portal(); }
+        toggle-clock-widget-container(enabled) => { root.toggle-clock-widget-container(enabled); }
         homescreen-pulled-down(dy) => { root.homescreen-pulled-down(dy); }
         homescreen-pull-released() => { root.homescreen-pull-released(); }
         add-widget(pid) => { root.add-widget(pid); }

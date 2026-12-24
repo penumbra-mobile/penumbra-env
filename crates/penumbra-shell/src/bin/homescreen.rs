@@ -20,7 +20,9 @@ use penumbra_shell::apply_monet_palette;
 use penumbra_shell::apps::{discover_installed_apps, find_single_app, launch_app, InstalledApp};
 use penumbra_shell::config::{load_layout_config, save_layout_config, ShellLayoutConfig};
 use penumbra_shell::ipc::{read_windows, send_command, PhoneMode, ShellState};
-use penumbra_shell::wallpaper::{read_file_browser_entries, scan_wallpaper_paths_from_folders};
+use penumbra_shell::wallpaper::{
+    read_file_browser_entries, scan_wallpaper_paths_from_folders, ScannedWallpaperPath,
+};
 
 slint::include_modules!();
 
@@ -340,13 +342,80 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         apply_monet_palette!(drawer_theme, initial_palette);
     }
 
-    // Helper to dynamically extract Monet palette and sync to IPC + Theme
-    let sync_monet_theme = {
+    // Channel for background threads to dispatch updates onto the layer-shell-slint main loop
+    // (layer-shell-slint does not implement EventLoopProxy, so slint::invoke_from_event_loop is a no-op).
+    enum HomescreenBgMsg {
+        MonetPalette(MonetPalette),
+        WallpapersScanned(Vec<String>, Vec<ScannedWallpaperPath>),
+        PickedWallpaper(String),
+        PickedFolder(String),
+    }
+    let (bg_tx, bg_rx) = std::sync::mpsc::channel::<HomescreenBgMsg>();
+    let bg_poll_timer = Timer::default();
+    {
         let ui_weak = ui_weak.clone();
         let app_drawer_weak = app_drawer_weak.clone();
+        bg_poll_timer.start(TimerMode::Repeated, Duration::from_millis(80), move || {
+            while let Ok(msg) = bg_rx.try_recv() {
+                match msg {
+                    HomescreenBgMsg::MonetPalette(palette) => {
+                        if let Some(ui) = ui_weak.upgrade() {
+                            let theme = Theme::get(&ui);
+                            apply_monet_palette!(theme, palette.clone());
+                        }
+                        if let Some(drawer) = app_drawer_weak.upgrade() {
+                            let theme = Theme::get(&drawer);
+                            apply_monet_palette!(theme, palette);
+                        }
+                    }
+                    HomescreenBgMsg::WallpapersScanned(folders, scanned_paths) => {
+                        if let Some(ui) = ui_weak.upgrade() {
+                            let folder_models = Rc::new(VecModel::default());
+                            for f in &folders {
+                                folder_models.push(FolderItem {
+                                    path: f.clone().into(),
+                                    is_custom: true,
+                                });
+                            }
+                            ui.set_wallpaper_folders(ModelRc::from(folder_models));
+
+                            let wp_models = Rc::new(VecModel::default());
+                            for p in scanned_paths {
+                                if let Ok(img) =
+                                    slint::Image::load_from_path(std::path::Path::new(&p.path))
+                                {
+                                    wp_models.push(WallpaperItem {
+                                        path: p.path.into(),
+                                        name: p.name.into(),
+                                        folder: p.folder.into(),
+                                        thumbnail: img,
+                                    });
+                                }
+                            }
+                            ui.set_wallpapers(ModelRc::from(wp_models));
+                        }
+                    }
+                    HomescreenBgMsg::PickedWallpaper(chosen) => {
+                        if let Some(ui) = ui_weak.upgrade() {
+                            ui.invoke_select_wallpaper(chosen.into());
+                            ui.set_show_context_menu(false);
+                        }
+                    }
+                    HomescreenBgMsg::PickedFolder(chosen) => {
+                        if let Some(ui) = ui_weak.upgrade() {
+                            ui.invoke_add_scan_folder(chosen.into());
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    // Helper to dynamically extract Monet palette and sync to IPC + Theme
+    let sync_monet_theme = {
+        let bg_tx = bg_tx.clone();
         move |wallpaper_path: Option<std::path::PathBuf>| {
-            let ui_weak = ui_weak.clone();
-            let app_drawer_weak = app_drawer_weak.clone();
+            let bg_tx = bg_tx.clone();
             std::thread::spawn(move || {
                 let palette = match wallpaper_path {
                     Some(ref p) if p.exists() => MonetPalette::from_image_path(p)
@@ -355,16 +424,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 };
                 let ipc_path = MonetPalette::default_ipc_path();
                 let _ = palette.save_to_ipc_path(&ipc_path);
-                let _ = slint::invoke_from_event_loop(move || {
-                    if let Some(ui) = ui_weak.upgrade() {
-                        let theme = Theme::get(&ui);
-                        apply_monet_palette!(theme, palette.clone());
-                    }
-                    if let Some(drawer) = app_drawer_weak.upgrade() {
-                        let theme = Theme::get(&drawer);
-                        apply_monet_palette!(theme, palette);
-                    }
-                });
+                let _ = bg_tx.send(HomescreenBgMsg::MonetPalette(palette));
             });
         }
     };
@@ -405,6 +465,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // 4. Load persisted Layout Config
     let layout_config = Rc::new(RefCell::new(load_layout_config(&[])));
+    ui.set_clock_widget_container(layout_config.borrow().clock_widget_container);
     let apps_list: Arc<RwLock<Vec<InstalledApp>>> = Arc::new(RwLock::new(Vec::new()));
 
     // Initial Wallpaper Load
@@ -581,6 +642,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let ui_weak = ui_weak.clone();
         let apps_list = Arc::clone(&apps_list);
         let layout_config = Rc::clone(&layout_config);
+        let placed_widgets = Rc::clone(&placed_widgets);
         Rc::new(move || {
             if let Some(ui) = ui_weak.upgrade() {
                 let cfg = layout_config.borrow();
@@ -592,17 +654,55 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 ui.set_dock_apps(ModelRc::from(dock_model));
 
+                let s = ui.window().scale_factor().max(1.0);
+                let sz = ui.window().size();
+                let cur_lw = (sz.width as f32 / s).max(1.0);
+                let cur_lh = (sz.height as f32 / s).max(1.0);
+                let is_landscape = cur_lw > cur_lh;
+                let (l_cols, l_rows, _, _) = ShellLayoutConfig::grid_dimensions_for_viewport(
+                    cur_lw, cur_lh, is_landscape,
+                );
+                let mut occupied: std::collections::HashSet<(i32, i32, i32)> =
+                    std::collections::HashSet::new();
+                if is_landscape {
+                    for w in placed_widgets.borrow().iter() {
+                        for cx in w.x..(w.x + w.cols) {
+                            for cy in w.y..(w.y + w.rows) {
+                                occupied.insert((w.page, cx, cy));
+                            }
+                        }
+                    }
+                }
+                let mut alloc_landscape_cell = |page: i32, px: i32, py: i32| -> (i32, i32) {
+                    if !is_landscape {
+                        return (px, py);
+                    }
+                    if px >= 0 && px < l_cols && py >= 0 && py < l_rows && occupied.insert((page, px, py)) {
+                        return (px, py);
+                    }
+                    // Prefer spacious right-side columns first, then any free cell
+                    for cx in (4..l_cols).chain(0..4) {
+                        for cy in 0..l_rows {
+                            if occupied.insert((page, cx, cy)) {
+                                return (cx, cy);
+                            }
+                        }
+                    }
+                    (px.clamp(0, l_cols - 1), py.clamp(0, l_rows - 1))
+                };
+
                 let home_model = Rc::new(VecModel::default());
                 for entry in cfg.homescreen_apps.iter() {
                     let app_item = resolve_app_item(&entry.id, &apps, &badges);
+                    let (ax, ay) = alloc_landscape_cell(entry.page, entry.x, entry.y);
                     home_model.push(HomescreenItem {
                         id: app_item.id.clone(),
                         name: app_item.name.clone(),
                         is_folder: false,
                         folder_id: "".into(),
                         page: entry.page,
-                        x: entry.x,
-                        y: entry.y,
+                        x: ax,
+                        y: ay,
                         has_icon: app_item.has_icon,
                         icon: app_item.icon.clone(),
                         folder_count: 0,
@@ -628,14 +728,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         + p3.as_ref().map_or(0, |p| p.badge_count)
                         + p4.as_ref().map_or(0, |p| p.badge_count);
 
+                    let (fx, fy) = alloc_landscape_cell(folder.page, folder.x, folder.y);
                     home_model.push(HomescreenItem {
                         id: folder.id.clone().into(),
                         name: folder.name.clone().into(),
                         is_folder: true,
                         folder_id: folder.id.clone().into(),
                         page: folder.page,
-                        x: folder.x,
-                        y: folder.y,
+                        x: fx,
+                        y: fy,
                         has_icon: false,
                         icon: slint::Image::default(),
                         folder_count: folder.app_ids.len() as i32,
@@ -816,40 +917,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Wallpaper Refresh Helper
     let refresh_wallpapers = {
-        let ui_weak = ui_weak.clone();
+        let bg_tx = bg_tx.clone();
         let layout_config = Rc::clone(&layout_config);
         Rc::new(move || {
             let folders = layout_config.borrow().wallpaper_folders.clone();
-            let ui_weak = ui_weak.clone();
+            let bg_tx = bg_tx.clone();
             std::thread::spawn(move || {
                 let scanned_paths = scan_wallpaper_paths_from_folders(&folders);
-                let _ = slint::invoke_from_event_loop(move || {
-                    if let Some(ui) = ui_weak.upgrade() {
-                        let folder_models = Rc::new(VecModel::default());
-                        for f in &folders {
-                            folder_models.push(FolderItem {
-                                path: f.clone().into(),
-                                is_custom: true,
-                            });
-                        }
-                        ui.set_wallpaper_folders(ModelRc::from(folder_models));
-
-                        let wp_models = Rc::new(VecModel::default());
-                        for p in scanned_paths {
-                            if let Ok(img) =
-                                slint::Image::load_from_path(std::path::Path::new(&p.path))
-                            {
-                                wp_models.push(WallpaperItem {
-                                    path: p.path.into(),
-                                    name: p.name.into(),
-                                    folder: p.folder.into(),
-                                    thumbnail: img,
-                                });
-                            }
-                        }
-                        ui.set_wallpapers(ModelRc::from(wp_models));
-                    }
-                });
+                let _ = bg_tx.send(HomescreenBgMsg::WallpapersScanned(folders, scanned_paths));
             });
         })
     };
@@ -1543,9 +1618,177 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     {
         let refresh_wp = refresh_wallpapers.clone();
+        let layout_config = Rc::clone(&layout_config);
         ui.on_rescan_wallpapers(move || {
             info!("Rescanning wallpaper directories...");
+            let disk_cfg = load_layout_config(&[]);
+            {
+                let mut cur = layout_config.borrow_mut();
+                if disk_cfg.wallpaper_folders != cur.wallpaper_folders {
+                    cur.wallpaper_folders = disk_cfg.wallpaper_folders;
+                }
+            }
             refresh_wp();
+        });
+    }
+
+    {
+        let bg_tx = bg_tx.clone();
+        ui.on_pick_wallpaper_via_portal(move || {
+            let bg_tx = bg_tx.clone();
+            let wayland_display = std::env::var("WAYLAND_DISPLAY")
+                .unwrap_or_else(|_| "wayland-penumbra-0".to_string());
+            std::thread::spawn(move || {
+                match std::process::Command::new("penumbra-files")
+                    .args(["--chooser", "open", "--title", "Choose Wallpaper"])
+                    .env("WAYLAND_DISPLAY", &wayland_display)
+                    .output()
+                {
+                    Ok(o) if o.status.success() => {
+                        let chosen = String::from_utf8_lossy(&o.stdout)
+                            .lines()
+                            .last()
+                            .map(|s| s.trim().to_string())
+                            .unwrap_or_default();
+                        if !chosen.is_empty() {
+                            let _ = bg_tx.send(HomescreenBgMsg::PickedWallpaper(chosen));
+                        }
+                    }
+                    Ok(o) => {
+                        warn!(
+                            "Wallpaper chooser exited with {}: {}",
+                            o.status,
+                            String::from_utf8_lossy(&o.stderr).trim()
+                        );
+                    }
+                    Err(e) => {
+                        warn!("Failed to spawn penumbra-files wallpaper chooser: {}", e);
+                    }
+                }
+            });
+        });
+    }
+
+    {
+        let bg_tx = bg_tx.clone();
+        ui.on_add_folder_via_portal(move || {
+            let bg_tx = bg_tx.clone();
+            let wayland_display = std::env::var("WAYLAND_DISPLAY")
+                .unwrap_or_else(|_| "wayland-penumbra-0".to_string());
+            std::thread::spawn(move || {
+                match std::process::Command::new("penumbra-files")
+                    .args(["--chooser", "folder", "--title", "Select Wallpaper Folder"])
+                    .env("WAYLAND_DISPLAY", &wayland_display)
+                    .output()
+                {
+                    Ok(o) if o.status.success() => {
+                        let chosen = String::from_utf8_lossy(&o.stdout)
+                            .lines()
+                            .last()
+                            .map(|s| s.trim().to_string())
+                            .unwrap_or_default();
+                        info!("Folder chooser returned: {:?}", chosen);
+                        if !chosen.is_empty() {
+                            let _ = bg_tx.send(HomescreenBgMsg::PickedFolder(chosen));
+                        }
+                    }
+                    Ok(o) => {
+                        warn!(
+                            "Folder chooser exited with {}: {}",
+                            o.status,
+                            String::from_utf8_lossy(&o.stderr).trim()
+                        );
+                    }
+                    Err(e) => {
+                        warn!("Failed to spawn penumbra-files folder chooser: {}", e);
+                    }
+                }
+            });
+        });
+    }
+
+    {
+        let ui_weak = ui_weak.clone();
+        let layout_config = Rc::clone(&layout_config);
+        ui.on_toggle_clock_widget_container(move |enabled| {
+            {
+                let mut cfg = layout_config.borrow_mut();
+                cfg.clock_widget_container = enabled;
+                save_layout_config(&cfg);
+            }
+            if let Some(ui) = ui_weak.upgrade() {
+                ui.set_clock_widget_container(enabled);
+            }
+        });
+    }
+
+    // Watch layout.json for external wallpaper/folder updates from Penumbra Settings
+    let layout_sync_timer = Timer::default();
+    {
+        let ui_weak = ui_weak.clone();
+        let layout_config = Rc::clone(&layout_config);
+        let refresh_wp = refresh_wallpapers.clone();
+        let sync_theme = sync_monet_theme.clone();
+        let cfg_path = penumbra_shell::config::get_layout_config_path();
+        let mut last_mtime = std::fs::metadata(&cfg_path).and_then(|m| m.modified()).ok();
+        layout_sync_timer.start(TimerMode::Repeated, Duration::from_millis(1000), move || {
+            let cur_mtime = std::fs::metadata(&cfg_path).and_then(|m| m.modified()).ok();
+            if cur_mtime == last_mtime {
+                return;
+            }
+            last_mtime = cur_mtime;
+            let disk_cfg = load_layout_config(&[]);
+            let mut cur_cfg = layout_config.borrow_mut();
+            let wp_changed = disk_cfg.wallpaper_path != cur_cfg.wallpaper_path;
+            let folders_changed = disk_cfg.wallpaper_folders != cur_cfg.wallpaper_folders;
+            let clock_container_changed =
+                disk_cfg.clock_widget_container != cur_cfg.clock_widget_container;
+            if wp_changed {
+                cur_cfg.wallpaper_path = disk_cfg.wallpaper_path.clone();
+            }
+            if folders_changed {
+                cur_cfg.wallpaper_folders = disk_cfg.wallpaper_folders.clone();
+            }
+            if clock_container_changed {
+                cur_cfg.clock_widget_container = disk_cfg.clock_widget_container;
+            }
+            drop(cur_cfg);
+            if clock_container_changed {
+                if let Some(ui) = ui_weak.upgrade() {
+                    ui.set_clock_widget_container(disk_cfg.clock_widget_container);
+                }
+            }
+
+            if wp_changed {
+                let wp_str = disk_cfg.wallpaper_path;
+                let wp_path = std::path::Path::new(&wp_str);
+                if !wp_str.is_empty() && wp_path.exists() {
+                    if let Ok(img) = slint::Image::load_from_path(wp_path) {
+                        if let Some(ui) = ui_weak.upgrade() {
+                            ui.set_has_wallpaper(true);
+                            ui.set_wallpaper_image(img);
+                            ui.set_current_wallpaper_path(wp_str.clone().into());
+                            if let Some(blurred) = load_blurred_wallpaper(wp_path) {
+                                ui.set_has_blurred_wallpaper(true);
+                                ui.set_wallpaper_blurred_image(blurred);
+                            } else {
+                                ui.set_has_blurred_wallpaper(false);
+                            }
+                        }
+                        sync_theme(Some(wp_path.to_path_buf()));
+                    }
+                } else {
+                    if let Some(ui) = ui_weak.upgrade() {
+                        ui.set_has_wallpaper(false);
+                        ui.set_has_blurred_wallpaper(false);
+                        ui.set_current_wallpaper_path("".into());
+                    }
+                    sync_theme(None);
+                }
+            }
+            if folders_changed {
+                refresh_wp();
+            }
         });
     }
 

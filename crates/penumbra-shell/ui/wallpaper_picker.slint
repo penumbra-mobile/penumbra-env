@@ -1,5 +1,6 @@
 import { Theme } from "theme.slint";
 import { Icon } from "icon.slint";
+import { WidgetTemplateItem } from "app_item.slint";
 
 export struct WallpaperItem {
     path: string,
@@ -21,263 +22,155 @@ export struct FolderItem {
     is-custom: bool,
 }
 
-// Android-style floating context menu when tap-and-holding an empty area of the homescreen
-export component HomescreenContextMenu inherits Rectangle {
-    width: 100%;
-    height: 100%;
-    in-out property <bool> is-open: false;
+component SheetActionRow inherits Rectangle {
+    in property <string> icon-name: "apps";
+    in property <color> icon-bg: Theme.primary-container;
+    in property <color> icon-fg: Theme.on-primary-container;
+    in property <string> title: "";
+    in property <string> subtitle: "";
+    callback clicked();
 
-    callback wallpaper-clicked();
-    callback widgets-clicked();
-    callback edit-clicked();
-    callback close();
+    height: 60px;
+    border-radius: Theme.radius-item;
+    background: ta.pressed ? Theme.surface-container-highest : (ta.has-hover ? Theme.surface-bright : Theme.surface-container);
+    border-width: 1px;
+    border-color: Theme.specular-rim;
 
-    if root.is-open: Rectangle {
-        x: 0px;
-        y: 0px;
-        width: parent.width;
-        height: parent.height;
-        z: 90;
+    animate background { duration: 100ms; }
 
-        // Dismiss backdrop
-        TouchArea {
-            x: 0px;
-            y: 0px;
-            width: parent.width;
-            height: parent.height;
-            clicked => { root.close(); }
-        }
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        spacing: 14px;
 
-        // Floating popup card centered above bottom dock
-        Rectangle {
-            x: (parent.width - 290px) / 2;
-            y: parent.height - 340px;
-            width: 290px;
-            height: 202px;
-            border-radius: Theme.radius-card;
-            background: Theme.surface-container-high;
-            border-width: 1px;
-            border-color: Theme.specular-rim;
-            drop-shadow-blur: 24px;
-            drop-shadow-color: Theme.glass-scrim-medium;
-            clip: true;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 40px;
+                height: 40px;
+                border-radius: 20px;
+                background: root.icon-bg;
 
-            VerticalLayout {
-                padding: 10px;
-                spacing: 6px;
-                alignment: center;
-
-                // Wallpaper & Style item
-                Rectangle {
-                    height: 54px;
-                    border-radius: Theme.radius-item;
-                    background: wp-ta.has-hover ? Theme.surface-bright : transparent;
-
-                    HorizontalLayout {
-                        padding-left: 14px;
-                        padding-right: 14px;
-                        spacing: 14px;
-                        alignment: center;
-
-                        Rectangle {
-                            width: 36px;
-                            height: 36px;
-                            border-radius: 18px;
-                            background: Theme.primary;
-
-                            Text {
-                                text: "🎨";
-                                font-size: 18px;
-                                horizontal-alignment: center;
-                                vertical-alignment: center;
-                            }
-                        }
-
-                        VerticalLayout {
-                            alignment: center;
-                            spacing: 1px;
-
-                            Text {
-                                text: @tr("Wallpaper & style");
-                                font-size: 15px;
-                                font-weight: 700;
-                                color: Theme.on-surface;
-                            }
-                            Text {
-                                text: @tr("Choose or scan wallpapers");
-                                font-size: 11px;
-                                color: Theme.on-surface-variant;
-                            }
-                        }
-                    }
-
-                    wp-ta := TouchArea {
-                        clicked => {
-                            root.close();
-                            root.wallpaper-clicked();
-                        }
-                    }
-                }
-
-                // Widgets item
-                Rectangle {
-                    height: 54px;
-                    border-radius: Theme.radius-item;
-                    background: wg-ta.has-hover ? Theme.surface-bright : transparent;
-
-                    HorizontalLayout {
-                        padding-left: 14px;
-                        padding-right: 14px;
-                        spacing: 14px;
-                        alignment: center;
-
-                        Rectangle {
-                            width: 36px;
-                            height: 36px;
-                            border-radius: 18px;
-                            background: Theme.secondary-container;
-
-                            Icon {
-                                x: (parent.width - self.width) / 2;
-                                y: (parent.height - self.height) / 2;
-                                name: "apps";
-                                icon-size: 18px;
-                                icon-color: Theme.on-secondary-container;
-                            }
-                        }
-
-                        VerticalLayout {
-                            alignment: center;
-                            spacing: 1px;
-
-                            Text {
-                                text: @tr("Widgets");
-                                font-size: 15px;
-                                font-weight: 700;
-                                color: Theme.on-surface;
-                            }
-                            Text {
-                                text: @tr("Add clock, system & app widgets");
-                                font-size: 11px;
-                                color: Theme.on-surface-variant;
-                            }
-                        }
-                    }
-
-                    wg-ta := TouchArea {
-                        clicked => {
-                            root.close();
-                            root.widgets-clicked();
-                        }
-                    }
-                }
-
-                // Edit Homescreen item
-                Rectangle {
-                    height: 54px;
-                    border-radius: Theme.radius-item;
-                    background: edit-ta.has-hover ? Theme.surface-bright : transparent;
-
-                    HorizontalLayout {
-                        padding-left: 14px;
-                        padding-right: 14px;
-                        spacing: 14px;
-                        alignment: center;
-
-                        Rectangle {
-                            width: 36px;
-                            height: 36px;
-                            border-radius: 18px;
-                            background: Theme.surface-container;
-
-                            Text {
-                                text: "✏️";
-                                font-size: 18px;
-                                horizontal-alignment: center;
-                                vertical-alignment: center;
-                            }
-                        }
-
-                        VerticalLayout {
-                            alignment: center;
-                            spacing: 1px;
-
-                            Text {
-                                text: @tr("Edit homescreen");
-                                font-size: 15px;
-                                font-weight: 700;
-                                color: Theme.on-surface;
-                            }
-                            Text {
-                                text: @tr("Rearrange apps & shortcuts");
-                                font-size: 11px;
-                                color: Theme.on-surface-variant;
-                            }
-                        }
-                    }
-
-                    edit-ta := TouchArea {
-                        clicked => {
-                            root.close();
-                            root.edit-clicked();
-                        }
-                    }
+                Icon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    name: root.icon-name;
+                    icon-size: 20px;
+                    icon-color: root.icon-fg;
                 }
             }
         }
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 2px;
+
+            Text {
+                text: root.title;
+                font-size: 15px;
+                font-weight: 600;
+                color: Theme.on-surface;
+                overflow: elide;
+            }
+            Text {
+                text: root.subtitle;
+                font-size: 12px;
+                color: Theme.on-surface-variant;
+                overflow: elide;
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                name: "chevron-right";
+                icon-size: 18px;
+                icon-color: Theme.on-surface-variant;
+            }
+        }
+    }
+
+    ta := TouchArea {
+        clicked => { root.clicked(); }
     }
 }
 
-// Full Wallpaper Picker & Manager modal panel
-export component WallpaperPicker inherits Rectangle {
+// Unified animated Material 3 Expressive bottom drawer sheet for homescreen long-press,
+// Wallpaper & style (with Portal image/folder pickers), and Widgets.
+export component HomescreenDrawerSheet inherits Rectangle {
     width: 100%;
     height: 100%;
     in-out property <bool> is-open: false;
+    // 0: Main Menu, 1: Wallpaper & style, 2: Widgets
+    in-out property <int> menu-page: 0;
     in property <string> current-wallpaper-path: "";
     in property <bool> has-wallpaper: false;
     in property <image> current-wallpaper-image;
 
     in property <[WallpaperItem]> wallpapers: [];
     in property <[FolderItem]> folders: [];
-    in property <[FileEntry]> file-entries: [];
-    in property <string> current-browse-path: "/home/nyl";
+    in property <[WidgetTemplateItem]> widget-templates: [];
 
-    // 0: Gallery, 1: File Browser, 2: Folders
-    in-out property <int> active-tab: 0;
-    property <string> selected-filter-folder: "All";
-    property <string> new-folder-input: "";
+    in-out property <bool> clock-widget-container: true;
 
-    callback select-wallpaper(string); // path
+    // 0: Gallery, 1: Scan Folders
+    in-out property <int> wallpaper-tab: 0;
+
+    property <bool> is-landscape: root.width > root.height;
+    property <length> drag-offset-y: 0px;
+
+    changed is-open => {
+        if (!self.is-open) {
+            root.menu-page = 0;
+            root.wallpaper-tab = 0;
+            root.drag-offset-y = 0px;
+        }
+    }
+    property <length> target-sheet-height:
+        root.menu-page == 0
+            ? Math.min(root.height * 0.46, 256px)
+            : (root.menu-page == 1
+                ? (root.is-landscape ? root.height - 28px : Math.min(root.height - 64px, root.height * 0.78))
+                : (root.is-landscape ? root.height - 28px : Math.min(root.height - 64px, root.height * 0.64)));
+
+    callback edit-clicked();
+    callback add-widget(string);
+    callback select-wallpaper(string);
     callback clear-wallpaper();
-    callback browse-to(string); // dir_path
-    callback add-scan-folder(string); // dir_path
-    callback remove-scan-folder(string); // dir_path
+    callback pick-wallpaper-via-portal();
+    callback add-folder-via-portal();
+    callback remove-scan-folder(string);
     callback rescan-wallpapers();
+    callback toggle-clock-widget-container(bool);
     callback close();
 
-    if root.is-open: Rectangle {
-        x: 0px;
-        y: 0px;
-        width: parent.width;
-        height: parent.height;
-        background: Theme.glass-scrim-deep;
-        z: 100;
+    // Scrim backdrop (blocks background taps only when open)
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        visible: root.is-open || sheet.y < parent.height - 2px;
+        background: root.is-open ? Theme.glass-scrim-deep : transparent;
+        z: 95;
 
-        // Dismiss backdrop
-        TouchArea {
-            x: 0px;
-            y: 0px;
-            width: parent.width;
-            height: 110px;
-            clicked => { root.close(); }
+        animate background { duration: 220ms; }
+
+        if root.is-open: TouchArea {
+            width: 100%;
+            height: 100%;
+            clicked => {
+                root.menu-page = 0;
+                root.wallpaper-tab = 0;
+                root.drag-offset-y = 0px;
+                root.close();
+            }
         }
 
-        // Bottom Sheet Container
-        Rectangle {
-            x: 0px;
-            y: 90px;
-            width: parent.width;
-            height: parent.height - 90px;
+        sheet := Rectangle {
+            width: root.is-landscape ? Math.min(parent.width - 64px, 640px) : parent.width;
+            x: (parent.width - self.width) / 2;
+            height: root.target-sheet-height;
+            y: root.is-open ? (parent.height - self.height + root.drag-offset-y) : parent.height;
             border-top-left-radius: Theme.radius-card;
             border-top-right-radius: Theme.radius-card;
             background: Theme.surface-container-high;
@@ -285,644 +178,604 @@ export component WallpaperPicker inherits Rectangle {
             border-color: Theme.specular-rim;
             clip: true;
 
-            // Sheet Drag Pill Handle
-            Rectangle {
-                x: (parent.width - 40px) / 2;
-                y: 10px;
-                width: 40px;
-                height: 4px;
-                border-radius: Theme.radius-pill;
-                background: Theme.outline-variant;
+            animate y, height { duration: 280ms; easing: cubic-bezier(0.05, 0.7, 0.1, 1.0); }
+
+            // Absorb taps inside sheet
+            TouchArea {
+                width: 100%;
+                height: 100%;
             }
 
-            // Header Bar
-            Rectangle {
-                x: 0px;
-                y: 20px;
-                width: parent.width;
-                height: 48px;
+            VerticalLayout {
+                width: 100%;
+                height: 100%;
+                padding-left: 16px;
+                padding-right: 16px;
+                padding-top: 8px;
+                padding-bottom: 16px;
+                spacing: 10px;
 
-                HorizontalLayout {
-                    padding-left: 20px;
-                    padding-right: 20px;
-                    alignment: space-between;
+                // Drag handle pill (supports swipe-down to dismiss)
+                Rectangle {
+                    height: 20px;
+                    background: transparent;
 
-                    VerticalLayout {
-                        alignment: center;
-                        Text {
-                            text: @tr("Wallpaper & Style");
-                            font-size: 20px;
-                            font-weight: 800;
-                            color: Theme.on-surface;
+                    Rectangle {
+                        x: (parent.width - 36px) / 2;
+                        y: 6px;
+                        width: 36px;
+                        height: 4px;
+                        border-radius: Theme.radius-pill;
+                        background: Theme.outline-variant;
+                    }
+
+                    handle-swipe := SwipeGestureHandler {
+                        width: 100%;
+                        height: 100%;
+                        handle-swipe-down: true;
+                        moved => {
+                            let dy = self.current-position.y - self.pressed-position.y;
+                            if (dy > 0px) {
+                                root.drag-offset-y = dy;
+                            }
+                        }
+                        swiped => {
+                            if (root.drag-offset-y > 56px) {
+                                root.drag-offset-y = 0px;
+                                root.close();
+                            } else {
+                                root.drag-offset-y = 0px;
+                            }
+                        }
+                        cancelled => {
+                            root.drag-offset-y = 0px;
+                        }
+                    }
+                }
+
+                // Page 0: Main Long-Press Menu (compact height < half screen)
+                if root.menu-page == 0: VerticalLayout {
+                    spacing: 8px;
+
+                    SheetActionRow {
+                        icon-name: "palette";
+                        icon-bg: Theme.primary-container;
+                        icon-fg: Theme.on-primary-container;
+                        title: @tr("Wallpaper & style");
+                        subtitle: @tr("Pick image, gallery & scan folders");
+                        clicked => {
+                            root.menu-page = 1;
+                            root.rescan-wallpapers();
                         }
                     }
 
-                    // Close Button (✕)
-                    Rectangle {
-                        width: 36px;
-                        height: 36px;
-                        border-radius: 18px;
-                        background: Theme.surface-container-highest;
-
-                        Text {
-                            text: "✕";
-                            font-size: 16px;
-                            font-weight: 700;
-                            color: Theme.on-surface;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
+                    SheetActionRow {
+                        icon-name: "apps";
+                        icon-bg: Theme.secondary-container;
+                        icon-fg: Theme.on-secondary-container;
+                        title: @tr("Widgets");
+                        subtitle: @tr("Clock, system & app widgets");
+                        clicked => {
+                            root.menu-page = 2;
                         }
+                    }
 
-                        TouchArea {
+                    SheetActionRow {
+                        icon-name: "edit";
+                        icon-bg: Theme.tertiary-container;
+                        icon-fg: Theme.on-tertiary-container;
+                        title: @tr("Edit homescreen");
+                        subtitle: @tr("Move apps, resize widgets & folders");
+                        clicked => {
+                            root.close();
+                            root.edit-clicked();
+                        }
+                    }
+                }
+
+                // Submenu Header (Pages 1 & 2)
+                if root.menu-page > 0: HorizontalLayout {
+                    height: 44px;
+                    spacing: 8px;
+
+                    Rectangle {
+                        width: 44px;
+                        height: 44px;
+                        border-radius: 22px;
+                        background: back-ta.pressed ? Theme.surface-container-highest : Theme.surface-container;
+                        Icon {
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                            name: "arrow-back";
+                            icon-size: 20px;
+                            icon-color: Theme.on-surface;
+                        }
+                        back-ta := TouchArea {
+                            clicked => { root.menu-page = 0; }
+                        }
+                    }
+
+                    Text {
+                        horizontal-stretch: 1;
+                        text: root.menu-page == 1 ? @tr("Wallpaper & style") : @tr("Widgets");
+                        font-size: 18px;
+                        font-weight: 700;
+                        color: Theme.on-surface;
+                        vertical-alignment: center;
+                    }
+
+                    Rectangle {
+                        width: 44px;
+                        height: 44px;
+                        border-radius: 22px;
+                        background: close-ta.pressed ? Theme.surface-container-highest : Theme.surface-container;
+                        Icon {
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                            name: "close";
+                            icon-size: 20px;
+                            icon-color: Theme.on-surface;
+                        }
+                        close-ta := TouchArea {
                             clicked => { root.close(); }
                         }
                     }
                 }
-            }
 
-            // Tab Navigation Bar (Gallery, File Browser, Scan Folders)
-            Rectangle {
-                x: 16px;
-                y: 74px;
-                width: parent.width - 32px;
-                height: 42px;
-                border-radius: 21px;
-                background: Theme.surface-container-low;
+                // Page 1: Wallpaper & Style Submenu
+                if root.menu-page == 1: VerticalLayout {
+                    vertical-stretch: 1;
+                    spacing: 10px;
 
-                HorizontalLayout {
-                    spacing: 4px;
-                    padding: 4px;
-
-                    // Gallery Tab
-                    Rectangle {
-                        horizontal-stretch: 1;
-                        border-radius: 17px;
-                        background: root.active-tab == 0 ? Theme.primary : transparent;
-
-                        Text {
-                            text: @tr("🖼️ Gallery");
-                            font-size: 13px;
-                            font-weight: 700;
-                            color: root.active-tab == 0 ? Theme.on-primary : Theme.on-surface;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
-                        }
-
-                        TouchArea {
-                            clicked => { root.active-tab = 0; }
-                        }
-                    }
-
-                    // File Browser Tab
-                    Rectangle {
-                        horizontal-stretch: 1;
-                        border-radius: 17px;
-                        background: root.active-tab == 1 ? Theme.primary : transparent;
-
-                        Text {
-                            text: @tr("📂 Browse");
-                            font-size: 13px;
-                            font-weight: 700;
-                            color: root.active-tab == 1 ? Theme.on-primary : Theme.on-surface;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
-                        }
-
-                        TouchArea {
-                            clicked => { root.active-tab = 1; }
-                        }
-                    }
-
-                    // Folders Tab
-                    Rectangle {
-                        horizontal-stretch: 1;
-                        border-radius: 17px;
-                        background: root.active-tab == 2 ? Theme.primary : transparent;
-
-                        Text {
-                            text: @tr("📁 Folders");
-                            font-size: 13px;
-                            font-weight: 700;
-                            color: root.active-tab == 2 ? Theme.on-primary : Theme.on-surface;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
-                        }
-
-                        TouchArea {
-                            clicked => { root.active-tab = 2; }
-                        }
-                    }
-                }
-            }
-
-            // TAB 0: WALLPAPER GALLERY
-            if root.active-tab == 0: Flickable {
-                x: 0px;
-                y: 126px;
-                width: parent.width;
-                height: parent.height - 126px;
-                content-width: parent.width;
-                content-height: 180px + (((root.wallpapers.length + 1) / 2) * 236px) + 60px;
-
-                // Active Wallpaper Preview Strip
-                Rectangle {
-                    x: 16px;
-                    y: 12px;
-                    width: parent.width - 32px;
-                    height: 90px;
-                    border-radius: 18px;
-                    background: Theme.surface-container;
-                    border-width: 1px;
-                    border-color: Theme.specular-rim;
-                    clip: true;
-
+                    // Segmented Tab Bar
                     HorizontalLayout {
-                        padding: 10px;
-                        spacing: 14px;
-                        alignment: start;
+                        height: 40px;
+                        spacing: 8px;
 
-                        // Small preview image
-                        Rectangle {
-                            width: 52px;
-                            height: 70px;
-                            border-radius: 10px;
-                            background: Theme.surface-container-high;
-                            clip: true;
+                        for tab in [
+                            { idx: 0, label: @tr("Gallery") },
+                            { idx: 1, label: @tr("Scan folders") },
+                        ]: Rectangle {
+                            horizontal-stretch: 1;
+                            border-radius: Theme.radius-pill;
+                            background: root.wallpaper-tab == tab.idx ? Theme.primary-container : Theme.surface-container;
+                            border-width: 1px;
+                            border-color: root.wallpaper-tab == tab.idx ? Theme.primary : Theme.specular-rim;
 
-                            if root.has-wallpaper: Image {
+                            Text {
                                 width: 100%;
                                 height: 100%;
-                                source: root.current-wallpaper-image;
-                                image-fit: cover;
-                            }
-                            if !root.has-wallpaper: Text {
-                                text: "🎨";
-                                font-size: 24px;
-                                horizontal-alignment: center;
-                                vertical-alignment: center;
-                            }
-                        }
-
-                        VerticalLayout {
-                            alignment: center;
-                            spacing: 4px;
-
-                            Text {
-                                text: root.has-wallpaper ? "Current Wallpaper" : "Default Gradient";
-                                font-size: 14px;
-                                font-weight: 700;
-                                color: Theme.on-surface;
-                            }
-                            Text {
-                                text: root.has-wallpaper ? root.current-wallpaper-path : "Penumbra ambient iris theme";
-                                font-size: 11px;
-                                color: Theme.on-surface-variant;
-                                overflow: elide;
-                            }
-                        }
-
-                        // Reset / Clear button
-                        if root.has-wallpaper: Rectangle {
-                            width: 80px;
-                            height: 34px;
-                            border-radius: 17px;
-                            background: Theme.surface-container-high;
-
-                            Text {
-                                text: @tr("Reset");
-                                font-size: 12px;
+                                text: tab.label;
+                                font-size: 13px;
                                 font-weight: 600;
-                                color: #FFB4AB;
+                                color: root.wallpaper-tab == tab.idx ? Theme.on-primary-container : Theme.on-surface;
                                 horizontal-alignment: center;
                                 vertical-alignment: center;
                             }
 
                             TouchArea {
-                                clicked => { root.clear-wallpaper(); }
+                                clicked => { root.wallpaper-tab = tab.idx; }
                             }
                         }
                     }
-                }
 
-                // Scanned Wallpapers Header
-                Rectangle {
-                    x: 16px;
-                    y: 114px;
-                    width: parent.width - 32px;
-                    height: 32px;
+                    // Tab 0: Wallpaper Preview + Portal Pick + Scanned Grid
+                    if root.wallpaper-tab == 0: VerticalLayout {
+                        vertical-stretch: 1;
+                        spacing: 10px;
 
-                    HorizontalLayout {
-                        alignment: space-between;
-
-                        Text {
-                            text: @tr("Available Wallpapers ({})", root.wallpapers.length);
-                            font-size: 16px;
-                            font-weight: 700;
-                            color: Theme.on-surface;
-                            vertical-alignment: center;
-                        }
-
-                        // Rescan button
+                        // Active Wallpaper & Portal Picker Card
                         Rectangle {
-                            width: 86px;
-                            height: 28px;
-                            border-radius: 14px;
-                            background: Theme.surface-container-highest;
-
-                            Text {
-                                text: @tr("🔄 Refresh");
-                                font-size: 11px;
-                                font-weight: 600;
-                                color: Theme.primary;
-                                horizontal-alignment: center;
-                                vertical-alignment: center;
-                            }
-
-                            TouchArea {
-                                clicked => { root.rescan-wallpapers(); }
-                            }
-                        }
-                    }
-                }
-
-                // Empty state
-                if root.wallpapers.length == 0: Rectangle {
-                    x: 16px;
-                    y: 160px;
-                    width: parent.width - 32px;
-                    height: 160px;
-                    border-radius: 16px;
-                    background: Theme.surface-container;
-
-                    VerticalLayout {
-                        alignment: center;
-                        spacing: 8px;
-
-                        Text {
-                            text: @tr("No wallpapers found in scanned folders");
-                            font-size: 14px;
-                            color: Theme.on-surface-variant;
-                            horizontal-alignment: center;
-                        }
-                        Text {
-                            text: @tr("Use Browse tab or add folders in the Folders tab");
-                            font-size: 12px;
-                            color: Theme.primary;
-                            horizontal-alignment: center;
-                        }
-                    }
-                }
-
-                // Two-Column Grid of Wallpaper Cards
-                for wp[idx] in root.wallpapers: Rectangle {
-                    property <int> grid-col: Math.mod(idx, 2);
-                    property <int> grid-row: Math.floor(idx / 2);
-                    property <length> card-width: (root.width - 48px) / 2;
-
-                    x: 16px + (self.grid-col * (self.card-width + 16px));
-                    y: 160px + (self.grid-row * 236px);
-                    width: self.card-width;
-                    height: 220px;
-                    border-radius: 18px;
-                    background: Theme.surface-container-low;
-                    border-width: wp.path == root.current-wallpaper-path ? 3px : 1px;
-                    border-color: wp.path == root.current-wallpaper-path ? Theme.primary : #ffffff18;
-                    clip: true;
-
-                    Image {
-                        x: 0px;
-                        y: 0px;
-                        width: 100%;
-                        height: 100%;
-                        source: wp.thumbnail;
-                        image-fit: cover;
-                    }
-
-                    // Bottom gradient card label
-                    Rectangle {
-                        x: 0px;
-                        y: parent.height - 48px;
-                        width: parent.width;
-                        height: 48px;
-                        background: Theme.glass-scrim-deep;
-
-                        VerticalLayout {
-                            padding-left: 10px;
-                            padding-right: 10px;
-                            alignment: center;
-                            spacing: 2px;
-
-                            Text {
-                                text: wp.name;
-                                font-size: 11px;
-                                font-weight: 700;
-                                color: #FFFFFF;
-                                overflow: elide;
-                            }
-                            Text {
-                                text: wp.folder;
-                                font-size: 9px;
-                                color: #AAAAAA;
-                                overflow: elide;
-                            }
-                        }
-                    }
-
-                    // Active checkmark badge
-                    if wp.path == root.current-wallpaper-path: Rectangle {
-                        x: parent.width - 32px;
-                        y: 10px;
-                        width: 22px;
-                        height: 22px;
-                        border-radius: 11px;
-                        background: Theme.primary;
-
-                        Text {
-                            text: "✓";
-                            font-size: 13px;
-                            font-weight: 900;
-                            color: Theme.on-primary;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
-                        }
-                    }
-
-                    TouchArea {
-                        clicked => {
-                            root.select-wallpaper(wp.path);
-                        }
-                    }
-                }
-            }
-
-            // TAB 1: FILE BROWSER
-            if root.active-tab == 1: Rectangle {
-                x: 0px;
-                y: 126px;
-                width: parent.width;
-                height: parent.height - 126px;
-
-                // Path Header Bar with Up button
-                Rectangle {
-                    x: 16px;
-                    y: 6px;
-                    width: parent.width - 32px;
-                    height: 40px;
-                    border-radius: 12px;
-                    background: Theme.surface-container;
-
-                    HorizontalLayout {
-                        padding-left: 10px;
-                        padding-right: 10px;
-                        spacing: 8px;
-                        alignment: start;
-
-                        // Up Button
-                        Rectangle {
-                            width: 32px;
-                            height: 28px;
-                            border-radius: 6px;
-                            background: Theme.surface-container-high;
-
-                            Text {
-                                text: "⬆ ..";
-                                font-size: 12px;
-                                font-weight: 700;
-                                color: Theme.primary;
-                                horizontal-alignment: center;
-                                vertical-alignment: center;
-                            }
-
-                            TouchArea {
-                                clicked => {
-                                    root.browse-to("..");
-                                }
-                            }
-                        }
-
-                        Text {
-                            text: root.current-browse-path;
-                            font-size: 12px;
-                            color: Theme.on-surface;
-                            vertical-alignment: center;
-                            overflow: elide;
-                        }
-                    }
-                }
-
-                // Add Current Folder Action Strip
-                Rectangle {
-                    x: 16px;
-                    y: 52px;
-                    width: parent.width - 32px;
-                    height: 34px;
-                    border-radius: 10px;
-                    background: #25407033;
-                    border-width: 1px;
-                    border-color: Theme.primary;
-
-                    HorizontalLayout {
-                        alignment: center;
-                        spacing: 8px;
-
-                        Text {
-                            text: @tr("➕ Add this folder to Wallpaper Scan Library");
-                            font-size: 12px;
-                            font-weight: 700;
-                            color: Theme.primary;
-                            vertical-alignment: center;
-                        }
-                    }
-
-                    TouchArea {
-                        clicked => {
-                            root.add-scan-folder(root.current-browse-path);
-                        }
-                    }
-                }
-
-                // File list
-                Flickable {
-                    x: 16px;
-                    y: 94px;
-                    width: parent.width - 32px;
-                    height: parent.height - 100px;
-                    content-width: parent.width - 32px;
-                    content-height: root.file-entries.length * 48px + 30px;
-
-                    VerticalLayout {
-                        spacing: 4px;
-
-                        for file in root.file-entries: Rectangle {
-                            height: 44px;
-                            border-radius: 10px;
-                            background: file.is-dir ? #1C1824 : #17141E;
+                            height: 82px;
+                            border-radius: Theme.radius-item;
+                            background: Theme.surface-container;
+                            border-width: 1px;
+                            border-color: Theme.specular-rim;
 
                             HorizontalLayout {
-                                padding-left: 12px;
-                                padding-right: 12px;
-                                spacing: 10px;
-                                alignment: space-between;
-
-                                HorizontalLayout {
-                                    spacing: 10px;
-                                    alignment: start;
-
-                                    Text {
-                                        text: file.is-dir ? "📁" : (file.is-image ? "🖼️" : "📄");
-                                        font-size: 16px;
-                                        vertical-alignment: center;
-                                    }
-
-                                    Text {
-                                        text: file.name;
-                                        font-size: 13px;
-                                        font-weight: file.is-dir ? 700 : 500;
-                                        color: file.is-image ? Theme.primary : Theme.on-surface;
-                                        vertical-alignment: center;
-                                        overflow: elide;
-                                    }
-                                }
-
-                                Text {
-                                    text: file.size-str;
-                                    font-size: 11px;
-                                    color: Theme.on-surface-variant;
-                                    vertical-alignment: center;
-                                }
-                            }
-
-                            TouchArea {
-                                clicked => {
-                                    if (file.is-dir) {
-                                        root.browse-to(file.path);
-                                    } else if (file.is-image) {
-                                        root.select-wallpaper(file.path);
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // TAB 2: SCAN FOLDERS MANAGEMENT
-            if root.active-tab == 2: Flickable {
-                x: 0px;
-                y: 126px;
-                width: parent.width;
-                height: parent.height - 126px;
-                content-width: parent.width;
-                content-height: root.folders.length * 70px + 200px;
-
-                VerticalLayout {
-                    padding: 16px;
-                    spacing: 14px;
-
-                    Text {
-                        text: @tr("Wallpaper Scan Directories");
-                        font-size: 16px;
-                        font-weight: 700;
-                        color: Theme.on-surface;
-                    }
-
-                    Text {
-                        text: @tr("Penumbra automatically scans these directories (and subfolders) for wallpaper images.");
-                        font-size: 12px;
-                        color: Theme.on-surface-variant;
-                    }
-
-                    // Folder Cards List
-                    for folder in root.folders: Rectangle {
-                        height: 60px;
-                        border-radius: 14px;
-                        background: Theme.surface-container;
-                        border-width: 1px;
-                        border-color: Theme.specular-rim;
-
-                        HorizontalLayout {
-                            padding-left: 14px;
-                            padding-right: 14px;
-                            spacing: 12px;
-                            alignment: space-between;
-
-                            HorizontalLayout {
+                                padding: 10px;
                                 spacing: 12px;
-                                alignment: start;
 
-                                Text {
-                                    text: "📁";
-                                    font-size: 22px;
-                                    vertical-alignment: center;
+                                Rectangle {
+                                    width: 46px;
+                                    height: 62px;
+                                    border-radius: 10px;
+                                    background: Theme.surface-container-lowest;
+                                    clip: true;
+
+                                    if root.has-wallpaper: Image {
+                                        width: 100%;
+                                        height: 100%;
+                                        source: root.current-wallpaper-image;
+                                        image-fit: cover;
+                                    }
+                                    if !root.has-wallpaper: Icon {
+                                        x: (parent.width - self.width) / 2;
+                                        y: (parent.height - self.height) / 2;
+                                        name: "image";
+                                        icon-size: 22px;
+                                        icon-color: Theme.on-surface-variant;
+                                    }
                                 }
 
                                 VerticalLayout {
+                                    horizontal-stretch: 1;
                                     alignment: center;
                                     spacing: 2px;
-
                                     Text {
-                                        text: folder.path;
-                                        font-size: 13px;
+                                        text: root.has-wallpaper ? @tr("Active wallpaper") : @tr("Default theme backdrop");
+                                        font-size: 14px;
                                         font-weight: 600;
                                         color: Theme.on-surface;
                                         overflow: elide;
                                     }
-
                                     Text {
-                                        text: folder.is-custom ? "Custom Library Folder" : "System / User Backgrounds";
-                                        font-size: 10px;
-                                        color: folder.is-custom ? Theme.primary : Theme.on-surface-variant;
+                                        text: root.has-wallpaper ? root.current-wallpaper-path : @tr("Dynamic Monet palette");
+                                        font-size: 11px;
+                                        color: Theme.on-surface-variant;
+                                        overflow: elide;
+                                    }
+                                }
+
+                                Rectangle {
+                                    y: (parent.height - self.height) / 2;
+                                    height: 44px;
+                                    width: pick-layout.preferred-width;
+                                    border-radius: 22px;
+                                    background: pick-ta.pressed ? Theme.primary.darker(0.1) : Theme.primary;
+
+                                    pick-layout := HorizontalLayout {
+                                        padding-left: 14px;
+                                        padding-right: 14px;
+                                        spacing: 6px;
+                                        Icon {
+                                            y: (parent.height - self.height) / 2;
+                                            name: "image";
+                                            icon-size: 16px;
+                                            icon-color: Theme.on-primary;
+                                        }
+                                        pick-lbl := Text {
+                                            text: @tr("Pick");
+                                            font-size: 13px;
+                                            font-weight: 600;
+                                            color: Theme.on-primary;
+                                            vertical-alignment: center;
+                                        }
+                                    }
+
+                                    pick-ta := TouchArea {
+                                        clicked => { root.pick-wallpaper-via-portal(); }
+                                    }
+                                }
+
+                                if root.has-wallpaper: Rectangle {
+                                    y: (parent.height - self.height) / 2;
+                                    width: 44px;
+                                    height: 44px;
+                                    border-radius: 22px;
+                                    background: reset-ta.pressed ? Theme.surface-container-highest : Theme.surface-container-low;
+
+                                    Icon {
+                                        x: (parent.width - self.width) / 2;
+                                        y: (parent.height - self.height) / 2;
+                                        name: "delete";
+                                        icon-size: 18px;
+                                        icon-color: Theme.on-surface-variant;
+                                    }
+
+                                    reset-ta := TouchArea {
+                                        clicked => { root.clear-wallpaper(); }
                                     }
                                 }
                             }
+                        }
 
-                            // Remove button for custom folders
-                            if folder.is-custom: Rectangle {
-                                width: 32px;
-                                height: 32px;
-                                border-radius: 16px;
-                                background: #351C22;
+                        // Clock Widget Background Style (Container vs Transparent)
+                        Rectangle {
+                            height: 48px;
+                            border-radius: Theme.radius-item;
+                            background: Theme.surface-container;
+                            border-width: 1px;
+                            border-color: Theme.specular-rim;
+
+                            HorizontalLayout {
+                                padding-left: 14px;
+                                padding-right: 8px;
+                                spacing: 8px;
 
                                 Text {
-                                    text: "🗑️";
-                                    font-size: 14px;
-                                    horizontal-alignment: center;
+                                    horizontal-stretch: 1;
+                                    text: @tr("Clock widget");
+                                    font-size: 13px;
+                                    font-weight: 600;
+                                    color: Theme.on-surface;
                                     vertical-alignment: center;
+                                }
+
+                                for opt in [
+                                    { container: true, label: @tr("Container") },
+                                    { container: false, label: @tr("Transparent") },
+                                ]: Rectangle {
+                                    y: (parent.height - self.height) / 2;
+                                    height: 34px;
+                                    width: opt-lbl.preferred-width + 20px;
+                                    border-radius: Theme.radius-pill;
+                                    background: root.clock-widget-container == opt.container ? Theme.primary-container : Theme.surface-container-high;
+                                    border-width: 1px;
+                                    border-color: root.clock-widget-container == opt.container ? Theme.primary : Theme.specular-rim;
+
+                                    opt-lbl := Text {
+                                        width: 100%;
+                                        height: 100%;
+                                        text: opt.label;
+                                        font-size: 12px;
+                                        font-weight: 600;
+                                        color: root.clock-widget-container == opt.container ? Theme.on-primary-container : Theme.on-surface-variant;
+                                        horizontal-alignment: center;
+                                        vertical-alignment: center;
+                                    }
+
+                                    TouchArea {
+                                        clicked => {
+                                            root.clock-widget-container = opt.container;
+                                            root.toggle-clock-widget-container(opt.container);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        if root.wallpapers.length == 0: Rectangle {
+                            vertical-stretch: 1;
+                            Text {
+                                width: 100%;
+                                height: 100%;
+                                text: @tr("No wallpapers found in scan folders");
+                                font-size: 13px;
+                                color: Theme.on-surface-variant;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        if root.wallpapers.length > 0: Flickable {
+                            vertical-stretch: 1;
+                            property <int> cols: root.is-landscape ? 4 : 3;
+                            property <length> card-w: (self.width - (self.cols - 1) * 10px) / self.cols;
+                            property <length> card-h: self.card-w * 1.45;
+                            content-height: Math.ceil(root.wallpapers.length / self.cols) * (self.card-h + 10px) + 12px;
+
+                            for wp[idx] in root.wallpapers: Rectangle {
+                                property <int> c: Math.mod(idx, parent.cols);
+                                property <int> r: Math.floor(idx / parent.cols);
+                                property <bool> is-current: wp.path == root.current-wallpaper-path;
+
+                                x: self.c * (parent.card-w + 10px);
+                                y: self.r * (parent.card-h + 10px);
+                                width: parent.card-w;
+                                height: parent.card-h;
+                                border-radius: Theme.radius-item;
+                                background: Theme.surface-container;
+                                border-width: self.is-current ? 2.5px : 1px;
+                                border-color: self.is-current ? Theme.primary : Theme.specular-rim;
+                                clip: true;
+
+                                Image {
+                                    width: 100%;
+                                    height: 100%;
+                                    source: wp.thumbnail;
+                                    image-fit: cover;
+                                }
+
+                                if self.is-current: Rectangle {
+                                    x: parent.width - 30px;
+                                    y: 8px;
+                                    width: 22px;
+                                    height: 22px;
+                                    border-radius: 11px;
+                                    background: Theme.primary;
+                                    Icon {
+                                        x: (parent.width - self.width) / 2;
+                                        y: (parent.height - self.height) / 2;
+                                        name: "check";
+                                        icon-size: 14px;
+                                        icon-color: Theme.on-primary;
+                                    }
                                 }
 
                                 TouchArea {
                                     clicked => {
-                                        root.remove-scan-folder(folder.path);
+                                        root.select-wallpaper(wp.path);
+                                        root.close();
                                     }
                                 }
                             }
                         }
                     }
 
-                    // Browse & Add new folder prompt
-                    Rectangle {
-                        height: 50px;
-                        border-radius: 14px;
-                        background: #25407033;
-                        border-width: 1px;
-                        border-color: Theme.primary;
+                    // Tab 1: Scan Folders (Portal Folder Picker + Delete)
+                    if root.wallpaper-tab == 1: VerticalLayout {
+                        vertical-stretch: 1;
+                        spacing: 10px;
 
                         HorizontalLayout {
-                            alignment: center;
+                            height: 44px;
                             spacing: 8px;
 
-                            Text {
-                                text: @tr("📂 Browse File System to Add Folder");
-                                font-size: 14px;
-                                font-weight: 700;
-                                color: Theme.primary;
-                                vertical-alignment: center;
+                            Rectangle {
+                                horizontal-stretch: 1;
+                                height: 44px;
+                                border-radius: 22px;
+                                background: addf-ta.pressed ? Theme.primary.darker(0.1) : Theme.primary;
+
+                                HorizontalLayout {
+                                    alignment: center;
+                                    spacing: 8px;
+                                    Icon {
+                                        y: (parent.height - self.height) / 2;
+                                        name: "create-folder";
+                                        icon-size: 18px;
+                                        icon-color: Theme.on-primary;
+                                    }
+                                    Text {
+                                        text: @tr("Add folder");
+                                        font-size: 13px;
+                                        font-weight: 600;
+                                        color: Theme.on-primary;
+                                        vertical-alignment: center;
+                                    }
+                                }
+
+                                addf-ta := TouchArea {
+                                    clicked => { root.add-folder-via-portal(); }
+                                }
+                            }
+
+                            Rectangle {
+                                width: 44px;
+                                height: 44px;
+                                border-radius: 22px;
+                                background: rescan-ta.pressed ? Theme.surface-container-highest : Theme.surface-container;
+                                border-width: 1px;
+                                border-color: Theme.specular-rim;
+
+                                Icon {
+                                    x: (parent.width - self.width) / 2;
+                                    y: (parent.height - self.height) / 2;
+                                    name: "refresh";
+                                    icon-size: 20px;
+                                    icon-color: Theme.on-surface;
+                                }
+
+                                rescan-ta := TouchArea {
+                                    clicked => { root.rescan-wallpapers(); }
+                                }
                             }
                         }
 
-                        TouchArea {
-                            clicked => {
-                                root.active-tab = 1;
+                        Flickable {
+                            vertical-stretch: 1;
+                            content-height: folder-list.preferred-height;
+
+                            folder-list := VerticalLayout {
+                                spacing: 8px;
+
+                                for f in root.folders: Rectangle {
+                                    height: 54px;
+                                    border-radius: Theme.radius-item;
+                                    background: Theme.surface-container;
+                                    border-width: 1px;
+                                    border-color: Theme.specular-rim;
+
+                                    HorizontalLayout {
+                                        padding-left: 12px;
+                                        padding-right: 6px;
+                                        spacing: 10px;
+
+                                        Icon {
+                                            y: (parent.height - self.height) / 2;
+                                            name: "folder";
+                                            icon-size: 20px;
+                                            icon-color: Theme.primary;
+                                        }
+
+                                        Text {
+                                            horizontal-stretch: 1;
+                                            text: f.path;
+                                            font-size: 13px;
+                                            color: Theme.on-surface;
+                                            vertical-alignment: center;
+                                            overflow: elide;
+                                        }
+
+                                        Rectangle {
+                                            y: (parent.height - self.height) / 2;
+                                            width: 44px;
+                                            height: 44px;
+                                            border-radius: 22px;
+                                            background: del-ta.pressed ? Theme.error-container : transparent;
+
+                                            Icon {
+                                                x: (parent.width - self.width) / 2;
+                                                y: (parent.height - self.height) / 2;
+                                                name: "delete";
+                                                icon-size: 18px;
+                                                icon-color: del-ta.pressed ? Theme.on-error-container : Theme.on-surface-variant;
+                                            }
+
+                                            del-ta := TouchArea {
+                                                clicked => { root.remove-scan-folder(f.path); }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Page 2: Widgets Submenu
+                if root.menu-page == 2: Flickable {
+                    vertical-stretch: 1;
+                    content-height: widget-list.preferred-height;
+
+                    widget-list := VerticalLayout {
+                        spacing: 8px;
+
+                        for t in root.widget-templates: Rectangle {
+                            height: 62px;
+                            border-radius: Theme.radius-item;
+                            background: wt-ta.pressed ? Theme.surface-container-highest : Theme.surface-container;
+                            border-width: 1px;
+                            border-color: Theme.specular-rim;
+
+                            HorizontalLayout {
+                                padding-left: 14px;
+                                padding-right: 14px;
+                                spacing: 12px;
+
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    alignment: center;
+                                    spacing: 2px;
+                                    Text {
+                                        text: t.title;
+                                        font-size: 15px;
+                                        font-weight: 600;
+                                        color: Theme.on-surface;
+                                        overflow: elide;
+                                    }
+                                    Text {
+                                        text: t.subtitle + " • " + t.cols + "×" + t.rows;
+                                        font-size: 12px;
+                                        color: Theme.on-surface-variant;
+                                        overflow: elide;
+                                    }
+                                }
+
+                                VerticalLayout {
+                                    alignment: center;
+                                    Rectangle {
+                                        width: 34px;
+                                        height: 34px;
+                                        border-radius: 17px;
+                                        background: Theme.primary-container;
+                                        Icon {
+                                            x: (parent.width - self.width) / 2;
+                                            y: (parent.height - self.height) / 2;
+                                            name: "plus";
+                                            icon-size: 18px;
+                                            icon-color: Theme.on-primary-container;
+                                        }
+                                    }
+                                }
+                            }
+
+                            wt-ta := TouchArea {
+                                clicked => {
+                                    root.add-widget(t.provider-id);
+                                    root.close();
+                                }
                             }
                         }
                     }

@@ -4,6 +4,9 @@ import { WidgetItem, WidgetTemplateItem } from "app_item.slint";
 
 export component WidgetCard inherits Rectangle {
     in property <WidgetItem> widget;
+    in property <string> time-text: "";
+    in property <string> date-text: "";
+    in property <bool> clock-widget-container: true;
     in property <bool> is-editing: false;
     in property <length> grid-col-w: 90px;
     in property <length> grid-row-h: 96px;
@@ -13,6 +16,7 @@ export component WidgetCard inherits Rectangle {
     callback remove-clicked();
     callback moved(int, int);
     callback rect-changed(int, int, int, int); // x, y, cols, rows
+    callback toggle-clock-container();
 
     out property <length> drag-dx: 0px;
     out property <length> drag-dy: 0px;
@@ -21,31 +25,44 @@ export component WidgetCard inherits Rectangle {
     out property <length> resize-dw: 0px;
     out property <length> resize-dh: 0px;
 
-    property <bool> is-transparent: root.widget.kind == "clock";
+    property <bool> is-clock: root.widget.kind == "clock";
+    property <bool> show-clock-container: root.is-clock && root.clock-widget-container;
+    property <bool> is-transparent-clock: root.is-clock && !root.clock-widget-container;
 
     border-radius: Theme.radius-card;
-    background: root.is-transparent
-        ? (root.is-editing ? Theme.surface-container.with-alpha(0.28) : transparent)
-        : (w-ta.pressed ? Theme.surface-container-highest.with-alpha(0.84) : Theme.surface-container-high.with-alpha(0.74));
-    border-width: root.is-editing ? 2px : (root.is-transparent ? 0px : 1px);
-    border-color: root.is-editing ? Theme.primary : Theme.specular-rim-active;
-    drop-shadow-blur: root.is-transparent ? 0px : 12px;
-    drop-shadow-offset-y: root.is-transparent ? 0px : 4px;
-    drop-shadow-color: root.is-transparent ? transparent : #00000044;
+    background: root.show-clock-container
+        ? (root.is-editing
+            ? Theme.surface-container.with-alpha(0.62)
+            : (w-ta.pressed ? Theme.surface-container-low.with-alpha(0.68) : Theme.surface-container-lowest.with-alpha(0.48)))
+        : (root.is-transparent-clock
+            ? (root.is-editing ? Theme.surface-container.with-alpha(0.28) : transparent)
+            : (w-ta.pressed ? Theme.surface-container-highest.with-alpha(0.84) : Theme.surface-container-high.with-alpha(0.74)));
+    border-width: root.is-editing ? 2px : (root.is-transparent-clock ? 0px : 1px);
+    border-color: root.is-editing ? Theme.primary : (root.show-clock-container ? Theme.primary.with-alpha(0.32) : Theme.specular-rim-active);
+    drop-shadow-blur: root.is-transparent-clock ? 0px : (root.show-clock-container ? 16px : 12px);
+    drop-shadow-offset-y: root.is-transparent-clock ? 0px : 4px;
+    drop-shadow-color: root.is-transparent-clock ? transparent : (root.show-clock-container ? #00000055 : #00000044);
 
     w-ta := TouchArea {
         property <float> start-x: 0.0;
         property <float> start-y: 0.0;
         property <bool> is-down: false;
+        property <bool> has-dragged: false;
 
         pointer-event(ev) => {
             if (ev.kind == PointerEventKind.down) {
                 self.start-x = self.mouse-x / 1px;
                 self.start-y = self.mouse-y / 1px;
                 self.is-down = true;
+                self.has-dragged = false;
             } else if (ev.kind == PointerEventKind.move && self.is-down && root.is-editing) {
-                root.drag-dx = (self.mouse-x / 1px - self.start-x) * 1px;
-                root.drag-dy = (self.mouse-y / 1px - self.start-y) * 1px;
+                let dx = self.mouse-x / 1px - self.start-x;
+                let dy = self.mouse-y / 1px - self.start-y;
+                if (Math.abs(dx) > 6.0 || Math.abs(dy) > 6.0) {
+                    self.has-dragged = true;
+                }
+                root.drag-dx = dx * 1px;
+                root.drag-dy = dy * 1px;
             } else if (ev.kind == PointerEventKind.up || ev.kind == PointerEventKind.cancel) {
                 if (self.is-down && root.is-editing) {
                     let dx-cells = Math.round(root.drag-dx / Math.max(1px, root.grid-col-w));
@@ -64,13 +81,15 @@ export component WidgetCard inherits Rectangle {
         clicked => {
             if (!root.is-editing) {
                 root.clicked();
+            } else if (root.is-clock && !self.has-dragged) {
+                root.toggle-clock-container();
             }
         }
     }
 
     HorizontalLayout {
-        padding-left: root.is-transparent ? 8px : 16px;
-        padding-right: root.is-transparent ? 8px : 16px;
+        padding-left: root.is-clock ? 18px : 16px;
+        padding-right: root.is-clock ? 18px : 16px;
         padding-top: 8px;
         padding-bottom: 8px;
         spacing: 12px;
@@ -80,27 +99,109 @@ export component WidgetCard inherits Rectangle {
             alignment: center;
             spacing: 2px;
 
-            if !root.is-transparent: Text {
+            if !root.is-clock: Text {
                 text: root.widget.title;
                 font-size: 12px;
                 font-weight: 700;
                 color: Theme.primary;
                 overflow: elide;
             }
-            Text {
+            if root.is-clock: Rectangle {
+                height: time-fg.preferred-height;
+                // Soft dark halo & drop shadow so Monet-tinted text stays legible on white/bright wallpapers
+                if root.is-transparent-clock: Text {
+                    x: -1px;
+                    y: 0px;
+                    width: parent.width;
+                    text: root.time-text != "" ? root.time-text : root.widget.value;
+                    font-size: 42px;
+                    font-weight: 800;
+                    letter-spacing: -1px;
+                    horizontal-alignment: center;
+                    color: #00000077;
+                    overflow: elide;
+                }
+                if root.is-transparent-clock: Text {
+                    x: 1px;
+                    y: 2px;
+                    width: parent.width;
+                    text: root.time-text != "" ? root.time-text : root.widget.value;
+                    font-size: 42px;
+                    font-weight: 800;
+                    letter-spacing: -1px;
+                    horizontal-alignment: center;
+                    color: #000000AA;
+                    overflow: elide;
+                }
+                time-fg := Text {
+                    width: parent.width;
+                    text: root.time-text != "" ? root.time-text : root.widget.value;
+                    font-size: 42px;
+                    font-weight: 800;
+                    letter-spacing: -1px;
+                    horizontal-alignment: center;
+                    color: root.is-transparent-clock ? Theme.on-primary-container : Theme.on-surface;
+                    overflow: elide;
+                }
+            }
+            if !root.is-clock: Text {
                 text: root.widget.value != "" ? root.widget.value : root.widget.subtitle;
-                font-size: root.is-transparent ? 42px : (root.widget.value != "" ? 22px : 14px);
-                font-weight: root.is-transparent ? 800 : 700;
-                color: root.is-transparent ? #ffffff : Theme.on-surface;
+                font-size: root.widget.value != "" ? 22px : 14px;
+                font-weight: 700;
+                color: Theme.on-surface;
                 overflow: elide;
             }
-            if root.widget.value != "" && root.widget.subtitle != "": Text {
+            if root.is-clock && (root.date-text != "" || root.widget.subtitle != ""): Rectangle {
+                height: date-fg.preferred-height;
+                if root.is-transparent-clock: Text {
+                    x: 0px;
+                    y: 1.5px;
+                    width: parent.width;
+                    text: root.date-text != "" ? root.date-text : root.widget.subtitle;
+                    font-size: 14px;
+                    font-weight: 600;
+                    horizontal-alignment: center;
+                    color: #000000AA;
+                    overflow: elide;
+                }
+                date-fg := Text {
+                    width: parent.width;
+                    text: root.date-text != "" ? root.date-text : root.widget.subtitle;
+                    font-size: 14px;
+                    font-weight: 600;
+                    horizontal-alignment: center;
+                    color: Theme.primary;
+                    overflow: elide;
+                }
+            }
+            if !root.is-clock && root.widget.value != "" && root.widget.subtitle != "": Text {
                 text: root.widget.subtitle;
-                font-size: root.is-transparent ? 14px : 11px;
-                font-weight: root.is-transparent ? 600 : 400;
-                color: root.is-transparent ? #ffffffDD : Theme.on-surface-variant;
+                font-size: 11px;
+                font-weight: 400;
+                color: Theme.on-surface-variant;
                 overflow: elide;
             }
+        }
+    }
+
+    // Edit-mode tap hint pill for clock widget (Container <-> Transparent)
+    if root.is-editing && root.is-clock: Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: parent.height - 24px;
+        width: style-hint.preferred-width + 16px;
+        height: 20px;
+        border-radius: 10px;
+        background: Theme.primary-container.with-alpha(0.92);
+        border-width: 1px;
+        border-color: Theme.primary;
+
+        style-hint := Text {
+            text: root.clock-widget-container ? @tr("Container") : @tr("Transparent");
+            font-size: 10px;
+            font-weight: 700;
+            color: Theme.on-primary-container;
+            horizontal-alignment: center;
+            vertical-alignment: center;
         }
     }
 
