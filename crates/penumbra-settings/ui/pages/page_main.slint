@@ -413,7 +413,39 @@ export component PageMain inherits Rectangle {
                     }
                 }
 
-                // Card Group 3: Sound & Modes
+                // Card Group 3: Battery & Storage (Android 16/17 + COSMIC top-level order)
+                SettingsSectionCard {
+                    VerticalLayout {
+                        padding-top: 4px;
+                        padding-bottom: 4px;
+
+                        SettingsTile {
+                            icon-name: "battery";
+                            icon-bg: #a3e8b0; // pastel mint green
+                            icon-tint: #073919; // deep pine green
+                            title: @tr("Battery");
+                            subtitle: root.battery-status;
+                            show-chevron: false;
+                            is-first: true;
+                            is-last: false;
+                            clicked => { root.navigate-to("battery"); }
+                        }
+
+                        SettingsTile {
+                            icon-name: "storage";
+                            icon-bg: #f9d868;
+                            icon-tint: #3b2e00;
+                            title: @tr("Storage");
+                            subtitle: root.storage-summary;
+                            show-chevron: false;
+                            is-first: false;
+                            is-last: true;
+                            clicked => { root.navigate-to("storage"); }
+                        }
+                    }
+                }
+
+                // Card Group 4: Sound, Display & Personalization
                 SettingsSectionCard {
                     VerticalLayout {
                         padding-top: 4px;
@@ -439,17 +471,9 @@ export component PageMain inherits Rectangle {
                             subtitle: @tr("Do Not Disturb, quiet hours");
                             show-chevron: false;
                             is-first: false;
-                            is-last: true;
+                            is-last: false;
                             clicked => { root.navigate-to("notifications"); }
                         }
-                    }
-                }
-
-                // Card Group 4: Display & Wallpaper
-                SettingsSectionCard {
-                    VerticalLayout {
-                        padding-top: 4px;
-                        padding-bottom: 4px;
 
                         SettingsTile {
                             icon-name: "brightness";
@@ -458,7 +482,7 @@ export component PageMain inherits Rectangle {
                             title: @tr("Display");
                             subtitle: @tr("Dark theme, font size, touch controls");
                             show-chevron: false;
-                            is-first: true;
+                            is-first: false;
                             is-last: false;
                             clicked => { root.navigate-to("display"); }
                         }
@@ -497,39 +521,7 @@ export component PageMain inherits Rectangle {
                     }
                 }
 
-                // Card Group 6: Storage & Battery
-                SettingsSectionCard {
-                    VerticalLayout {
-                        padding-top: 4px;
-                        padding-bottom: 4px;
-
-                        SettingsTile {
-                            icon-name: "storage";
-                            icon-bg: #f9d868;
-                            icon-tint: #3b2e00;
-                            title: @tr("Storage");
-                            subtitle: root.storage-summary;
-                            show-chevron: false;
-                            is-first: true;
-                            is-last: false;
-                            clicked => { root.navigate-to("storage"); }
-                        }
-
-                        SettingsTile {
-                            icon-name: "battery";
-                            icon-bg: #a3e8b0; // pastel mint green
-                            icon-tint: #073919; // deep pine green
-                            title: @tr("Battery");
-                            subtitle: root.battery-status;
-                            show-chevron: false;
-                            is-first: false;
-                            is-last: true;
-                            clicked => { root.navigate-to("battery"); }
-                        }
-                    }
-                }
-
-                // System, Time & About Phone
+                // Card Group 6: Input, System & About Phone
                 SettingsSectionCard {
                     VerticalLayout {
                         padding-top: 4px;

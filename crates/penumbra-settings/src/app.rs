@@ -1120,6 +1120,72 @@ pub fn setup_app(
         });
     }
 
+    {
+        let weak_win = window.as_weak();
+        window.on_add_folder_via_portal(move || {
+            let weak_win = weak_win.clone();
+            let wayland_display = std::env::var("WAYLAND_DISPLAY")
+                .unwrap_or_else(|_| "wayland-penumbra-0".to_string());
+            std::thread::spawn(move || {
+                match std::process::Command::new("penumbra-files")
+                    .args(["--chooser", "folder", "--title", "Select Wallpaper Folder"])
+                    .env("WAYLAND_DISPLAY", &wayland_display)
+                    .output()
+                {
+                    Ok(o) if o.status.success() => {
+                        let chosen = String::from_utf8_lossy(&o.stdout)
+                            .lines()
+                            .last()
+                            .map(|s| s.trim().to_string())
+                            .unwrap_or_default();
+                        info!("Settings: Folder chooser returned {:?}", chosen);
+                        if !chosen.is_empty() {
+                            let _ = slint::invoke_from_event_loop(move || {
+                                if let Some(ui) = weak_win.upgrade() {
+                                    ui.invoke_add_wallpaper_folder(chosen.into());
+                                }
+                            });
+                        }
+                    }
+                    Ok(o) => {
+                        warn!(
+                            "Settings: Folder chooser exited with {}: {}",
+                            o.status,
+                            String::from_utf8_lossy(&o.stderr).trim()
+                        );
+                    }
+                    Err(e) => {
+                        warn!("Settings: Failed to spawn penumbra-files folder chooser: {}", e);
+                    }
+                }
+            });
+        });
+    }
+
+    // Watch layout.json mtime so changes made in Homescreen Drawer reflect in Settings
+    let wp_sync_timer = slint::Timer::default();
+    {
+        let reload = Rc::clone(&reload_wallpapers);
+        let cfg_path = std::env::var("XDG_CONFIG_HOME")
+            .ok()
+            .filter(|s| !s.is_empty())
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|| {
+                std::path::PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| "/tmp".into()))
+                    .join(".config")
+            })
+            .join("penumbra")
+            .join("layout.json");
+        let mut last_mtime = std::fs::metadata(&cfg_path).and_then(|m| m.modified()).ok();
+        wp_sync_timer.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(1200), move || {
+            let cur = std::fs::metadata(&cfg_path).and_then(|m| m.modified()).ok();
+            if cur != last_mtime {
+                last_mtime = cur;
+                reload();
+            }
+        });
+    }
+
     // Desktop Window Controls (Close)
     {
         let weak = ui_weak.clone();

@@ -217,6 +217,7 @@ export component SettingsWindow inherits Window {
     callback select-wallpaper(string);
     callback clear-wallpaper();
     callback add-wallpaper-folder(string);
+    callback add-folder-via-portal();
     callback remove-wallpaper-folder(string);
     callback rescan-wallpapers();
     callback cancel-wifi-connection();
@@ -658,6 +659,7 @@ export component SettingsWindow inherits Window {
                     select-wallpaper(p) => { root.select-wallpaper(p); }
                     clear-wallpaper => { root.clear-wallpaper(); }
                     add-wallpaper-folder(f) => { root.add-wallpaper-folder(f); }
+                    add-folder-via-portal() => { root.add-folder-via-portal(); }
                     remove-wallpaper-folder(f) => { root.remove-wallpaper-folder(f); }
                     rescan-wallpapers => { root.rescan-wallpapers(); }
                 }
@@ -1039,6 +1041,7 @@ export component SettingsWindow inherits Window {
                     select-wallpaper(p) => { root.select-wallpaper(p); }
                     clear-wallpaper => { root.clear-wallpaper(); }
                     add-wallpaper-folder(f) => { root.add-wallpaper-folder(f); }
+                    add-folder-via-portal() => { root.add-folder-via-portal(); }
                     remove-wallpaper-folder(f) => { root.remove-wallpaper-folder(f); }
                     rescan-wallpapers => { root.rescan-wallpapers(); }
                 }

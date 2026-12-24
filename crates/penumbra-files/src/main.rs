@@ -140,7 +140,10 @@ fn refresh_view(ui: &FilesWindow, state: &mut AppState) {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args = Args::parse();
-    let subscriber = FmtSubscriber::builder().with_max_level(Level::INFO).finish();
+    let subscriber = FmtSubscriber::builder()
+        .with_max_level(Level::INFO)
+        .with_writer(std::io::stderr)
+        .finish();
     let _ = tracing::subscriber::set_global_default(subscriber);
 
     if args.portal {
@@ -598,9 +601,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     s.current_dir.join(fname).to_string_lossy().to_string()
                 } else if mode == "folder" {
                     let idx = ui.get_selected_index();
-                    if let Some(item) = s.entries.get(idx as usize) {
-                        if item.is_dir {
-                            item.path.clone()
+                    if idx >= 0 {
+                        if let Some(item) = s.entries.get(idx as usize) {
+                            if item.is_dir {
+                                item.path.clone()
+                            } else {
+                                s.current_dir.to_string_lossy().to_string()
+                            }
                         } else {
                             s.current_dir.to_string_lossy().to_string()
                         }
@@ -615,6 +622,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     item.path.clone()
                 };
                 println!("{}", chosen);
+                let _ = <std::io::Stdout as std::io::Write>::flush(&mut std::io::stdout());
                 std::process::exit(0);
             }
         });

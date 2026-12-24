@@ -157,6 +157,7 @@ export component PageAppearance inherits Rectangle {
     callback select-wallpaper(string);
     callback clear-wallpaper();
     callback add-wallpaper-folder(string);
+    callback add-folder-via-portal();
     callback remove-wallpaper-folder(string);
     callback rescan-wallpapers();
 
@@ -665,8 +666,7 @@ export component PageAppearance inherits Rectangle {
                                 }
                                 TouchArea {
                                     clicked => {
-                                        root.folder-input-path = "~/.local/share/backgrounds";
-                                        root.show-add-folder-dialog = true;
+                                        root.add-folder-via-portal();
                                     }
                                 }
                             }
