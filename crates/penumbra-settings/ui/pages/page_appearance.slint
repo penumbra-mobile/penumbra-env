@@ -2,6 +2,7 @@ import { Theme } from "../theme.slint";
 import { Icon } from "../icon.slint";
 import { SettingsTile } from "../components/settings_tile.slint";
 import { SettingsSectionCard, SettingsSectionHeader } from "../components/settings_section.slint";
+import { KineticScrollView } from "../components/kinetic_scroll.slint";
 
 component AccentSwatch inherits Rectangle {
     in property <string> color-id;
@@ -190,7 +191,7 @@ export component PageAppearance inherits Rectangle {
 
     background: Theme.base-surface;
 
-    Flickable {
+    KineticScrollView {
         width: 100%;
         height: 100%;
 

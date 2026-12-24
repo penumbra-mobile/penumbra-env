@@ -1,5 +1,6 @@
 import { Theme } from "../theme.slint";
 import { Icon } from "../icon.slint";
+import { KineticScrollView } from "kinetic_scroll.slint";
 
 export struct SidebarCategoryItem {
     id: string,
@@ -148,7 +149,7 @@ export component DesktopSidebar inherits Rectangle {
         }
 
         // Categories List
-        Flickable {
+        KineticScrollView {
             vertical-stretch: 1;
 
             VerticalLayout {

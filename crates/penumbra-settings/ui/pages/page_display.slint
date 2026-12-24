@@ -3,6 +3,7 @@ import { Icon } from "../icon.slint";
 import { SettingsTile } from "../components/settings_tile.slint";
 import { SettingsSectionCard, SettingsSectionHeader } from "../components/settings_section.slint";
 import { DisplayCanvas, DisplayItemData } from "../components/display_canvas.slint";
+import { KineticScrollView } from "../components/kinetic_scroll.slint";
 
 export { DisplayItemData }
 
@@ -185,7 +186,7 @@ export component PageDisplay inherits Rectangle {
         { label: @tr("Never"), seconds: 0 },
     ];
 
-    Flickable {
+    KineticScrollView {
         width: 100%;
         height: 100%;
 

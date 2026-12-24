@@ -2,6 +2,7 @@ import { Theme } from "../theme.slint";
 import { Icon } from "../icon.slint";
 import { SettingsTile } from "../components/settings_tile.slint";
 import { SettingsSectionCard, SettingsSectionHeader } from "../components/settings_section.slint";
+import { KineticScrollView } from "../components/kinetic_scroll.slint";
 
 export struct NotificationHistoryData {
     app-name: string,
@@ -10,7 +11,7 @@ export struct NotificationHistoryData {
     timestamp: string,
 }
 
-export component PageNotifications inherits Flickable {
+export component PageNotifications inherits KineticScrollView {
     in-out property <bool> dnd-enabled: false;
     in-out property <bool> hide-sensitive-notifications: false;
     in property <[NotificationHistoryData]> notifications: [];

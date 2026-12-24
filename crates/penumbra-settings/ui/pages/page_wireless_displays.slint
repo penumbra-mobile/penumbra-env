@@ -1,4 +1,5 @@
 import { Theme } from "../theme.slint";
+import { KineticScrollView } from "../components/kinetic_scroll.slint";
 
 export struct WirelessDisplaySink {
     id: string,
@@ -71,7 +72,7 @@ component SinkRow inherits Rectangle {
     }
 }
 
-export component PageWirelessDisplays inherits Flickable {
+export component PageWirelessDisplays inherits KineticScrollView {
     in property <[WirelessDisplaySink]> sinks: [];
     in property <bool> scanning: false;
     callback scan-requested();

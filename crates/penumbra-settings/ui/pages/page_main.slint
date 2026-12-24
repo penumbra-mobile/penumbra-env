@@ -2,6 +2,7 @@ import { Theme } from "../theme.slint";
 import { Icon } from "../icon.slint";
 import { SettingsTile } from "../components/settings_tile.slint";
 import { SettingsSectionCard } from "../components/settings_section.slint";
+import { KineticScrollView } from "../components/kinetic_scroll.slint";
 
 // Data Structure: SearchResultData
 // Representation of a filtered settings query result item.
@@ -216,7 +217,7 @@ export component PageMain inherits Rectangle {
             clip: true;
 
             // View 1: Search Results List
-            if root.is-searching: Flickable {
+            if root.is-searching: KineticScrollView {
                 width: 100%;
                 height: 100%;
 
@@ -301,7 +302,7 @@ export component PageMain inherits Rectangle {
         }
 
         // View 2: Android 17 Root Overview (Image 4 Replica)
-        if !root.is-searching: Flickable {
+        if !root.is-searching: KineticScrollView {
             width: 100%;
             height: 100%;
 

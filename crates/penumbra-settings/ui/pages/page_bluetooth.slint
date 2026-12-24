@@ -2,6 +2,7 @@ import { Theme } from "../theme.slint";
 import { Icon } from "../icon.slint";
 import { SettingsTile, M3Switch } from "../components/settings_tile.slint";
 import { SettingsSectionCard, SettingsSectionHeader } from "../components/settings_section.slint";
+import { KineticScrollView } from "../components/kinetic_scroll.slint";
 
 // Data Structure: BtDeviceData
 // Represents a remote Bluetooth device discovered or managed via BlueZ.
@@ -22,7 +23,7 @@ export struct BtDeviceData {
 
 // Component: PageBluetooth
 // Bluetooth adapter and peripheral management subpage inspired by GNOME Settings.
-export component PageBluetooth inherits Flickable {
+export component PageBluetooth inherits KineticScrollView {
     // Current Bluetooth adapter power state.
     in-out property <bool> bt-enabled: true;
     // Whether the adapter is discoverable by nearby devices.
@@ -54,11 +55,7 @@ export component PageBluetooth inherits Flickable {
     // Emitted when the user renames the Bluetooth adapter.
     callback rename-adapter(string);
 
-    Flickable {
-        width: 100%;
-        height: 100%;
-
-        content := VerticalLayout {
+    content := VerticalLayout {
             padding-left: 16px;
             padding-right: 16px;
             padding-top: 12px;
@@ -423,6 +420,5 @@ export component PageBluetooth inherits Flickable {
             }
         }
     }
-}
 }
 

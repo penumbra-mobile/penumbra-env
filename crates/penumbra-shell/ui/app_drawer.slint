@@ -110,6 +110,7 @@ export component AppDrawer inherits Rectangle {
     property <float> scroll-velocity: 0.0;
     property <int> pressed-idx: -1;
     property <int> pressed-recent-idx: -1;
+    property <string> dragging-app-id: "";
     property <bool> is-fast-scrolling: false;
     property <length> fast-scroll-thumb-y: 8px;
     property <length> content-height: root.recent-offset-y + Math.max(1, Math.ceil(root.installed-apps.length / root.num-cols)) * 116px + 84px;
@@ -543,11 +544,13 @@ export component AppDrawer inherits Rectangle {
                             if (root.pressed-recent-idx >= 0 && root.pressed-recent-idx < root.recent-apps.length) {
                                 let item = root.recent-apps[root.pressed-recent-idx];
                                 root.pressed-recent-idx = -1;
+                                root.dragging-app-id = item.id;
                                 viewport-touch.is-dragging = true;
                                 root.start-drag(item.id, item, 16px + (viewport-touch.touch-x * 1px), 110px + (viewport-touch.touch-y * 1px));
                             } else if (root.pressed-idx >= 0 && root.pressed-idx < root.installed-apps.length) {
                                 let item = root.installed-apps[root.pressed-idx];
                                 root.pressed-idx = -1;
+                                root.dragging-app-id = item.id;
                                 viewport-touch.is-dragging = true;
                                 root.start-drag(
                                     item.id,
@@ -576,7 +579,7 @@ export component AppDrawer inherits Rectangle {
                         self.started-at-top = root.scroll-y >= -1px;
                         root.stop-kinetic-scroll();
 
-                        let col-w-px = (list-viewport.width / 1px) / root.num-cols;
+                        let col-w-px = list-content.col-w / 1px;
                         let col = Math.clamp(Math.floor(cur-x / col-w-px), 0, root.num-cols - 1);
                         let content-y = cur-y - (root.scroll-y / 1px);
                         let recent-off = root.recent-offset-y / 1px;
@@ -643,7 +646,9 @@ export component AppDrawer inherits Rectangle {
                             self.is-down = false;
                             if (self.is-dragging) {
                                 self.is-dragging = false;
-                                root.drag-ended("", 16px + (cur-x * 1px), 110px + (cur-y * 1px));
+                                let dragged = root.dragging-app-id;
+                                root.dragging-app-id = "";
+                                root.drag-ended(dragged, 16px + (cur-x * 1px), 110px + (cur-y * 1px));
                             } else if (self.is-drawer-grabbing) {
                                 self.is-drawer-grabbing = false;
                                 root.drawer-drag-released(self.velocity);

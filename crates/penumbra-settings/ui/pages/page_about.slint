@@ -2,11 +2,12 @@ import { Theme } from "../theme.slint";
 import { Icon } from "../icon.slint";
 import { SettingsTile } from "../components/settings_tile.slint";
 import { SettingsSectionCard } from "../components/settings_section.slint";
+import { KineticScrollView } from "../components/kinetic_scroll.slint";
 
 // Component: PageAbout
 // Hardware and software specifications subpage presenting genuine system telemetry.
 // Strictly adheres to Android 17 Material You layout and left-aligned geometry.
-export component PageAbout inherits Flickable {
+export component PageAbout inherits KineticScrollView {
     in property <string> device-name: "Linux Device";
     in property <string> device-model: "Standard Hardware";
     in property <string> os-version: "Linux OS";

@@ -102,14 +102,27 @@ fn resolve_app_item(
     apps_list: &[InstalledApp],
     badges: &std::collections::HashMap<String, i32>,
 ) -> AppItem {
+    if id.trim().is_empty() {
+        return AppItem {
+            id: "".into(),
+            name: "".into(),
+            has_icon: false,
+            icon: slint::Image::default(),
+            has_badge: false,
+            badge_count: 0,
+        };
+    }
     let app_opt = apps_list
         .iter()
-        .find(|a| {
-            a.id.eq_ignore_ascii_case(id)
-                || a.name.eq_ignore_ascii_case(id)
-                || a.id.to_lowercase().contains(&id.to_lowercase())
-        })
+        .find(|a| a.id.eq_ignore_ascii_case(id) || a.name.eq_ignore_ascii_case(id))
         .cloned()
+        .or_else(|| {
+            let needle = id.to_lowercase();
+            apps_list
+                .iter()
+                .find(|a| a.id.to_lowercase().contains(&needle))
+                .cloned()
+        })
         .or_else(|| find_single_app(id));
 
     if let Some(app) = app_opt {
@@ -991,6 +1004,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
         ui.on_app_pinned_to_dock(move |app_id_slint| {
             let app_id = app_id_slint.as_str().to_string();
+            if app_id.trim().is_empty() {
+                update_ui();
+                return;
+            }
             let mut cfg = layout_config.borrow_mut();
             if cfg.dock_apps.len() >= 4 {
                 info!("Bottom Dock is full! Rejecting pin for '{}'", app_id);
@@ -1029,6 +1046,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let ui_weak_dock = ui_weak.clone();
         ui.on_app_reordered_in_dock(move |app_id_slint, pos| {
             let app_id = app_id_slint.as_str().to_string();
+            if app_id.trim().is_empty() {
+                update_ui();
+                return;
+            }
             let (cur_lw, cur_lh, is_landscape) = ui_weak_dock
                 .upgrade()
                 .map(|ui| {
@@ -1082,6 +1103,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 ui.set_drag_merge_active(false);
             }
             let app_id = app_id_slint.as_str().to_string();
+            if app_id.trim().is_empty() {
+                update_ui();
+                return;
+            }
             let mut cfg = layout_config.borrow_mut();
             let (cur_lw, cur_lh, is_landscape) = ui_weak
                 .upgrade()
@@ -2068,6 +2093,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 ui.set_is_dragging_app(false);
                 ui.set_active_mode(0);
                 ui.set_drawer_progress(0.0);
+                let resolved_id = if id.is_empty() {
+                    ui.get_dragging_app_item().id
+                } else {
+                    id
+                };
+                if resolved_id.is_empty() {
+                    return;
+                }
                 let s = ui.window().scale_factor().max(1.0);
                 let sz = ui.window().size();
                 let cur_lw = (sz.width as f32 / s).max(1.0);
@@ -2075,11 +2108,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let is_landscape = cur_lw > cur_lh;
                 let in_dock = if is_landscape { sx >= cur_lw - 104.0 } else { sy >= cur_lh - 138.0 };
                 if in_dock {
-                    ui.invoke_app_pinned_to_dock(id);
+                    ui.invoke_app_pinned_to_dock(resolved_id);
                 } else {
                     let page = ui.get_current_page();
                     let clamped_sy = if !is_landscape && page == 0 && sy < 145.0 { 151.0 } else { sy };
-                    ui.invoke_app_dropped_on_homescreen(id, page, sx, clamped_sy);
+                    ui.invoke_app_dropped_on_homescreen(resolved_id, page, sx, clamped_sy);
                 }
             }
         });

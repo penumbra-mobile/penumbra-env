@@ -316,6 +316,9 @@ impl ShellLayoutConfig {
         x: i32,
         y: i32,
     ) -> String {
+        if target_app_id == new_app_id || target_app_id.trim().is_empty() || new_app_id.trim().is_empty() {
+            return String::new();
+        }
         // Remove both apps from standalone homescreen list
         self.homescreen_apps
             .retain(|e| e.id != target_app_id && e.id != new_app_id);
@@ -428,7 +431,16 @@ impl ShellLayoutConfig {
     /// - Enforces coordinate limits (0..=3 for x, 0..=6 for y, min 1 for page 0).
     pub fn sanitize(&mut self) {
         let folder_ids: Vec<String> = self.folders.iter().map(|f| f.id.clone()).collect();
-        self.homescreen_apps.retain(|e| !folder_ids.contains(&e.id));
+        let mut seen_apps = std::collections::HashSet::new();
+        for folder in &mut self.folders {
+            let mut seen_in_folder = std::collections::HashSet::new();
+            folder.app_ids.retain(|id| !id.trim().is_empty() && seen_in_folder.insert(id.clone()));
+            for id in &folder.app_ids {
+                seen_apps.insert(id.clone());
+            }
+        }
+        self.homescreen_apps
+            .retain(|e| !e.id.trim().is_empty() && !folder_ids.contains(&e.id) && seen_apps.insert(e.id.clone()));
         self.folders.retain(|f| !f.app_ids.is_empty());
         for entry in &mut self.homescreen_apps {
             entry.x = entry.x.clamp(0, 7);

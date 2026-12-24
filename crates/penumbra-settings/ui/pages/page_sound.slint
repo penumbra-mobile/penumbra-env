@@ -2,6 +2,7 @@ import { Theme } from "../theme.slint";
 import { Icon } from "../icon.slint";
 import { SettingsTile } from "../components/settings_tile.slint";
 import { SettingsSectionCard, SettingsSectionHeader } from "../components/settings_section.slint";
+import { KineticScrollView } from "../components/kinetic_scroll.slint";
 
 export struct AudioDeviceData {
     id: string,
@@ -255,7 +256,7 @@ export component PageSound inherits Rectangle {
     callback toggle-vibrate-calls(bool);
 
     // SUBPAGE 0: MAIN SOUND PANEL (cc-sound-panel.blp 1:1)
-    if root.subpage == "main": Flickable {
+    if root.subpage == "main": KineticScrollView {
         width: parent.width;
         height: parent.height;
         content-height: main-col.min-height + 32px;
@@ -505,7 +506,7 @@ export component PageSound inherits Rectangle {
     }
 
     // SUBPAGE 1: VOLUME LEVELS (cc-volume-levels-page.blp 1:1)
-    if root.subpage == "volume-levels": Flickable {
+    if root.subpage == "volume-levels": KineticScrollView {
         width: parent.width;
         height: parent.height;
         content-height: vl-col.min-height + 32px;
@@ -581,7 +582,7 @@ export component PageSound inherits Rectangle {
     }
 
     // SUBPAGE 2: ALERT SOUND CHOOSER (cc-alert-chooser-page.blp 1:1)
-    if root.subpage == "alert-sound": Flickable {
+    if root.subpage == "alert-sound": KineticScrollView {
         width: parent.width;
         height: parent.height;
         content-height: alert-col.min-height + 32px;
@@ -636,7 +637,7 @@ export component PageSound inherits Rectangle {
     }
 
     // SUBPAGE 3: PHONE RINGTONE CHOOSER
-    if root.subpage == "ringtone": Flickable {
+    if root.subpage == "ringtone": KineticScrollView {
         width: parent.width;
         height: parent.height;
         content-height: ringtone-col.min-height + 32px;
@@ -691,7 +692,7 @@ export component PageSound inherits Rectangle {
     }
 
     // SUBPAGE 4: NOTIFICATION SOUND CHOOSER
-    if root.subpage == "notification-sound": Flickable {
+    if root.subpage == "notification-sound": KineticScrollView {
         width: parent.width;
         height: parent.height;
         content-height: notif-col.min-height + 32px;

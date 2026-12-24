@@ -3,8 +3,9 @@ import { Theme } from "../theme.slint";
 import { Icon } from "../icon.slint";
 import { SettingsTile } from "../components/settings_tile.slint";
 import { SettingsSectionCard, SettingsSectionHeader } from "../components/settings_section.slint";
+import { KineticScrollView } from "../components/kinetic_scroll.slint";
 
-export component PageDateTime inherits Flickable {
+export component PageDateTime inherits KineticScrollView {
     in property <string> current-time: "--:--";
     in property <string> current-date: "Today";
     in property <string> timezone: "UTC";

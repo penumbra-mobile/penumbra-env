@@ -2,6 +2,7 @@ import { Theme } from "../theme.slint";
 import { Icon } from "../icon.slint";
 import { SettingsTile } from "../components/settings_tile.slint";
 import { SettingsSectionCard, SettingsSectionHeader } from "../components/settings_section.slint";
+import { KineticScrollView } from "../components/kinetic_scroll.slint";
 
 export struct InstalledAppData {
     desktop-id: string,
@@ -10,7 +11,7 @@ export struct InstalledAppData {
     exec: string,
 }
 
-export component PageApps inherits Flickable {
+export component PageApps inherits KineticScrollView {
     in property <string> default-browser: "System default";
     in property <string> default-mail: "Not set";
     in property <string> default-files: "System default";

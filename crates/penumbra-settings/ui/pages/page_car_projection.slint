@@ -1,6 +1,7 @@
 import { ConnectionManager, AutoTheme } from "../../../penumbra-auto-shell/ui/connection_manager.slint";
+import { KineticScrollView } from "../components/kinetic_scroll.slint";
 
-export component PageCarProjection inherits Flickable {
+export component PageCarProjection inherits KineticScrollView {
     in-out property <bool> dark-mode <=> AutoTheme.dark-mode;
     in-out property <string> selected-mode <=> mgr.selected-mode;
     in-out property <string> selected-transport <=> mgr.selected-transport;

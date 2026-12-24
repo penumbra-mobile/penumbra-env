@@ -1,0 +1,134 @@
+// Smooth kinetic scroll container matching Penumbra AppDrawer SplineOverScroller physics.
+// Uses SwipeGestureHandler so child SettingsTiles/M3Switches keep tap responsiveness
+// while vertical drags use smooth 120Hz-friendly exponential deceleration without magnetic snapping.
+
+export component KineticScrollView inherits Rectangle {
+    in property <length> content-height: content-box.preferred-height;
+    clip: true;
+
+    private property <length> scroll-y: 0px;
+    private property <length> overscroll-y: 0px;
+    private property <float> scroll-velocity: 0.0;
+    private property <float> last-swipe-y: 0.0;
+    private property <bool> tracking: false;
+
+    pure function compute-min-y() -> length {
+        if (root.content-height > root.height) {
+            return -(root.content-height - root.height);
+        }
+        return 0px;
+    }
+
+    function manual-scroll(dy: length) {
+        scroll-timer.running = false;
+        spring-timer.running = false;
+        root.scroll-velocity = 0.0;
+        let min-y = root.compute-min-y();
+        let next-y = root.scroll-y + dy;
+        if (next-y > 0px) {
+            root.scroll-y = 0px;
+            root.overscroll-y = Math.min(48px, root.overscroll-y + (next-y * 0.28));
+        } else if (next-y < min-y) {
+            root.scroll-y = min-y;
+            root.overscroll-y = Math.max(-56px, root.overscroll-y + ((next-y - min-y) * 0.28));
+        } else {
+            root.overscroll-y = 0px;
+            root.scroll-y = next-y;
+        }
+    }
+
+    function start-kinetic-scroll(vel: float) {
+        if (Math.abs(root.overscroll-y) > 0.5px) {
+            root.scroll-velocity = 0.0;
+            spring-timer.running = true;
+            return;
+        }
+        root.scroll-velocity = Math.clamp(vel, -4200.0, 4200.0);
+        if (Math.abs(root.scroll-velocity) > 35.0) {
+            scroll-timer.running = true;
+        }
+    }
+
+    scroll-timer := Timer {
+        interval: 8ms;
+        running: false;
+        triggered => {
+            let speed = Math.abs(root.scroll-velocity);
+            let decay = speed > 900.0 ? 0.968 : (speed > 320.0 ? 0.954 : 0.935);
+            root.scroll-velocity = root.scroll-velocity * decay;
+            let min-y = root.compute-min-y();
+            let next-y = root.scroll-y + (root.scroll-velocity * 0.008 * 1px);
+            if (next-y > 0px) {
+                root.scroll-y = 0px;
+                root.overscroll-y = Math.min(36px, next-y * 0.35);
+                root.scroll-velocity = 0.0;
+                self.running = false;
+                spring-timer.running = true;
+            } else if (next-y < min-y) {
+                root.scroll-y = min-y;
+                root.overscroll-y = Math.max(-44px, (next-y - min-y) * 0.35);
+                root.scroll-velocity = 0.0;
+                self.running = false;
+                spring-timer.running = true;
+            } else {
+                root.scroll-y = next-y;
+                if (Math.abs(root.scroll-velocity) < 18.0) {
+                    root.scroll-velocity = 0.0;
+                    self.running = false;
+                }
+            }
+        }
+    }
+
+    spring-timer := Timer {
+        interval: 8ms;
+        running: false;
+        triggered => {
+            root.overscroll-y = root.overscroll-y * 0.80;
+            if (Math.abs(root.overscroll-y) < 0.4px) {
+                root.overscroll-y = 0px;
+                self.running = false;
+            }
+        }
+    }
+
+    swipe := SwipeGestureHandler {
+        width: 100%;
+        height: 100%;
+        handle-swipe-up: true;
+        handle-swipe-down: true;
+
+        moved => {
+            let cy = self.current-position.y / 1px;
+            if (!root.tracking) {
+                root.tracking = true;
+                root.last-swipe-y = self.pressed-position.y / 1px;
+                scroll-timer.running = false;
+                spring-timer.running = false;
+            }
+            let step-y = cy - root.last-swipe-y;
+            root.last-swipe-y = cy;
+            if (Math.abs(step-y) >= 0.4) {
+                root.scroll-velocity = root.scroll-velocity * 0.5 + (step-y / 0.014) * 0.5;
+            }
+            root.manual-scroll(step-y * 1px);
+        }
+
+        swiped => {
+            root.tracking = false;
+            root.start-kinetic-scroll(root.scroll-velocity);
+        }
+
+        cancelled => {
+            root.tracking = false;
+            root.start-kinetic-scroll(root.scroll-velocity);
+        }
+
+        content-box := VerticalLayout {
+            x: 0px;
+            y: Math.round((root.scroll-y + root.overscroll-y) / 1px) * 1px;
+            width: parent.width;
+            @children
+        }
+    }
+}

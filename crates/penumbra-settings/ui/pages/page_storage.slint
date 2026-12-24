@@ -1,6 +1,7 @@
 import { Theme } from "../theme.slint";
 import { Icon } from "../icon.slint";
 import { SettingsSectionCard, SettingsSectionHeader } from "../components/settings_section.slint";
+import { KineticScrollView } from "../components/kinetic_scroll.slint";
 
 export struct StorageMountData {
     mount-point: string,
@@ -12,7 +13,7 @@ export struct StorageMountData {
     used-ratio: float,
 }
 
-export component PageStorage inherits Flickable {
+export component PageStorage inherits KineticScrollView {
     in property <string> storage-summary: "Calculating...";
     in property <[StorageMountData]> mounts: [];
     callback refresh-storage();

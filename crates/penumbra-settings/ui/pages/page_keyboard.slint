@@ -2,6 +2,7 @@ import { Theme } from "../theme.slint";
 import { Icon } from "../icon.slint";
 import { SettingsTile, M3Switch } from "../components/settings_tile.slint";
 import { SettingsSectionCard } from "../components/settings_section.slint";
+import { KineticScrollView } from "../components/kinetic_scroll.slint";
 
 // Data Structure: VirtualKeyboardData
 // Representation of a KDE-compliant virtual keyboard detected from .desktop files.
@@ -63,7 +64,7 @@ export component PageKeyboard inherits Rectangle {
 
     background: Theme.base-surface;
 
-    Flickable {
+    KineticScrollView {
         width: 100%;
         height: 100%;
 
